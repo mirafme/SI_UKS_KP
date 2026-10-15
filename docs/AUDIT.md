@@ -19,7 +19,7 @@ Sumbu penilaian, sesuai urutan prioritas yang diminta:
 
 | Sumbu | Nilai | Ringkas |
 |---|---|---|
-| Kesiapan analis data | 7 / 10 | Struktur datanya benar (satu baris = satu kunjungan, void disaring, desimal koma, BOM UTF-8). Tiga hal menutup jalan analisis lanjutan; semuanya sudah diperbaiki pada audit ini. |
+| Kesiapan analis data | 9 / 10 | Struktur datanya benar (satu baris = satu kunjungan, void disaring, desimal koma, BOM UTF-8). Tiga penghalang utama sudah dibuka: kunci `siswa_id`, `status` sebagai kode, dan kelas yang dibekukan per baris. Sisa angkanya ditentukan oleh seberapa lengkap daftar obat/tindakan nanti. |
 | Keamanan | 7,5 / 10 | CSRF, escaping, dan prepared statement sudah rapi. Dua lubang nyata (galat PHP tampil ke layar, dan risiko berkas sensitif terbuka bila DocumentRoot salah arah) sudah ditutup. Sisa risikonya kelemahan kata sandi bawaan. |
 | UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. |
 | Struktur kode | 7 / 10 | Disiplin tinggi untuk aplikasi tanpa framework. Titik lemahnya satu berkas `index.php` yang memuat semua rute. |
@@ -63,13 +63,15 @@ Prinsip yang sudah dipatuhi dan tidak perlu diubah:
 
 **Perbaikan.** Berkas `kamus-data.txt` kini ikut masuk ke dalam arsip `.zip`: penjelasan setiap berkas, setiap kolom, daftar kode `status`, dan catatan pengolahan (pemisah, desimal, format tanggal).
 
-### DA-4 (Sedang) - Belum diperbaiki (perlu keputusan): layanan yang dibatalkan tidak meninggalkan jejak
+### DA-4 (Sedang) - Sudah diperbaiki: layanan yang dibatalkan tidak meninggalkan jejak
 
-**Bukti.** Ketiga berkas CSV hanya memuat baris `void = 0`. Berkasnya tidak menyimpan tanda apa pun bahwa ada baris yang dibatalkan.
+**Bukti.** Ketiga berkas CSV dahulu hanya memuat baris `void = 0`. Berkasnya tidak menyimpan tanda apa pun bahwa ada baris yang dibatalkan.
 
 **Dampak.** Analis tidak bisa mengukur mutu pencatatan (berapa sering catatan dibatalkan dan mengapa). Ini satu-satunya kelas informasi yang benar-benar hilang dari arsip.
 
-**Rekomendasi.** Tambahkan berkas keempat `pembatalan-<periode>.csv` berisi `id_layanan;tanggal_layanan;siswa_id;nama;kelas;alasan_void;void_pada`. Sengaja dipisah, bukan dicampur ke berkas layanan, supaya berkas utama tetap bersih dan tidak ada satu pun baris ganda. Perlu satu keputusan Anda sebelum dikerjakan.
+**Perbaikan.** Berkas keempat `pembatalan-<periode>.csv` ditambahkan ke dalam arsip: `id_layanan;tanggal_layanan;siswa_id;nama;kelas;alasan_void;void_pada;void_oleh`. Sengaja dipisah, bukan dicampur ke berkas layanan, supaya berkas utama tetap bersih tanpa satu pun baris ganda. Berkas ini dikelompokkan menurut tanggal layanan yang dibatalkan, agar sejalan dengan berkas layanan.
+
+**Terverifikasi.** Dengan satu catatan dibatalkan sementara: berkas layanan turun dari 13 ke 12 baris, dan berkas pembatalan memuat tepat satu baris lengkap (kelas, alasan, waktu, dan nama pembatalnya).
 
 ### DA-5 (Sedang) - Kelas masih satu kolom gabungan
 
@@ -79,21 +81,17 @@ Prinsip yang sudah dipatuhi dan tidak perlu diubah:
 
 **Rekomendasi.** Untuk daftar kelas 7/8/9 bentuk `7A` masih aman. Bila kelak ada tingkat 10-12 dengan nama jurusan, pecah menjadi `tingkat` dan `rombel`. Belum perlu sekarang.
 
-### DA-6 (Tinggi, tetapi sifatnya domain) - Tidak ada riwayat kelas, sehingga analisis kelas lintas tahun menyesatkan
+### DA-6 (Tinggi, tetapi sifatnya domain) - Sudah diperbaiki: tidak ada riwayat kelas
 
-**Bukti.** `siswa.kelas` hanya menyimpan keadaan **sekarang**. Tidak ada `tahun_ajaran`, tidak ada tabel riwayat kelas.
+**Bukti.** `siswa.kelas` dahulu hanya menyimpan keadaan **sekarang**, dan laporan mengambilnya lewat `JOIN siswa`. Tidak ada `tahun_ajaran`, tidak ada riwayat kelas.
 
-**Dampak.** Bayangkan kunjungan seorang siswa kelas 7A pada Oktober 2026 tercatat dengan `kelas = 7A`. Setahun kemudian siswa itu naik ke 8A, dan kolom `kelas` di baris lama **tidak berubah** (karena kelas dibaca dari tabel siswa saat ditampilkan, bukan disimpan) - lihat catatan di bawah. Maka laporan "kunjungan per kelas" untuk tahun lalu akan menampilkan kelas **saat ini**, bukan kelas saat layanan terjadi.
+**Dampak.** Bayangkan kunjungan seorang siswa kelas 7A pada Oktober 2026 tercatat. Setahun kemudian siswa itu naik ke 8A. Karena laporan menampilkan kelas dari tabel siswa saat itu juga, laporan "kunjungan per kelas" untuk tahun lalu akan menampilkan **kelas saat ini**, bukan kelas saat layanan terjadi. Angka historis jadi salah diam-diam.
 
-**Catatan penting.** Laporan mengambil `s.kelas` lewat `JOIN siswa`, jadi nilainya selalu kelas terkini. Ini benar untuk keperluan layar harian, tetapi menyesatkan untuk analisis historis setelah kenaikan kelas.
+**Perbaikan (pilihan Anda: bekukan kelas per baris).** Kolom `layanan.kelas_saat_itu` menyimpan salinan kelas siswa **pada saat layanan dicatat**. Diisi otomatis lewat subkueri saat menyimpan, dan sengaja tidak pernah diubah saat catatan diperbaiki - nilainya harus tetap menggambarkan keadaan saat layanan terjadi. Laporan membaca `COALESCE(l.kelas_saat_itu, s.kelas)`. Baris lama (13 baris) diisi ulang dari kelas terkini lewat migrasi.
 
-**Rekomendasi (jangan dikerjakan sendiri, butuh keputusan Anda).** Salah satu dari:
+**Terverifikasi.** Dengan kelas siswa sementara diubah dari `7A` menjadi `9Z`, baris layanan lamanya **tetap melaporkan 7A**. Tanpa perbaikan ini, nilainya akan berubah menjadi 9Z. Setelah pengujian, data dikembalikan persis seperti semula.
 
-- a) Simpan salinan kelas ke baris `layanan` saat pencatatan (`layanan.kelas_saat_itu`), supaya riwayat beku dan tidak ikut berubah. Ini perubahan kolom + migrasi, tetapi paling jujur untuk analisis.
-- b) Tambahkan tabel `siswa_kelas` (riwayat kelas per tahun ajaran), lalu laporan menautkan ke sana. Lebih lengkap, tetapi lebih besar.
-- c) Biarkan apa adanya dan tulis batasannya di kamus data ("kelas pada berkas adalah kelas terkini, bukan kelas saat layanan terjadi").
-
-Untuk tenggat 20 Oktober, pilihan (c) paling masuk akal; (a) adalah perbaikan yang benar untuk jangka panjang. **Ini temuan paling penting dari audit ini.**
+Kenapa bukan tabel riwayat kelas: untuk kebutuhan sekarang manfaatnya sama, tetapi pengerjaannya jauh lebih besar (tabel baru, pengisian per tahun ajaran, layar pengelolaan). Kalau kelak butuh menelusuri perpindahan kelas, jalur itu masih terbuka tanpa membongkar yang ini.
 
 ### DA-7 (Rendah) - Belum ada jenis kelamin
 
@@ -224,19 +222,15 @@ Sudah baik:
 
 Kalimat "Modul pencatatan layanan sedang disiapkan." dihapus dari keadaan kosong dashboard.
 
-### UX-3 (Sedang) - Belum diperbaiki (butuh keputusan Anda): menu "Verifikasi" masih terkunci
+### UX-3 (Sedang) - Sudah diperbaiki: menu "Verifikasi" masih terkunci
 
-**Bukti.** Rekonsiliasi siswa belum terverifikasi sebenarnya sudah bisa dilakukan: dari detail siswa, dan dari saringan `/siswa?verifikasi=belum` (terverifikasi mengembalikan 200). Tetapi menu sampingnya masih berstatus "Segera".
+**Bukti.** Rekonsiliasi siswa belum terverifikasi sudah bisa dilakukan: dari detail siswa, dan dari saringan `/siswa?verifikasi=belum`. Tetapi menu sampingnya masih berstatus "Segera".
 
 **Dampak.** Pekerjaan itu seolah belum ada, padahal ada. Petugas yang belum tahu akan mencari ke mana-mana.
 
-**Rekomendasi.** Pilih satu:
+**Perbaikan (pilihan Anda: arahkan ke saringan).** Menu **Verifikasi** kini aktif. Rute `/verifikasi` mengalihkan ke `/siswa?verifikasi=belum`. Halaman itu memakai judul tab dan judul halaman **"Verifikasi Siswa"** (bukan "Daftar Siswa") dengan satu kalimat penjelas, dan menu Verifikasi yang disorot - bukan menu Daftar Siswa. Sengaja pengalihan, bukan layar baru: tidak ada dua daftar siswa yang harus dijaga tetap sama, dan rekonsiliasi hanya punya satu tempat.
 
-- a) Buka menu **Verifikasi** dan arahkan ke `/siswa?verifikasi=belum` dengan judul yang sesuai. Paling cepat, tidak ada layar baru.
-- b) Buat layar verifikasi khusus (daftar calon siswa + tombol setujui). Lebih rapi, tetapi menambah pekerjaan menjelang tenggat.
-- c) Hapus menunya, cukup andalkan saringan di halaman Siswa.
-
-Saran saya: (a), karena nol halaman baru tetapi langsung menghilangkan kebingungan.
+**Terverifikasi.** `/verifikasi` berpindah ke `/siswa?verifikasi=belum`; judul halaman "Verifikasi Siswa"; menu yang ber-`aria-current="page"` adalah Verifikasi (sedangkan pada `/siswa` biasa yang tersorot adalah Daftar Siswa).
 
 ### UX-4 (Rendah) - Pemisah pada teks kartu tidak seragam
 
@@ -318,12 +312,13 @@ Bukan temuan, melainkan keputusan yang sudah diambil dan tetap dihormati audit i
 
 | Prioritas | Pekerjaan | Alasan |
 |---|---|---|
-| 1 | Tetapkan pilihan DA-6 (riwayat kelas) | Menentukan apakah angka laporan historis bisa dipercaya. Perlu keputusan Anda. |
-| 2 | Modul Master (obat, tindakan, kategori) | Tanpa daftar yang lengkap, analisis obat/tindakan tidak bermakna. |
-| 3 | Ganti kata sandi + wajib ganti saat masuk pertama | Risiko nyata terbesar yang tersisa. |
-| 4 | DA-4 berkas `pembatalan-<periode>.csv` | Melengkapi jejak mutu pencatatan. |
-| 5 | UX-3 menu Verifikasi | Menghilangkan kebingungan petugas. |
-| 6 | ST-1 pecah `index.php`; ST-3 rangkaian uji | Kesehatan jangka panjang. |
+| 1 | Modul Master (obat, tindakan, kategori) | Tanpa daftar yang lengkap, analisis obat/tindakan tidak bermakna. Sudah menjadi pekerjaan berikutnya. |
+| 2 | Ganti kata sandi + wajib ganti saat masuk pertama | Risiko nyata terbesar yang tersisa. |
+| 3 | Isi daftar resmi kelas 8 & 9 | Melengkapi cakupan data. |
+| 4 | ST-1 pecah `index.php`; ST-3 rangkaian uji | Kesehatan jangka panjang. |
+| 5 | Pembatas percobaan masuk berbasis tabel | Hanya perlu bila kelak diakses dari luar jaringan sekolah. |
+
+Sudah selesai pada audit ini: DA-1, DA-2, DA-3, DA-4, DA-6, KE-1, KE-2, KE-3 (sebagian), KE-5 (sebagian), UX-1, UX-2, UX-3.
 
 ---
 
@@ -331,20 +326,31 @@ Bukan temuan, melainkan keputusan yang sudah diambil dan tetap dihormati audit i
 
 Titik acuan: commit `5bc2c29`. Berkas yang disentuh:
 
-- `src/Ekspor.php` - kolom `siswa_id`, `status` sebagai kode, kamus data, docblock kelas diperbarui
-- `src/Laporan.php` - kueri menyertakan `s.id AS siswa_id`
+- `src/Ekspor.php` - kolom `siswa_id`, `status` sebagai kode, `csvPembatalan()`, kamus data, docblock kelas diperbarui
+- `src/Laporan.php` - kueri menyertakan `s.id AS siswa_id` dan `COALESCE(l.kelas_saat_itu, s.kelas) AS kelas`; kueri baru `pembatalan()`; `periode()` menyertakan kunci `pembatalan`
+- `src/Layanan.php` - `simpan()` menulis `kelas_saat_itu` lewat subkueri; catatan pada `perbarui()` bahwa kolom itu sengaja tidak diubah
 - `src/bootstrap.php` - setelan galat produksi, header keamanan, penangkap galat
+- `src/helpers.php` - menu `verifikasi` diaktifkan
 - `config/config.php` - setelan `debug`
-- `public/index.php` - catatan + penundaan pada kegagalan masuk
+- `public/index.php` - rute `/verifikasi` (pengalihan), menu aktif untuk saringan verifikasi, judul halaman, penundaan + catatan pada kegagalan masuk
 - `templates/dashboard/index.php` - tombol "Catat Layanan Baru" aktif, kalimat basi dihapus
+- `templates/siswa/index.php` - judul & penjelas khusus saat saringan verifikasi aktif
+- `sql/schema.sql` - kolom `layanan.kelas_saat_itu` + penjelasan
 - `.htaccess` (baru), `public/.htaccess` (baru), `.gitignore` (baru)
+
+Migrasi basis data (dijalankan langsung, **bukan** dengan menjalankan ulang `schema.sql`): `ALTER TABLE layanan ADD COLUMN kelas_saat_itu VARCHAR(30) NULL AFTER tanggal_layanan`, lalu pengisian ulang 13 baris lama.
 
 Pemeriksaan yang dijalankan setelah perubahan:
 
 - `php -l` pada seluruh berkas PHP: 0 galat.
-- Kedua belas rute utama diakses lewat HTTP sebagai Kepala UKS: semua 200 atau 404 yang memang seharusnya, tanpa satu pun peringatan PHP.
-- Unduhan `.zip`: tepat 4 berkas, baris kepala `id_layanan;siswa_id;tanggal_layanan;nisn;nama;kelas;suhu;keluhan;kategori_keluhan;status`, status berupa kode, `siswa_id` terisi.
+- Kelima belas rute utama diakses lewat HTTP: semua 200 atau 404 yang memang seharusnya, tanpa satu pun peringatan PHP.
+- `schema.sql` + `seed.sql` dijalankan di **basis data terpisah** (`uks_cek`) untuk memastikan masih sah, lalu basis data uji dihapus. Basis data asli tidak pernah dijalankan ulang dan diperiksa tetap utuh (52 siswa, 13 layanan, 0 void).
+- Unduhan `.zip`: tepat 5 berkas (`layanan`, `layanan-obat`, `layanan-tindakan`, `pembatalan`, `kamus-data.txt`); baris kepala `layanan` berisi `id_layanan;siswa_id;...`; `status` berupa kode.
+- Kelas terbukti beku: dengan `siswa.kelas` sementara diubah `7A` menjadi `9Z`, baris lama tetap melaporkan `7A`.
+- Pembatalan terbukti terekam: satu catatan dibatalkan sementara (13 -> 12 baris di berkas layanan, 1 baris di berkas pembatalan), lalu dikembalikan persis.
+- Pernyataan `INSERT` baru dijalankan di dalam transaksi lalu dibatalkan: `kelas_saat_itu` terisi, jumlah baris kembali seperti semula.
 - Unduhan `.xls`: `application/vnd.ms-excel`, nama berkas `laporan-tahunan-2026.xls`, 12 kolom sesuai rancangan.
 - Petugas UKS memaksa unduh: dialihkan ke halaman laporan.
 - Header keamanan: keempatnya ada di respons.
 - Penangkap galat: halaman rapi tampil, rincian hanya ke log.
+- Menu Verifikasi: `/verifikasi` mengalihkan ke `/siswa?verifikasi=belum`; judul "Verifikasi Siswa"; menu Verifikasi yang ber-`aria-current="page"`.

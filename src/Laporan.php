@@ -35,6 +35,7 @@ final class Laporan
      *     layanan: list<array<string,mixed>>,
      *     obat: list<array<string,mixed>>,
      *     tindakan: list<array<string,mixed>>,
+     *     pembatalan: list<array<string,mixed>>,
      *     kolom_obat: int,
      *     kolom_tindakan: int,
      *     ringkas: array{total:int,uks:int,kamar:int,rujuk:int,belum:int}
@@ -72,6 +73,7 @@ final class Laporan
             'layanan'        => $layanan,
             'obat'           => $obat,
             'tindakan'       => $tindakan,
+            'pembatalan'     => self::pembatalan($awal, $akhir),
             'kolom_obat'     => max(self::KOLOM_MIN, $maksObat),
             'kolom_tindakan' => max(self::KOLOM_MIN, $maksTindakan),
             'ringkas'        => self::ringkasBaris($layanan),
@@ -223,6 +225,10 @@ final class Laporan
      * enak dibaca dan sejalan dengan lembar manual lama (dikelompokkan per
      * kelas di dalam satu hari).
      *
+     * Kelas diambil dari `kelas_saat_itu` (kelas ketika layanan dicatat) dan
+     * hanya jatuh ke `siswa.kelas` untuk baris lama yang belum punya salinan.
+     * Memakai `siswa.kelas` langsung akan salah setelah siswa naik kelas.
+     *
      * @return list<array<string,mixed>>
      */
     private static function layanan(string $awal, string $akhir): array
@@ -230,13 +236,41 @@ final class Laporan
         $stmt = Database::pdo()->prepare(
             'SELECT l.id, l.tanggal_layanan, l.keluhan, l.suhu, l.status,
                     l.keterangan_tindak_lanjut,
-                    s.id AS siswa_id, s.nisn, s.nama, s.kelas, s.terverifikasi,
+                    s.id AS siswa_id, s.nisn, s.nama, s.terverifikasi,
+                    COALESCE(l.kelas_saat_itu, s.kelas) AS kelas,
                     k.nama AS kategori
                FROM layanan l
                JOIN siswa s ON s.id = l.siswa_id
           LEFT JOIN kategori_keluhan k ON k.id = l.kategori_keluhan_id
               WHERE l.void = 0 AND l.tanggal_layanan BETWEEN ? AND ?
-              ORDER BY l.tanggal_layanan ASC, s.kelas ASC, s.nama ASC, l.id ASC'
+              ORDER BY l.tanggal_layanan ASC, kelas ASC, s.nama ASC, l.id ASC'
+        );
+        $stmt->execute([$awal, $akhir]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Layanan yang dibatalkan (void) pada rentang tersebut.
+     *
+     * Berkas analitik utama menyaring `void = 0`, jadi tanpa daftar ini jejak
+     * pembatalan hilang sepenuhnya dari arsip. Baris dikelompokkan menurut
+     * tanggal layanan yang dibatalkan, supaya sejalan dengan berkas layanan.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private static function pembatalan(string $awal, string $akhir): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT l.id, l.tanggal_layanan, l.siswa_id, l.alasan_void,
+                    l.void_pada, u.nama AS void_oleh,
+                    COALESCE(l.kelas_saat_itu, s.kelas) AS kelas,
+                    s.nama
+               FROM layanan l
+               JOIN siswa s ON s.id = l.siswa_id
+          LEFT JOIN pengguna u ON u.id = l.void_oleh
+              WHERE l.void = 1 AND l.tanggal_layanan BETWEEN ? AND ?
+              ORDER BY l.tanggal_layanan ASC, l.id ASC'
         );
         $stmt->execute([$awal, $akhir]);
 

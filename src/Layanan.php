@@ -356,13 +356,23 @@ final class Layanan
         $pdo->beginTransaction();
 
         try {
+            /*
+             | `kelas_saat_itu` disalin dari kelas siswa pada saat menyimpan,
+             | lewat subkueri (bukan diambil lebih dulu ke PHP) supaya nilai
+             | yang tersimpan persis apa yang ada di basis data pada detik itu,
+             | dan tidak ada celah antara membaca lalu menulis.
+             | Subkueri ini menyentuh tabel `siswa`, bukan `layanan`, jadi
+             | tidak melanggar aturan MySQL soal memilih dari tabel yang sama.
+             */
             $stmt = $pdo->prepare(
                 'INSERT INTO layanan
-                   (siswa_id, tanggal_layanan, keluhan, kategori_keluhan_id, suhu,
-                    status, keterangan_tindak_lanjut, dicatat_oleh)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                   (siswa_id, kelas_saat_itu, tanggal_layanan, keluhan,
+                    kategori_keluhan_id, suhu, status, keterangan_tindak_lanjut,
+                    dicatat_oleh)
+                 VALUES (?, (SELECT kelas FROM siswa WHERE id = ?), ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->execute([
+                $bersih['siswa_id'],
                 $bersih['siswa_id'],
                 $bersih['tanggal_layanan'],
                 $bersih['keluhan'] === '' ? null : $bersih['keluhan'],
@@ -394,6 +404,10 @@ final class Layanan
      * akhirnya persis seperti yang tampak di form. Baris relasi memang boleh
      * ditulis ulang karena ia hanya penghubung; yang tidak boleh hilang adalah
      * catatan `layanan`-nya sendiri.
+     *
+     * `kelas_saat_itu` sengaja TIDAK ikut diperbarui. Nilainya tidak bisa
+     * dibaca dari form, dan memang harus tetap menggambarkan keadaan saat
+     * layanan terjadi - bukan kelas siswa pada saat catatannya diperbaiki.
      *
      * @param array<string,mixed> $bersih hasil rapikan() yang sudah lolos validasi
      */

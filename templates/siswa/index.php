@@ -34,10 +34,18 @@ $tautanHalaman = static function (int $nomor) use ($q, $fKelas, $fStatus, $fVeri
     <!-- Kepala halaman -->
     <div class="flex flex-col justify-between gap-space-lg md:flex-row md:items-end">
         <div class="flex flex-col">
-            <h1 class="text-headline-lg tracking-tight text-foreground">Daftar Siswa</h1>
-            <p class="mt-space-2xs text-body-md text-muted-foreground">
-                Cari siswa berdasarkan nama atau NISN, lalu buka riwayat layanannya.
-            </p>
+            <?php if ($fVerifikasi === 'belum'): ?>
+                <h1 class="text-headline-lg tracking-tight text-foreground">Verifikasi Siswa</h1>
+                <p class="mt-space-2xs text-body-md text-muted-foreground">
+                    Siswa yang dicatat cepat saat melayani belum punya NISN. Buka datanya, lalu
+                    lengkapi NISN dari daftar resmi agar catatannya terhubung dengan benar.
+                </p>
+            <?php else: ?>
+                <h1 class="text-headline-lg tracking-tight text-foreground">Daftar Siswa</h1>
+                <p class="mt-space-2xs text-body-md text-muted-foreground">
+                    Cari siswa berdasarkan nama atau NISN, lalu buka riwayat layanannya.
+                </p>
+            <?php endif; ?>
         </div>
 
         <a

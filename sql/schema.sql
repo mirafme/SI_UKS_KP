@@ -113,12 +113,18 @@ CREATE TABLE `kategori_keluhan` (
 -- kunjungan tanpa keluhan). Sengaja tunggal, bukan multi: satu kunjungan
 -- harus terhitung satu kali saat direkap.
 --
+-- `kelas_saat_itu` = salinan kelas siswa pada saat layanan dicatat. Ini
+-- SENGAJA diduplikasi dari `siswa.kelas` supaya rekap per kelas tetap benar
+-- setelah siswa naik kelas. Kelas pada tabel siswa selalu kelas terkini,
+-- jadi tanpanya laporan tahun lalu akan menampilkan kelas tahun ini.
+--
 -- `suhu` = suhu tubuh dalam derajat Celsius, opsional (NULL bila tidak diukur).
 -- ---------------------------------------------------------------------
 CREATE TABLE `layanan` (
   `id`                        INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `siswa_id`                  INT UNSIGNED NOT NULL,
   `tanggal_layanan`           DATE         NOT NULL,
+  `kelas_saat_itu`            VARCHAR(30)  DEFAULT NULL,
   `keluhan`                   TEXT         DEFAULT NULL,
   `kategori_keluhan_id`       INT UNSIGNED DEFAULT NULL,
   `suhu`                      DECIMAL(4,1) DEFAULT NULL,

@@ -60,6 +60,7 @@ erDiagram
         int      id PK
         int      siswa_id FK
         date     tanggal_layanan "kapan layanan terjadi"
+        varchar  kelas_saat_itu "salinan kelas saat dicatat, dibekukan"
         text     keluhan "NULL, teks asli"
         int      kategori_keluhan_id FK "NULL, keluhan utama"
         decimal  suhu "NULL, derajat Celsius"
@@ -140,6 +141,7 @@ Table layanan {
   id                        int      [pk, increment]
   siswa_id                  int      [ref: > siswa.id]
   tanggal_layanan           date     [note: 'kapan layanan terjadi, terpisah dari created_at']
+  kelas_saat_itu            varchar  [null, note: 'salinan kelas siswa saat layanan dicatat; dibekukan agar rekap per kelas tidak berubah setelah kenaikan kelas']
   keluhan                   text     [null, note: 'teks asli apa adanya']
   kategori_keluhan_id       int      [ref: > kategori_keluhan.id, null, note: 'keluhan utama, satu per kunjungan']
   suhu                      decimal  [null, note: 'derajat Celsius']
@@ -212,6 +214,7 @@ Cara paling otentik untuk laporan KP (diagram dibuat dari database yang benar-be
 - Tabel `_seed_demo` **bukan** bagian skema produk. Itu tabel pembukuan yang dibuat `tools/seed-demo.php` untuk menandai data contoh, dan dibuang sebelum aplikasi dipakai untuk data sungguhan.
 - `suhu` pada `layanan` opsional (boleh `NULL` bila tidak diukur).
 - `kategori_keluhan_id` pada `layanan` opsional (boleh `NULL` untuk kunjungan tanpa keluhan, mis. hanya ganti perban). Kategori yang tidak dipakai lagi **dinonaktifkan** lewat kolom `aktif`, tidak dihapus, karena `ON DELETE RESTRICT`.
+- `kelas_saat_itu` pada `layanan` adalah salinan kelas siswa **pada saat layanan dicatat**, sengaja diduplikasi dari `siswa.kelas`. Tanpanya, rekap "kunjungan per kelas" akan menampilkan kelas terkini dan jadi salah begitu ada kenaikan kelas. Baris lama diisi ulang satu kali lewat migrasi; baris baru diisi otomatis saat menyimpan dan **tidak pernah** diubah saat catatan diperbaiki, karena nilainya harus tetap menggambarkan keadaan saat layanan terjadi.
 
 ## 7. Rekomendasi
 

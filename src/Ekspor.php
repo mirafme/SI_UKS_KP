@@ -11,7 +11,7 @@ declare(strict_types=1);
  *     kepala lalu baris isi, tanpa judul atau baris gabungan di atasnya.
  *     Dengan begitu berkasnya bisa langsung dijadikan Pivot Table / Filter
  *     di Excel, seperti lembar kerja analisis biasa.
- *   * CSV analitik - tiga berkas data terpisah plus satu kamus data
+ *   * CSV analitik - empat berkas data terpisah plus satu kamus data
  *     (`kamus-data.txt`), satu tabel per berkas. Diolah mesin, jadi tidak ada
  *     baris terduplikasi, tidak ada sel berisi lebih dari satu nilai, dan
  *     nilai kosong dibiarkan kosong. Berkas rekap tidak ikut dimasukkan
@@ -120,10 +120,11 @@ final class Ekspor
         $akhir = (string) $periode['label_berkas'];
 
         $isi = [
-            'layanan-' . $akhir . '.csv'          => self::csvLayanan($data),
-            'layanan-obat-' . $akhir . '.csv'     => self::csvObat($data),
-            'layanan-tindakan-' . $akhir . '.csv' => self::csvTindakan($data),
-            'kamus-data.txt'                      => self::kamus($periode),
+            'layanan-' . $akhir . '.csv'           => self::csvLayanan($data),
+            'layanan-obat-' . $akhir . '.csv'      => self::csvObat($data),
+            'layanan-tindakan-' . $akhir . '.csv'  => self::csvTindakan($data),
+            'pembatalan-' . $akhir . '.csv'        => self::csvPembatalan($data),
+            'kamus-data.txt'                       => self::kamus($periode),
         ];
 
         $sementara = tempnam(sys_get_temp_dir(), 'uks-csv-');
@@ -150,6 +151,33 @@ final class Ekspor
         @unlink($sementara);
 
         return $biner;
+    }
+
+    /**
+     * CSV pembatalan: satu baris per layanan yang dibatalkan (void).
+     *
+     * Sengaja berkas terpisah, bukan kolom tambahan di berkas layanan, supaya
+     * berkas utama tetap bersih dan tidak ada satu pun baris ganda.
+     */
+    public static function csvPembatalan(array $data): string
+    {
+        $kolom = ['id_layanan', 'tanggal_layanan', 'siswa_id', 'nama', 'kelas', 'alasan_void', 'void_pada', 'void_oleh'];
+        $baris = [];
+
+        foreach ($data['pembatalan'] as $p) {
+            $baris[] = [
+                $p['id'],
+                $p['tanggal_layanan'],
+                (int) $p['siswa_id'],
+                (string) $p['nama'],
+                (string) $p['kelas'],
+                (string) ($p['alasan_void'] ?? ''),
+                (string) ($p['void_pada'] ?? ''),
+                (string) ($p['void_oleh'] ?? ''),
+            ];
+        }
+
+        return self::csv($kolom, $baris);
     }
 
     /**
@@ -187,7 +215,13 @@ final class Ekspor
             '3) layanan-tindakan-<periode>.csv - satu baris per tindakan.',
             '   id_layanan, tindakan.',
             '',
-            '4) kamus-data.txt - berkas ini.',
+            '4) pembatalan-<periode>.csv - satu baris per layanan yang DIBATALKAN.',
+            '   Berkas lain hanya memuat layanan yang sah, jadi berkas inilah',
+            '   satu-satunya jejak catatan yang dibatalkan.',
+            '   id_layanan, tanggal_layanan, siswa_id, nama, kelas,',
+            '   alasan_void, void_pada (waktu dibatalkan), void_oleh.',
+            '',
+            '5) kamus-data.txt - berkas ini.',
             '',
             'DAFTAR KODE status:',
             '   di_uks   = Di UKS',
@@ -200,6 +234,9 @@ final class Ekspor
             '   * Satu kunjungan bisa punya banyak baris obat/tindakan -',
             '     gabungkan kembali lewat id_layanan.',
             '   * Kolom kelas memuat tingkat + rombel sekaligus, mis. "7A".',
+            '   * Kolom kelas adalah kelas SISWA SAAT LAYANAN TERJADI, bukan kelas',
+            '     terkini. Jadi rekap "kunjungan per kelas" untuk tahun-tahun lalu',
+            '     tetap benar walau siswa sudah naik kelas.',
         ]);
     }
 

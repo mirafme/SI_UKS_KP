@@ -82,7 +82,6 @@ if ($path === '/logout') {
 // supaya menu sidebar tetap berfungsi (bukan halaman 404).
 // ---------------------------------------------------------------------
 $modulBelumSiap = [
-    'verifikasi' => ['/verifikasi',   'Verifikasi',             'Peninjauan data siswa belum terverifikasi akan tersedia di sini.'],
     'master'     => ['/master',       'Master Obat & Tindakan', 'Pengelolaan daftar obat dan tindakan akan tersedia di sini.'],
     'akun'       => ['/akun',         'Kelola Akun',            'Pengelolaan akun dan reset kata sandi akan tersedia di sini.'],
 ];
@@ -108,6 +107,22 @@ if (isset($petaModul[$path])) {
         'catatan' => $modul['catatan'],
     ]);
     exit;
+}
+
+// ---------------------------------------------------------------------
+// Verifikasi: siswa yang belum terverifikasi.
+//
+// Tidak ada layar tersendiri. Daftarnya memakai halaman Siswa dengan
+// saringan `verifikasi=belum`, supaya tidak ada dua daftar yang harus
+// dijaga tetap sama. Rute ini hanya menjembatani menu sidebar.
+// ---------------------------------------------------------------------
+if ($path === '/verifikasi') {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    redirect('/siswa?verifikasi=belum');
 }
 
 // ---------------------------------------------------------------------
@@ -163,9 +178,11 @@ if (str_starts_with($path, '/siswa')) {
         $halaman = max(1, (int) ($_GET['halaman'] ?? 1));
 
         render_app('siswa/index', [
-            'title'     => 'Daftar Siswa | ' . config('app_name'),
+            'title'     => ($filter['verifikasi'] === 'belum' ? 'Verifikasi Siswa' : 'Daftar Siswa') . ' | ' . config('app_name'),
             'user'      => Auth::user(),
-            'active'    => 'siswa',
+            // Saringan "belum" datang dari menu Verifikasi, jadi menu itulah
+            // yang disorot - bukan "Daftar Siswa".
+            'active'    => $filter['verifikasi'] === 'belum' ? 'verifikasi' : 'siswa',
             'hasil'     => Siswa::daftar($filter, $halaman),
             'filter'    => $filter,
             'ringkasan' => Siswa::ringkasan(),
