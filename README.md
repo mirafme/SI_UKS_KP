@@ -1,0 +1,109 @@
+# SI UKS
+
+Sistem Informasi Unit Kesehatan Sekolah untuk **Kafila IIS**.
+
+Dirancang dan dikembangkan oleh **Helmi Rafif**.
+
+Aplikasi web **lokal** (tanpa hosting): siap dijalankan di satu PC UKS dan
+disiapkan agar dapat diakses lewat jaringan sekolah.
+
+## Teknologi
+
+- PHP 8.2 (tanpa framework, struktur ringan)
+- MySQL / MariaDB (via PDO)
+- Tailwind CSS v4 (browser build, disimpan lokal di `public/assets/js/tailwind.js`)
+- Font: Plus Jakarta Sans + JetBrains Mono (via Google Fonts)
+
+## Menjalankan (pengembangan)
+
+### 1. Siapkan basis data
+
+Pastikan MySQL/MariaDB berjalan (proyek ini diuji dengan XAMPP MariaDB 10.4),
+lalu dari folder root proyek:
+
+```sh
+"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+"C:\xampp\mysql\bin\mysql.exe" -u root uks -e "source sql/schema.sql"
+"C:\xampp\mysql\bin\mysql.exe" -u root uks -e "source sql/seed.sql"
+```
+
+Sesuaikan kredensial di `config/config.php` bila perlu (bagian `db`).
+
+### 2. Jalankan server
+
+```sh
+php -S localhost:8000 -t public
+```
+
+Lalu buka <http://localhost:8000>.
+
+### 3. Akun awal
+
+| Nama | Username | Peran | Kata sandi |
+|---|---|---|---|
+| Rama | `kepala` | Kepala UKS | `uks12345` |
+| Helmi | `admin` | Kepala UKS (admin) | `uks12345` |
+| Petugas UKS | `petugas` | Petugas UKS | `uks12345` |
+
+> Ganti kata sandi bawaan setelah aplikasi dipakai.
+
+## Struktur
+
+```
+config/config.php        Konfigurasi aplikasi (nama, versi, sekolah, zona, db)
+src/bootstrap.php        Titik awal bersama (sesi, kelas inti, runtime)
+src/helpers.php          Helper: config(), e(), view(), render(), csrf, flash
+src/Database.php         Koneksi PDO
+src/Auth.php             Login, peran, keluar otomatis 30 menit
+templates/layout.php     Kerangka HTML utama
+templates/partials/      Bagian yang dipakai ulang (head + token desain)
+templates/auth/login.php Halaman Login
+templates/dashboard/     Dashboard (sementara)
+templates/errors/404.php Halaman tidak ditemukan
+public/index.php         Front controller + routing + CSRF
+public/assets/           CSS, JS, gambar
+sql/schema.sql           Struktur tabel
+sql/seed.sql             Data awal (akun, contoh master)
+src/Xlsx.php             Pembaca .xlsx sederhana (tanpa Composer)
+src/SiswaImport.php      Pengubah baris Excel -> data siswa + simpan
+tools/import-siswa.php   Skrip impor daftar siswa resmi (.xlsx)
+DATA/                    Berkas sumber daftar resmi siswa
+storage/backup/          Tujuan cadangan basis data harian
+docs/                    Brief desain, prompt Lovable, ERD
+```
+
+## Impor daftar siswa resmi
+
+Daftar siswa masuk lewat **jalur terkontrol** (bukan entri manual bebas).
+Sumbernya berkas `.xlsx` resmi dari sekolah, mis. `DATA/BERSIH.xlsx`.
+
+```sh
+# uji dulu tanpa menyimpan
+php tools/import-siswa.php --dry-run "DATA/BERSIH.xlsx"
+
+# simpan sungguhan
+php tools/import-siswa.php "DATA/BERSIH.xlsx"
+```
+
+Sifatnya **idempoten**: NISN yang sudah ada dilewati, jadi boleh dijalankan
+ulang tanpa membuat data ganda. Kolom yang dikenali: **NISN**, **Nama Santri**
+(atau Nama Siswa / Nama), dan **Kelas** (atau Rombel). Nama kolom dicari
+otomatis, tidak bergantung urutan. Bila kolom Kelas kosong, nama sheet dipakai
+sebagai kelas (mis. sheet `7a` → `7A`).
+
+## Token desain
+
+Semua warna, radius, dan shadow didefinisikan **satu kali** di
+`templates/partials/head.php` (blok `@theme`). Untuk mengubah tampilan,
+ubah nilainya di sana, bukan tersebar di tiap halaman.
+
+## Catatan
+
+- Autentikasi sudah terhubung ke basis data (PDO + `password_hash`/`password_verify`).
+- Form login memakai token CSRF; sesi berakhir otomatis setelah 30 menit menganggur.
+- Data siswa kelas 7 (52 siswa) sudah masuk lewat `tools/import-siswa.php`.
+- Halaman `/dashboard` masih sementara, menunggu fitur layanan, siswa, dan laporan.
+- Font masih diambil dari Google Fonts. Untuk pemakaian sepenuhnya offline,
+  font perlu disimpan lokal (menyusul).
+- Tailwind memakai browser build (`public/assets/js/tailwind.js`); CSS diproses
+  di browser. Ringan untuk skala aplikasi ini.

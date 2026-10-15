@@ -1,0 +1,20 @@
+# === Dependensi / alat bantu pengembangan (tidak dipakai saat aplikasi jalan) ===
+/node_modules/
+/vendor/
+
+# === Berkas sementara pengujian lokal ===
+# Halaman temp yang dibuat saat memeriksa hasil kompilasi Tailwind di browser.
+/public/_cek_*.html
+/public/_tmp_*.html
+/storage/tmp/
+*.log
+
+# === Berkas cadangan / ekspor lokal ===
+*.sql.bak
+*.bak
+*~
+
+# === CATATAN KEAMANAN & PRIVASI (jangan hapus catatan ini) ===
+# /DATA/BERSIH.xlsx berisi daftar nama + NISN siswa (data pribadi anak).
+# Folder /DATA ikut dilacak karena dipakai alat impor. JANGAN membagikan
+# salinan repo (zip/git remote) ke pihak luar tanpa menghapus /DATA lebih dulu.

@@ -1,0 +1,92 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Autentikasi pengguna.
+ *
+ * Dua peran: kepala_uks dan petugas_uks. Akun tidak dihapus, hanya
+ * dinonaktifkan (kolom `aktif`).
+ */
+final class Auth
+{
+    /**
+     * Memverifikasi kredensial, lalu memulai sesi bila cocok.
+     */
+    public static function attempt(string $username, string $password): bool
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT id, nama, username, password_hash, role, aktif
+             FROM pengguna
+             WHERE username = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$username]);
+        $user = $stmt->fetch();
+
+        if (!$user || (int) $user['aktif'] !== 1) {
+            return false;
+        }
+
+        if (!password_verify($password, (string) $user['password_hash'])) {
+            return false;
+        }
+
+        self::setUser($user);
+
+        return true;
+    }
+
+    /**
+     * @param array<string,mixed> $user
+     */
+    private static function setUser(array $user): void
+    {
+        session_regenerate_id(true);
+
+        $_SESSION['user'] = [
+            'id'       => (int) $user['id'],
+            'nama'     => (string) $user['nama'],
+            'username' => (string) $user['username'],
+            'role'     => (string) $user['role'],
+        ];
+        $_SESSION['last_activity'] = time();
+    }
+
+    /**
+     * @return array{id:int,nama:string,username:string,role:string}|null
+     */
+    public static function user(): ?array
+    {
+        return $_SESSION['user'] ?? null;
+    }
+
+    public static function check(): bool
+    {
+        return isset($_SESSION['user']);
+    }
+
+    public static function isKepala(): bool
+    {
+        return (self::user()['role'] ?? null) === 'kepala_uks';
+    }
+
+    /**
+     * Label peran dalam Bahasa Indonesia.
+     */
+    public static function roleLabel(?string $role = null): string
+    {
+        $role ??= self::user()['role'] ?? '';
+
+        return match ($role) {
+            'kepala_uks'  => 'Kepala UKS',
+            'petugas_uks' => 'Petugas UKS',
+            default       => 'Pengguna',
+        };
+    }
+
+    public static function logout(): void
+    {
+        unset($_SESSION['user'], $_SESSION['last_activity']);
+        session_regenerate_id(true);
+    }
+}

@@ -1,0 +1,32 @@
+/* Coolors Exported Palette - https://coolors.co/f6f9f5-f5eaf1-c3d0b6-b4c7b4-6f746c-264541 */
+
+- CSV
+
+F6F9F5,F5EAF1,C3D0B6,B4C7B4,6F746C,264541
+
+- With #
+
+#F6F9F5, #F5EAF1, #C3D0B6, #B4C7B4, #6F746C, #264541
+
+- Array
+
+["F6F9F5","F5EAF1","C3D0B6","B4C7B4","6F746C","264541"]
+
+- Object
+
+{"Porcelain":"F6F9F5","Lavender Blush":"F5EAF1","Ash Grey":"C3D0B6","Ash Grey 2":"B4C7B4","Dim Grey":"6F746C","Dark Slate Grey":"264541"}
+
+- Extended Array
+
+[{"name":"Porcelain","hex":"F6F9F5","rgb":[246,249,245],"cmyk":[1,0,2,2],"hsb":[105,2,98],"hsl":[105,25,97],"lab":[98,-2,2]},{"name":"Lavender Blush","hex":"F5EAF1","rgb":[245,234,241],"cmyk":[0,4,2,4],"hsb":[322,4,96],"hsl":[322,35,94],"lab":[94,5,-2]},{"name":"Ash Grey","hex":"C3D0B6","rgb":[195,208,182],"cmyk":[6,0,12,18],"hsb":[90,12,82],"hsl":[90,22,76],"lab":[82,-9,11]},{"name":"Ash Grey","hex":"B4C7B4","rgb":[180,199,180],"cmyk":[10,0,10,22],"hsb":[120,10,78],"hsl":[120,15,74],"lab":[78,-10,7]},{"name":"Dim Grey","hex":"6F746C","rgb":[111,116,108],"cmyk":[4,0,7,55],"hsb":[97,7,45],"hsl":[97,4,44],"lab":[48,-4,4]},{"name":"Dark Slate Grey","hex":"264541","rgb":[38,69,65],"cmyk":[45,0,6,73],"hsb":[172,45,27],"hsl":[172,29,21],"lab":[27,-13,-1]}]
+
+- XML
+
+<palette>
+  <color name="Porcelain" hex="F6F9F5" r="246" g="249" b="245" />
+  <color name="Lavender Blush" hex="F5EAF1" r="245" g="234" b="241" />
+  <color name="Ash Grey" hex="C3D0B6" r="195" g="208" b="182" />
+  <color name="Ash Grey" hex="B4C7B4" r="180" g="199" b="180" />
+  <color name="Dim Grey" hex="6F746C" r="111" g="116" b="108" />
+  <color name="Dark Slate Grey" hex="264541" r="38" g="69" b="65" />
+</palette>

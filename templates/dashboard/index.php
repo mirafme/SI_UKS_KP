@@ -1,0 +1,284 @@
+<?php
+/** @var array<string,mixed> $ringkasan */
+/** @var array{id:int,nama:string,username:string,role:string}|null $user */
+$user = $user ?? Auth::user();
+
+$kpi          = $ringkasan['kpi'];
+$series       = $ringkasan['series'];
+$seriesTotal  = (int) $ringkasan['seriesTotal'];
+$peak         = $ringkasan['peak'];
+$ditangani    = $ringkasan['sedang_ditangani'];
+$recent       = $ringkasan['recent'];
+$totalLayanan = (int) $ringkasan['totalLayanan'];
+
+$kunjungan = (int) $kpi['kunjungan'];
+$kamar     = (int) $kpi['kamar'];
+$rujuk     = (int) $kpi['rujuk'];
+$belum     = (int) $kpi['belum'];
+$rataRata  = (float) $kpi['rata_rata'];
+$selisih   = $kpi['selisih'];
+
+$periode = format_tanggal_id((string) $ringkasan['windowStart'], 'short')
+    . ' - ' . format_tanggal_id((string) $ringkasan['today'], 'short');
+
+/*
+ | Petunjuk tren pada kartu kunjungan.
+ */
+if ($selisih === null) {
+    $ikonTren  = 'minus';
+    $warnaTren = 'text-muted-foreground';
+    $teksTren  = $kunjungan > 0
+        ? 'Aktivitas pertama, belum ada pembanding'
+        : 'Belum ada data pembanding';
+} else {
+    /*
+     | Kuning, bukan merah. Kunjungan naik berarti UKS lebih ramai dari
+     | biasanya - layak diperhatikan, belum tentu keadaan darurat. Merah
+     | disimpan khusus untuk kondisi klinis (rujukan, demam), supaya artinya
+     | tidak encer. Turun tetap netral.
+     */
+    if ($selisih > 0) {
+        $ikonTren  = 'arrow-up';
+        $warnaTren = 'text-kamar-fg';
+        $teksTren  = 'di atas rata-rata';
+    } elseif ($selisih < 0) {
+        $ikonTren  = 'arrow-down';
+        $warnaTren = 'text-muted-foreground';
+        $teksTren  = 'di bawah rata-rata';
+    } else {
+        $ikonTren  = 'minus';
+        $warnaTren = 'text-muted-foreground';
+        $teksTren  = 'sama dengan rata-rata';
+    }
+
+    $teksTren .= ' (' . number_format($rataRata, 1, ',', '') . '/hari)';
+}
+
+$kartu = [
+    [
+        'label'      => 'Kunjungan Hari Ini',
+        'nilai'      => $kunjungan,
+        'ikon'       => 'activity',
+        'ikon_kelas' => 'bg-primary text-primary-foreground',
+        'sub'        => '<span class="inline-flex items-center gap-space-xs ' . $warnaTren . '">'
+            . icon($ikonTren, 'size-4 shrink-0')
+            . '<span>' . e($teksTren) . '</span></span>',
+    ],
+    [
+        'label'      => 'Di kamar - hari ini',
+        'nilai'      => $kamar,
+        'ikon'       => 'bed',
+        'ikon_kelas' => 'bg-kamar-bg text-kamar-fg',
+        'sub'        => e($kamar > 0 ? $kamar . ' siswa istirahat di kamar' : 'Belum ada siswa di kamar'),
+    ],
+    [
+        'label'      => 'Dirujuk - hari ini',
+        'nilai'      => $rujuk,
+        'ikon'       => 'alert',
+        'ikon_kelas' => 'bg-rujuk-bg text-rujuk-fg',
+        'sub'        => e($rujuk > 0 ? $rujuk . ' siswa dirujuk keluar UKS' : 'Belum ada rujukan hari ini'),
+    ],
+    [
+        'label'      => 'Perlu Verifikasi',
+        'nilai'      => $belum,
+        'ikon'       => 'clipboard-check',
+        'ikon_kelas' => 'bg-muted text-muted-foreground',
+        'sub'        => e($belum > 0 ? 'Menunggu verifikasi Kepala UKS' : 'Semua siswa sudah terverifikasi'),
+    ],
+];
+?>
+
+<div class="flex flex-col gap-space-xl">
+    <!-- Kepala halaman -->
+    <div class="flex flex-col justify-between gap-space-lg md:flex-row md:items-center">
+        <div class="flex flex-col">
+            <h1 class="text-headline-lg tracking-tight text-foreground">Dashboard</h1>
+            <p class="mt-space-2xs text-body-md text-muted-foreground">
+                Selamat datang, <?= e($user['nama'] ?? 'Pengguna') ?> - <?= e(Auth::roleLabel()) ?> <?= e((string) config('school_name')) ?>
+            </p>
+        </div>
+        <?php /* Modul pencatatan layanan belum jadi: tombol ditampilkan sebagai terkunci. */ ?>
+        <span
+            class="flex h-[42px] shrink-0 cursor-not-allowed items-center gap-space-xs rounded-[10px] border border-dashed border-border bg-muted px-space-xl text-label-lg font-semibold text-muted-foreground"
+            aria-disabled="true"
+            title="Belum tersedia"
+        >
+            <?= icon('plus', 'size-[19px]') ?>
+            <span>Catat Layanan Baru</span>
+            <span class="rounded-full bg-card px-space-xs py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">Segera</span>
+        </span>
+    </div>
+
+    <!-- Kartu KPI -->
+    <div class="grid grid-cols-1 gap-space-lg sm:grid-cols-2 lg:grid-cols-4">
+        <?php foreach ($kartu as $item): ?>
+            <div class="flex flex-col justify-between rounded-2xl border border-border bg-card p-space-xl shadow-card transition-shadow hover:shadow-soft">
+                <div class="flex items-start justify-between gap-space-sm">
+                    <span class="text-label-lg font-medium text-muted-foreground"><?= e($item['label']) ?></span>
+                    <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= e($item['ikon_kelas']) ?>">
+                        <?= icon($item['ikon'], 'size-5') ?>
+                    </div>
+                </div>
+                <div class="my-space-md">
+                    <span class="text-headline-xl tracking-tight text-foreground"><?= e((string) $item['nilai']) ?></span>
+                </div>
+                <div class="text-body-sm text-muted-foreground"><?= $item['sub'] ?></div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if ($totalLayanan === 0): ?>
+        <!-- Keadaan kosong: belum ada satu pun layanan tercatat -->
+        <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center shadow-card">
+            <div class="mb-space-lg flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <?= icon('clipboard', 'size-8') ?>
+            </div>
+            <h2 class="text-headline-sm text-foreground">Belum ada layanan tercatat</h2>
+            <p class="mt-space-xs max-w-md text-body-md text-muted-foreground">
+                Grafik dan daftar aktivitas akan terisi otomatis setelah layanan pertama dicatat.
+                Modul pencatatan layanan sedang disiapkan. Data digital dimulai sejak
+                <?= e(format_tanggal_id((string) config('digital_start_date'))) ?>.
+            </p>
+        </div>
+    <?php else: ?>
+        <!-- Grafik tren dan layanan terakhir -->
+        <div class="grid grid-cols-1 items-start gap-space-xl lg:grid-cols-3">
+            <div class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card lg:col-span-2">
+                <div class="flex flex-col gap-space-sm border-b border-border pb-space-lg sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 class="text-headline-sm text-foreground">Kunjungan <?= (int) $ringkasan['windowDays'] ?> Hari Terakhir</h2>
+                        <p class="mt-0.5 text-label-sm text-muted-foreground">
+                            <?= e((string) $seriesTotal) ?> kunjungan | Periode <?= e($periode) ?>
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-space-md text-label-sm text-muted-foreground">
+                        <span class="inline-flex items-center gap-space-xs">
+                            <span class="size-3 rounded-sm bg-primary"></span> Hari sebelumnya
+                        </span>
+                        <span class="inline-flex items-center gap-space-xs">
+                            <span class="size-3 rounded-sm bg-sage"></span> Hari ini
+                        </span>
+                        <span class="inline-flex items-center gap-space-xs">
+                            <span class="w-4 border-t border-dashed border-muted-foreground"></span>
+                            Rata-rata <?= e(number_format($rataRata, 1, ',', '.')) ?>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="mt-space-lg w-full">
+                    <?php if ($seriesTotal === 0): ?>
+                        <div class="flex h-64 flex-col items-center justify-center gap-space-sm rounded-xl bg-muted/50 text-center">
+                            <p class="text-body-md text-muted-foreground">Belum ada kunjungan dalam <?= (int) $ringkasan['windowDays'] ?> hari terakhir.</p>
+                        </div>
+                    <?php else: ?>
+                        <?= Chart::bars($series, $rataRata) ?>
+                    <?php endif; ?>
+                </div>
+
+                <div class="mt-space-md flex items-center justify-between gap-space-sm border-t border-border pt-space-sm text-body-sm text-muted-foreground">
+                    <span>
+                        <?php if ($peak !== null): ?>
+                            Kunjungan tertinggi: <?= e((string) $peak['value']) ?> siswa (<?= e(format_tanggal_id((string) $peak['tanggal'], 'hari_bulan')) ?>)
+                        <?php else: ?>
+                            Belum ada kunjungan pada periode ini
+                        <?php endif; ?>
+                    </span>
+                    <span>Data per <?= e(format_tanggal_id((string) $ringkasan['today'], 'short')) ?></span>
+                </div>
+            </div>
+
+            <div class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card">
+                <div class="border-b border-border pb-space-md">
+                    <h2 class="text-headline-sm text-foreground">Sedang Ditangani Hari Ini</h2>
+                    <p class="mt-0.5 text-label-sm text-muted-foreground">Siswa dengan status Di UKS atau Di kamar. Yang dirujuk sudah selesai di UKS.</p>
+                </div>
+
+                <div class="flex flex-col divide-y divide-border">
+                    <?php if ($ditangani === []): ?>
+                        <p class="py-space-lg text-center text-body-md text-muted-foreground">Tidak ada siswa yang sedang ditangani.</p>
+                    <?php else: ?>
+                        <?php foreach ($ditangani as $item): ?>
+                            <div class="flex items-center justify-between gap-space-sm rounded-md px-space-xs py-space-md transition-colors hover:bg-muted/50">
+                                <div class="flex min-w-0 flex-col gap-0.5">
+                                    <span class="truncate text-label-lg text-foreground"><?= e((string) $item['nama']) ?></span>
+                                    <div class="flex flex-wrap items-center gap-space-xs">
+                                        <span class="text-label-sm text-muted-foreground">Kelas <?= e((string) $item['kelas']) ?></span>
+                                        <?php if ((int) $item['terverifikasi'] !== 1): ?>
+                                            <?= verify_chip() ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <div class="shrink-0">
+                                    <?= status_chip((string) $item['status']) ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabel riwayat layanan terbaru -->
+        <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+            <div class="flex flex-col gap-space-sm border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-headline-sm text-foreground">Layanan Terbaru</h2>
+                    <p class="text-label-sm text-muted-foreground">Riwayat layanan siswa terbaru</p>
+                </div>
+                <p class="text-label-sm text-muted-foreground">
+                    Suhu:
+                    <span class="font-semibold text-foreground">&lt; 37,5</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span class="font-semibold text-kamar-fg">37,5 - 37,9</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span class="font-semibold text-rujuk-fg">&ge; 38,0</span>
+                </p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-left">
+                    <thead>
+                        <tr class="border-b border-border bg-muted text-label-sm uppercase tracking-wider text-muted-foreground">
+                            <th scope="col" class="px-space-xl py-space-md font-semibold">Tanggal</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Nama Siswa</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Kelas</th>
+                            <th scope="col" class="px-space-md py-space-md text-right font-semibold">Suhu</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Keluhan</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Obat</th>
+                            <th scope="col" class="px-space-xl py-space-md font-semibold">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border text-body-md">
+                        <?php if ($recent === []): ?>
+                            <tr>
+                                <td colspan="7" class="px-space-xl py-10 text-center text-body-md text-muted-foreground">
+                                    Belum ada layanan yang tercatat.
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($recent as $item): ?>
+                                <tr class="transition-colors hover:bg-muted/50">
+                                    <td class="whitespace-nowrap px-space-xl py-space-md text-body-sm text-muted-foreground">
+                                        <?= e(format_tanggal_id((string) $item['tanggal_layanan'], 'short')) ?>
+                                    </td>
+                                    <td class="whitespace-nowrap px-space-md py-space-md font-medium text-foreground"><?= e((string) $item['nama']) ?></td>
+                                    <td class="whitespace-nowrap px-space-md py-space-md text-label-md text-muted-foreground"><?= e((string) $item['kelas']) ?></td>
+                                    <td class="whitespace-nowrap px-space-md py-space-md text-right font-mono text-code-md <?= suhu_kelas($item['suhu']) ?>"><?= e(format_suhu($item['suhu'])) ?></td>
+                                    <td class="max-w-xs truncate px-space-md py-space-md text-muted-foreground">
+                                        <?= e(($item['keluhan'] ?? '') !== '' ? (string) $item['keluhan'] : '-') ?>
+                                    </td>
+                                    <td class="max-w-xs truncate px-space-md py-space-md text-muted-foreground">
+                                        <?= e(($item['obat'] ?? '') !== '' ? (string) $item['obat'] : '-') ?>
+                                    </td>
+                                    <td class="whitespace-nowrap px-space-xl py-space-md">
+                                        <?= status_marker((int) $item['terverifikasi'], (string) $item['status']) ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <?php endif; ?>
+</div>

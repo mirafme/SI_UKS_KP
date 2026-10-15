@@ -1,0 +1,758 @@
+<?php
+declare(strict_types=1);
+
+/*
+|--------------------------------------------------------------------------
+| Front controller
+|--------------------------------------------------------------------------
+| Semua permintaan masuk lewat sini.
+*/
+
+require __DIR__ . '/../src/bootstrap.php';
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$path = '/' . trim($path, '/');
+
+// ---------------------------------------------------------------------
+// POST: Masuk
+// ---------------------------------------------------------------------
+if ($path === '/login' && $method === 'POST') {
+    if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+        render('auth/login', [
+            'title'        => 'Masuk | ' . config('app_name'),
+            'errors'       => ['password' => 'Sesi form sudah tidak berlaku. Silakan coba lagi.'],
+            'old_username' => (string) ($_POST['username'] ?? ''),
+        ]);
+        exit;
+    }
+
+    $username = trim((string) ($_POST['username'] ?? ''));
+    $password = (string) ($_POST['password'] ?? '');
+
+    $errors = [];
+    if ($username === '') {
+        $errors['username'] = 'Nama pengguna wajib diisi.';
+    }
+    if ($password === '') {
+        $errors['password'] = 'Kata sandi wajib diisi.';
+    }
+
+    if ($errors === [] && Auth::attempt($username, $password)) {
+        redirect('/dashboard');
+    }
+
+    if ($errors === []) {
+        // Pesan sengaja umum: jangan membocorkan nama pengguna mana yang ada.
+        $errors['password'] = 'Nama pengguna atau kata sandi salah.';
+    }
+
+    render('auth/login', [
+        'title'        => 'Masuk | ' . config('app_name'),
+        'errors'       => $errors,
+        'old_username' => $username,
+    ]);
+    exit;
+}
+
+// ---------------------------------------------------------------------
+// POST: Keluar
+// ---------------------------------------------------------------------
+if ($path === '/logout') {
+    if ($method !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? null)) {
+        redirect('/');
+    }
+
+    Auth::logout();
+    flash('Anda telah keluar dari sistem.');
+    redirect('/');
+}
+
+// ---------------------------------------------------------------------
+// Modul yang belum dibangun: ditampilkan di dalam kerangka aplikasi
+// supaya menu sidebar tetap berfungsi (bukan halaman 404).
+// ---------------------------------------------------------------------
+$modulBelumSiap = [
+    'verifikasi' => ['/verifikasi',   'Verifikasi',             'Peninjauan data siswa belum terverifikasi akan tersedia di sini.'],
+    'master'     => ['/master',       'Master Obat & Tindakan', 'Pengelolaan daftar obat dan tindakan akan tersedia di sini.'],
+    'akun'       => ['/akun',         'Kelola Akun',            'Pengelolaan akun dan reset kata sandi akan tersedia di sini.'],
+];
+
+$petaModul = [];
+foreach ($modulBelumSiap as $key => [$rute, $judul, $catatan]) {
+    $petaModul[$rute] = ['key' => $key, 'judul' => $judul, 'catatan' => $catatan];
+}
+
+if (isset($petaModul[$path])) {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    $modul = $petaModul[$path];
+
+    render_app('segera', [
+        'title'   => $modul['judul'] . ' | ' . config('app_name'),
+        'user'    => Auth::user(),
+        'active'  => $modul['key'],
+        'judul'   => $modul['judul'],
+        'catatan' => $modul['catatan'],
+    ]);
+    exit;
+}
+
+// ---------------------------------------------------------------------
+// Siswa
+// ---------------------------------------------------------------------
+if (str_starts_with($path, '/siswa')) {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    $kepala = Auth::isKepala();
+
+    /** Menampilkan halaman detail siswa (dipakai beberapa kali). */
+    $tampilkanSiswa = static function (int $id, array $galatSiswa = []): void {
+        $siswa = Siswa::detail($id);
+
+        if ($siswa === null) {
+            http_response_code(404);
+            render_app('errors/tidak-ditemukan', [
+                'title'   => 'Siswa tidak ditemukan | ' . config('app_name'),
+                'user'    => Auth::user(),
+                'active'  => 'siswa',
+                'judul'   => 'Siswa tidak ditemukan',
+                'catatan' => 'Data siswa yang Anda cari tidak ada atau sudah dipindahkan.',
+            ]);
+            return;
+        }
+
+        render_app('siswa/detail', [
+            'title'         => (string) $siswa['nama'] . ' | ' . config('app_name'),
+            'user'          => Auth::user(),
+            'active'        => 'siswa',
+            'siswa'         => $siswa,
+            'riwayat'       => Siswa::riwayat($id),
+            'galat'         => $galatSiswa,
+            'boleh_koreksi' => Auth::isKepala(),
+            'pengguna_id'   => (int) (Auth::user()['id'] ?? 0),
+            'kepala'        => Auth::isKepala(),
+        ]);
+    };
+
+    // --- Daftar & pencarian siswa ---
+    if ($path === '/siswa') {
+        $filter = [
+            'q'          => (string) ($_GET['q'] ?? ''),
+            'kelas'      => (string) ($_GET['kelas'] ?? ''),
+            // Tanpa parameter `status`, bawaannya hanya siswa aktif (FR-04).
+            'status'     => array_key_exists('status', $_GET) ? (string) $_GET['status'] : 'aktif',
+            'verifikasi' => (string) ($_GET['verifikasi'] ?? ''),
+        ];
+
+        $halaman = max(1, (int) ($_GET['halaman'] ?? 1));
+
+        render_app('siswa/index', [
+            'title'     => 'Daftar Siswa | ' . config('app_name'),
+            'user'      => Auth::user(),
+            'active'    => 'siswa',
+            'hasil'     => Siswa::daftar($filter, $halaman),
+            'filter'    => $filter,
+            'ringkasan' => Siswa::ringkasan(),
+            'kelas'     => Siswa::kelasTersedia(),
+        ]);
+        exit;
+    }
+
+    /**
+     * Menampilkan form tambah siswa.
+     *
+     * Bila siswa ditambahkan dari alur Catat Layanan (ada penanda `lanjut`),
+     * yang ditampilkan adalah halaman pilih siswa yang ringkas, supaya
+     * pengguna tidak terlempar keluar dari alur pencatatan.
+     */
+    $tampilkanBaruSiswa = static function (array $galat, array $nilai, array $duplikat) use ($kepala): void {
+        if (($_POST['lanjut'] ?? '') === 'layanan') {
+            $filter = ['q' => '', 'kelas' => '', 'status' => 'aktif', 'verifikasi' => ''];
+
+            render_app('layanan/pilih', [
+                'title'         => 'Catat Layanan | ' . config('app_name'),
+                'user'          => Auth::user(),
+                'active'        => 'layanan',
+                'hasil'         => Siswa::daftar($filter, 1),
+                'filter'        => $filter,
+                'kelas'         => Siswa::kelasTersedia(),
+                'galat'         => $galat,
+                'nilai'         => $nilai,
+                'duplikat'      => $duplikat,
+                'boleh_lengkap' => $kepala,
+            ]);
+
+            return;
+        }
+
+        render_app('siswa/baru', [
+            'title'         => 'Tambah Siswa | ' . config('app_name'),
+            'user'          => Auth::user(),
+            'active'        => 'siswa',
+            'galat'         => $galat,
+            'nilai'         => $nilai,
+            'duplikat'      => $duplikat,
+            'kelas'         => Siswa::kelasTersedia(),
+            'boleh_lengkap' => $kepala,
+        ]);
+    };
+
+    // --- Form tambah siswa ---
+    if ($path === '/siswa/baru' && $method === 'GET') {
+        $tampilkanBaruSiswa([], ['nama' => '', 'kelas' => '', 'nisn' => ''], []);
+        exit;
+    }
+
+    // --- Simpan siswa baru ---
+    if ($path === '/siswa/baru' && $method === 'POST') {
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/siswa/baru');
+        }
+
+        $bersih = Siswa::rapikan($_POST);
+
+        // Entri cepat oleh petugas hanya nama + kelas. NISN diisi saat
+        // rekonsiliasi oleh Kepala UKS, jadi di sini diabaikan bila bukan
+        // Kepala UKS - supaya server sejalan dengan tampilan.
+        if (!$kepala) {
+            $bersih['nisn'] = null;
+        }
+
+        $galat  = Siswa::validasi($bersih);
+
+        // Peringatan nama sama, bukan penggabungan otomatis (BR-06).
+        $duplikat = $bersih['nama'] !== '' ? Siswa::kandidatDuplikat($bersih['nama']) : [];
+
+        // Kalau ada nama yang sama, jangan langsung simpan: tampilkan
+        // peringatan lebih dulu dan minta pengguna memastikan. Tanpa langkah
+        // ini, peringatan tidak pernah terbaca karena penyimpanan berhasil
+        // dan halaman langsung berpindah.
+        $dikonfirmasi = ($_POST['konfirmasi_duplikat'] ?? '') === '1';
+
+        if ($galat === [] && $duplikat !== [] && !$dikonfirmasi) {
+            $tampilkanBaruSiswa([], $bersih, $duplikat);
+            exit;
+        }
+
+        if ($galat === []) {
+            $idBaru = Siswa::tambah([
+                'nama'           => $bersih['nama'],
+                'kelas'          => $bersih['kelas'],
+                'nisn'           => $bersih['nisn'],
+                'status'         => 'aktif',
+                // Yang diisi Kepala UKS langsung dianggap sah; entri cepat
+                // oleh petugas ditandai belum terverifikasi.
+                'terverifikasi'  => $kepala,
+            ]);
+
+            flash('Siswa "' . $bersih['nama'] . '" ditambahkan.');
+
+            // Siswa yang baru ditambahkan di daftar resmi Kepala UKS langsung
+            // sah; dari alur Catat Layanan kita lanjutkan ke pencatatannya.
+            if (($_POST['lanjut'] ?? '') === 'layanan') {
+                redirect('/layanan/baru?siswa=' . $idBaru);
+            }
+
+            redirect('/siswa/' . $idBaru);
+        }
+
+        $tampilkanBaruSiswa($galat, $bersih, $duplikat);
+        exit;
+    }
+
+    // --- Rekonsiliasi: tandai terverifikasi (Kepala UKS) ---
+    if (preg_match('#^/siswa/(\d+)/verifikasi$#', $path, $cocok) === 1 && $method === 'POST') {
+        $idSiswa = (int) $cocok[1];
+
+        if (!$kepala) {
+            flash('Hanya Kepala UKS yang dapat memverifikasi data siswa.');
+            redirect('/siswa/' . $idSiswa);
+        }
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/siswa/' . $idSiswa);
+        }
+
+        $nisnMasuk = trim((string) ($_POST['nisn'] ?? ''));
+        $nisn      = $nisnMasuk === '' ? null : $nisnMasuk;
+        $galatNisn = Siswa::galatNisn($nisn, $idSiswa);
+
+        if ($galatNisn !== null) {
+            $tampilkanSiswa($idSiswa, ['nisn' => $galatNisn]);
+            exit;
+        }
+
+        Siswa::verifikasi($idSiswa, $nisn);
+        flash('Data siswa ditandai terverifikasi.');
+        redirect('/siswa/' . $idSiswa);
+    }
+
+    // --- Perbaiki data siswa (Kepala UKS) ---
+    if (preg_match('#^/siswa/(\d+)/ubah$#', $path, $cocok) === 1 && $method === 'POST') {
+        $idSiswa = (int) $cocok[1];
+
+        if (!$kepala) {
+            flash('Hanya Kepala UKS yang dapat mengubah data siswa.');
+            redirect('/siswa/' . $idSiswa);
+        }
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/siswa/' . $idSiswa);
+        }
+
+        $bersih = Siswa::rapikan($_POST);
+        $status = (string) ($_POST['status'] ?? 'aktif');
+
+        // NISN tidak diubah dari form ini (BR-05). Field-nya sengaja tidak ada
+        // di form; nilai dari POST diabaikan sepenuhnya, bukan sekadar tidak
+        // dipakai, supaya tidak bisa dititipkan lewat permintaan buatan.
+        $bersih['nisn'] = null;
+
+        $galat  = Siswa::validasi($bersih, $idSiswa);
+
+        if (!in_array($status, Siswa::STATUS, true)) {
+            $galat['status'] = 'Status siswa tidak dikenal.';
+        }
+
+        if ($galat === []) {
+            Siswa::perbarui($idSiswa, [
+                'nama'   => $bersih['nama'],
+                'kelas'  => $bersih['kelas'],
+                'status' => $status,
+            ]);
+
+            flash('Data siswa diperbarui.');
+            redirect('/siswa/' . $idSiswa);
+        }
+
+        $tampilkanSiswa($idSiswa, $galat);
+        exit;
+    }
+
+    // --- Detail siswa + riwayat ---
+    if (preg_match('#^/siswa/(\d+)$#', $path, $cocok) === 1 && $method === 'GET') {
+        $tampilkanSiswa((int) $cocok[1]);
+        exit;
+    }
+}
+
+// ---------------------------------------------------------------------
+// Layanan (catat kunjungan)
+//
+// Dua langkah: pilih siswa lebih dulu, baru isi catatannya. Siswa sengaja
+// ditampilkan besar-besar di form supaya salah tempel catatan bisa dicegah
+// sebelum terjadi.
+// ---------------------------------------------------------------------
+if (str_starts_with($path, '/layanan')) {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    $pengguna = Auth::user();
+    $kepala   = Auth::isKepala();
+
+    $bolehUbahCatatan = static function (array $layanan) use ($pengguna, $kepala): bool {
+        return Layanan::bolehUbah($layanan, (int) $pengguna['id'], $kepala);
+    };
+
+    /** Nilai form untuk catatan baru, tanggal bawaannya hari ini. */
+    $nilaiKosong = static fn (): array => [
+        'tanggal_layanan'     => date('Y-m-d'),
+        'keluhan'             => '',
+        'kategori_keluhan_id' => null,
+        'suhu'                => '',
+        'status'              => 'di_uks',
+        'keterangan'          => '',
+        'tindakan'            => [],
+        'obat'                => [],
+    ];
+
+    /** Mengembalikan isian pengguna ke bentuk nilai form (setelah galat). */
+    $nilaiDariBersih = static function (array $bersih): array {
+        $obat = [];
+
+        foreach ($bersih['obat'] as $id => $dosis) {
+            $obat[] = ['id' => (int) $id, 'dosis' => (string) ($dosis ?? '')];
+        }
+
+        return [
+            'tanggal_layanan'     => (string) ($bersih['tanggal_layanan'] ?? date('Y-m-d')),
+            'keluhan'             => (string) $bersih['keluhan'],
+            'kategori_keluhan_id' => $bersih['kategori_keluhan_id'],
+            'suhu'                => $bersih['suhu'] === null ? '' : format_suhu($bersih['suhu'], ''),
+            'status'              => (string) $bersih['status'],
+            'keterangan'          => (string) $bersih['keterangan'],
+            'tindakan'            => $bersih['tindakan'],
+            'obat'                => $obat,
+        ];
+    };
+
+    /** Nilai form dari catatan yang tersimpan. */
+    $nilaiDariDb = static function (array $l, array $obat, array $tindakan): array {
+        return [
+            'tanggal_layanan'     => (string) $l['tanggal_layanan'],
+            'keluhan'             => (string) ($l['keluhan'] ?? ''),
+            'kategori_keluhan_id' => $l['kategori_keluhan_id'] !== null ? (int) $l['kategori_keluhan_id'] : null,
+            'suhu'                => $l['suhu'] === null ? '' : format_suhu($l['suhu'], ''),
+            'status'              => (string) $l['status'],
+            'keterangan'          => (string) ($l['keterangan_tindak_lanjut'] ?? ''),
+            'tindakan'            => array_map(static fn (array $t): int => (int) $t['tindakan_id'], $tindakan),
+            'obat'                => array_map(
+                static fn (array $o): array => ['id' => (int) $o['obat_id'], 'dosis' => (string) ($o['dosis'] ?? '')],
+                $obat
+            ),
+        ];
+    };
+
+    /** Menampilkan form catat/perbaiki layanan. */
+    $tampilkanForm = static function (
+        array $siswa,
+        array $nilai,
+        array $galat,
+        string $aksi,
+        string $mode,
+        int $layananId = 0
+    ): void {
+        render_app('layanan/form', [
+            'title'          => ($mode === 'ubah' ? 'Perbaiki layanan' : 'Catat layanan') . ' | ' . config('app_name'),
+            'user'           => Auth::user(),
+            'active'         => 'layanan',
+            'siswa'          => $siswa,
+            'nilai'          => $nilai,
+            'galat'          => $galat,
+            'aksi'           => $aksi,
+            'mode'           => $mode,
+            'obatMaster'     => Layanan::masterObat(),
+            'tindakanMaster' => Layanan::masterTindakan(),
+            'kategoriMaster' => Layanan::masterKategori(),
+            // Membatalkan catatan adalah wewenang Kepala UKS (FR-08).
+            'boleh_void'     => $mode === 'ubah' && Auth::isKepala(),
+            'layananId'      => $layananId,
+        ]);
+    };
+
+    /** Halaman "tidak ditemukan" khusus layanan. */
+    $layananHilang = static function (): void {
+        http_response_code(404);
+        render_app('errors/tidak-ditemukan', [
+            'title'   => 'Catatan tidak ditemukan | ' . config('app_name'),
+            'user'    => Auth::user(),
+            'active'  => 'layanan',
+            'judul'   => 'Catatan tidak ditemukan',
+            'catatan' => 'Catatan layanan yang Anda cari tidak ada.',
+        ]);
+    };
+
+    // --- Tambah cepat master (dipakai skrip form, jawabannya JSON) ---
+    if ($path === '/layanan/cepat' && $method === 'POST') {
+        $jawab = static function (array $data, int $kode = 200): never {
+            http_response_code($kode);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($data, JSON_UNESCAPED_UNICODE);
+            exit;
+        };
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            $jawab(['ok' => false, 'pesan' => 'Sesi form sudah tidak berlaku. Muat ulang halaman.'], 419);
+        }
+
+        $jenis = (string) ($_POST['jenis'] ?? '');
+
+        if (!in_array($jenis, Layanan::JENIS_CEPAT, true)) {
+            $jawab(['ok' => false, 'pesan' => 'Jenis master tidak dikenal.'], 422);
+        }
+
+        try {
+            $hasil = Layanan::tambahCepat(
+                $jenis,
+                (string) ($_POST['nama'] ?? ''),
+                isset($_POST['dosis']) ? (string) $_POST['dosis'] : null
+            );
+        } catch (InvalidArgumentException $e) {
+            $jawab(['ok' => false, 'pesan' => $e->getMessage()], 422);
+        }
+
+        $jawab(['ok' => true] + $hasil);
+    }
+
+    // --- Langkah 1: pilih siswa ---
+    if ($path === '/layanan/baru' && $method === 'GET') {
+        $idSiswa = (int) ($_GET['siswa'] ?? 0);
+
+        if ($idSiswa > 0) {
+            $siswa = Siswa::detail($idSiswa);
+
+            if ($siswa === null) {
+                flash('Siswa tidak ditemukan. Silakan pilih siswa lain.');
+                redirect('/layanan/baru');
+            }
+
+            $tampilkanForm($siswa, $nilaiKosong(), [], base_url('layanan/baru'), 'baru');
+            exit;
+        }
+
+        $filter = [
+            'q'          => (string) ($_GET['q'] ?? ''),
+            'kelas'      => (string) ($_GET['kelas'] ?? ''),
+            // Hanya siswa aktif yang bisa dilayani.
+            'status'     => 'aktif',
+            'verifikasi' => '',
+        ];
+
+        render_app('layanan/pilih', [
+            'title'         => 'Catat Layanan | ' . config('app_name'),
+            'user'          => Auth::user(),
+            'active'        => 'layanan',
+            'hasil'         => Siswa::daftar($filter, max(1, (int) ($_GET['halaman'] ?? 1))),
+            'filter'        => $filter,
+            'kelas'         => Siswa::kelasTersedia(),
+            'galat'         => [],
+            'nilai'         => ['nama' => '', 'kelas' => '', 'nisn' => ''],
+            'duplikat'      => [],
+            'boleh_lengkap' => $kepala,
+        ]);
+        exit;
+    }
+
+    // --- Simpan catatan baru ---
+    if ($path === '/layanan/baru' && $method === 'POST') {
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/layanan/baru');
+        }
+
+        $bersih = Layanan::rapikan($_POST);
+        $galat  = Layanan::validasi($bersih);
+
+        if ($galat === []) {
+            Layanan::simpan($bersih, (int) $pengguna['id']);
+
+            flash('Catatan layanan tersimpan.');
+            redirect('/siswa/' . (int) $bersih['siswa_id']);
+        }
+
+        $siswa = $bersih['siswa_id'] !== null ? Siswa::detail((int) $bersih['siswa_id']) : null;
+
+        if ($siswa === null) {
+            flash('Siswa tidak ditemukan. Silakan pilih siswa lain.');
+            redirect('/layanan/baru');
+        }
+
+        $tampilkanForm($siswa, $nilaiDariBersih($bersih), $galat, base_url('layanan/baru'), 'baru');
+        exit;
+    }
+
+    // --- Perbaiki catatan ---
+    if (preg_match('#^/layanan/(\d+)/ubah$#', $path, $cocok) === 1) {
+        $idLayanan = (int) $cocok[1];
+        $layanan    = Layanan::detail($idLayanan);
+
+        if ($layanan === null) {
+            $layananHilang();
+            exit;
+        }
+
+        if (!$bolehUbahCatatan($layanan)) {
+            flash((string) Layanan::alasanTidakBolehUbah($layanan, (int) $pengguna['id'], $kepala));
+            redirect('/siswa/' . (int) $layanan['siswa_id']);
+        }
+
+        if ($method === 'GET') {
+            $tampilkanForm(
+                Siswa::detail((int) $layanan['siswa_id']) ?? [],
+                $nilaiDariDb($layanan, Layanan::obatCatatan($idLayanan), Layanan::tindakanCatatan($idLayanan)),
+                [],
+                base_url('layanan/' . $idLayanan . '/ubah'),
+                'ubah',
+                $idLayanan
+            );
+            exit;
+        }
+
+        if ($method === 'POST') {
+            if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+                flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+                redirect('/layanan/' . $idLayanan . '/ubah');
+            }
+
+            // Siswa tidak diubah dari form perbaikan, jadi tidak diperiksa lagi.
+            $bersih = Layanan::rapikan($_POST);
+            $galat  = Layanan::validasi($bersih, false);
+
+            if ($galat === []) {
+                Layanan::perbarui($idLayanan, $bersih, (int) $pengguna['id']);
+
+                flash('Catatan layanan diperbarui.');
+                redirect('/siswa/' . (int) $layanan['siswa_id']);
+            }
+
+            $tampilkanForm(
+                Siswa::detail((int) $layanan['siswa_id']) ?? [],
+                $nilaiDariBersih($bersih),
+                $galat,
+                base_url('layanan/' . $idLayanan . '/ubah'),
+                'ubah',
+                $idLayanan
+            );
+            exit;
+        }
+    }
+
+    // --- Batalkan catatan (Kepala UKS) ---
+    if (preg_match('#^/layanan/(\d+)/void$#', $path, $cocok) === 1 && $method === 'POST') {
+        $idLayanan = (int) $cocok[1];
+        $layanan    = Layanan::detail($idLayanan);
+
+        if ($layanan === null) {
+            $layananHilang();
+            exit;
+        }
+
+        if (!$kepala) {
+            flash('Hanya Kepala UKS yang dapat membatalkan catatan layanan.');
+            redirect('/siswa/' . (int) $layanan['siswa_id']);
+        }
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/layanan/' . $idLayanan . '/ubah');
+        }
+
+        if ((int) $layanan['void'] === 1) {
+            flash('Catatan ini sudah dibatalkan sebelumnya.');
+            redirect('/siswa/' . (int) $layanan['siswa_id']);
+        }
+
+        $alasan = trim((string) ($_POST['alasan_void'] ?? ''));
+
+        if ($alasan === '') {
+            flash('Alasan pembatalan wajib diisi.');
+            redirect('/layanan/' . $idLayanan . '/ubah');
+        }
+
+        Layanan::batalkan($idLayanan, (int) $pengguna['id'], $alasan);
+
+        flash('Catatan layanan dibatalkan.');
+        redirect('/siswa/' . (int) $layanan['siswa_id']);
+    }
+}
+
+// ---------------------------------------------------------------------
+// Laporan per periode (dilihat semua pengguna, diunduh hanya Kepala UKS)
+//
+// Satu parameter `periode` menangani tiga bentuk: 2026 (setahun),
+// 2026-10 (sebulan), 2026-10-15 (sehari).
+// ---------------------------------------------------------------------
+if ($path === '/laporan') {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    $periode = periode_parse($_GET['periode'] ?? null);
+
+    // Rekap kategori dipakai di semua mode: inilah inti analisisnya.
+    $kategori = Laporan::rekapKategori($periode['awal'], $periode['akhir']);
+
+    // Mode tahunan tidak menampilkan daftar rinci, jadi angkanya dihitung di
+    // basis data saja - tidak perlu memuat ribuan baris ke halaman.
+    if ($periode['mode'] === 'tahunan') {
+        $rinci   = null;
+        $ringkas = Laporan::ringkasPeriode($periode['awal'], $periode['akhir']);
+        $rekap   = Laporan::rekapBulanan($periode['awal'], $periode['akhir']);
+    } else {
+        $rinci   = Laporan::periode($periode['awal'], $periode['akhir']);
+        $ringkas = $rinci['ringkas'];
+        $rekap   = [];
+    }
+
+    render_app('laporan/index', [
+        'title'       => 'Laporan | ' . config('app_name'),
+        'user'        => Auth::user(),
+        'active'      => 'laporan',
+        'periode'     => $periode,
+        'ringkas'     => $ringkas,
+        'rekap'       => $rekap,
+        'kategori'    => $kategori,
+        'rinci'       => $rinci,
+        'tahun'       => Laporan::tahunTersedia(),
+        'boleh_unduh' => Auth::isKepala(),
+    ]);
+    exit;
+}
+
+if ($path === '/laporan/excel' || $path === '/laporan/csv') {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    $periode = periode_parse($_GET['periode'] ?? null);
+
+    // Berkas hanya untuk Kepala UKS. Diperiksa di server, bukan sekadar
+    // menyembunyikan tombol di halaman.
+    if (!Auth::isKepala()) {
+        flash('Hanya Kepala UKS yang dapat mengunduh berkas laporan.');
+        redirect('/laporan?periode=' . urlencode($periode['nilai']));
+    }
+
+    $data = Laporan::periode($periode['awal'], $periode['akhir']);
+
+    if ($path === '/laporan/excel') {
+        Ekspor::kirim(
+            nama_berkas_unduhan($periode['awalan_berkas'], $periode['label_berkas'], 'xls'),
+            Ekspor::excelPeriode($data, $periode),
+            Ekspor::tipeExcel()
+        );
+    }
+
+    Ekspor::kirim(
+        nama_berkas_unduhan('analitik', $periode['label_berkas'], 'zip'),
+        Ekspor::zipAnalitik($data, $periode),
+        Ekspor::tipeZip()
+    );
+}
+
+// ---------------------------------------------------------------------
+// GET
+// ---------------------------------------------------------------------
+switch ($path) {
+    case '/':
+        if (Auth::check()) {
+            redirect('/dashboard');
+        }
+        render('auth/login', ['title' => 'Masuk | ' . config('app_name')]);
+        break;
+
+    case '/login':
+        redirect('/');
+
+    case '/dashboard':
+        if (!Auth::check()) {
+            flash('Silakan masuk terlebih dahulu.');
+            redirect('/');
+        }
+        render_app('dashboard/index', [
+            'title'     => 'Dashboard | ' . config('app_name'),
+            'user'      => Auth::user(),
+            'active'    => 'dashboard',
+            'ringkasan' => Dashboard::all(),
+        ]);
+        break;
+
+    default:
+        http_response_code(404);
+        render('errors/404', ['title' => 'Halaman tidak ditemukan | ' . config('app_name')]);
+        break;
+}

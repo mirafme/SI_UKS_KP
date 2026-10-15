@@ -1,0 +1,573 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Data dan aturan modul Layanan (pencatatan kunjungan UKS).
+ *
+ * Prinsip yang dipatuhi di sini:
+ *   * 1 baris `layanan` = 1 kunjungan. Obat dan tindakan adalah relasi
+ *     banyak-ke-banyak, sedangkan kategori keluhan sengaja tunggal supaya
+ *     satu kunjungan tidak pernah terhitung dua kali saat direkap.
+ *   * Catatan TIDAK pernah dihapus, hanya dibatalkan (`void` + alasan).
+ *   * Batas hari dihitung dari `tanggal_layanan`, bukan dari waktu pencatatan
+ *     (BR-03). Ada pun tidak ada "tutup hari".
+ *   * Aturan koreksi: penulis boleh memperbaiki catatannya sendiri selama
+ *     hari layanannya masih hari ini; selain itu hanya Kepala UKS.
+ *   * Semua kueri memakai prepared statement.
+ */
+final class Layanan
+{
+    /** Status tindak lanjut yang sah. */
+    public const STATUS = ['di_uks', 'di_kamar', 'dirujuk'];
+
+    /** Batas suhu tubuh yang masuk akal (derajat Celsius). */
+    public const SUHU_MIN = 30.0;
+    public const SUHU_MAX = 45.0;
+
+    /** Jenis master yang boleh ditambah-cepat dari form. */
+    public const JENIS_CEPAT = ['obat', 'tindakan', 'kategori'];
+
+    // -----------------------------------------------------------------
+    // Master
+    // -----------------------------------------------------------------
+
+    /**
+     * Daftar obat. Bawaannya hanya yang aktif, karena yang nonaktif tidak
+     * boleh dipakai lagi tetapi tetap harus bisa ditampilkan pada catatan lama.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function masterObat(bool $hanyaAktif = true): array
+    {
+        $sql = 'SELECT id, nama, dosis, aktif FROM obat'
+            . ($hanyaAktif ? ' WHERE aktif = 1' : '')
+            . ' ORDER BY nama ASC';
+
+        return Database::pdo()->query($sql)->fetchAll();
+    }
+
+    /**
+     * @return list<array<string,mixed>>
+     */
+    public static function masterTindakan(bool $hanyaAktif = true): array
+    {
+        $sql = 'SELECT id, nama, aktif FROM tindakan'
+            . ($hanyaAktif ? ' WHERE aktif = 1' : '')
+            . ' ORDER BY nama ASC';
+
+        return Database::pdo()->query($sql)->fetchAll();
+    }
+
+    /**
+     * @return list<array<string,mixed>>
+     */
+    public static function masterKategori(bool $hanyaAktif = true): array
+    {
+        $sql = 'SELECT id, nama, aktif FROM kategori_keluhan'
+            . ($hanyaAktif ? ' WHERE aktif = 1' : '')
+            . ' ORDER BY nama ASC';
+
+        return Database::pdo()->query($sql)->fetchAll();
+    }
+
+    /**
+     * Mencari satu baris master berdasarkan id.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function masterById(string $jenis, int $id): ?array
+    {
+        $tabel = self::tabelMaster($jenis);
+
+        $stmt = Database::pdo()->prepare("SELECT * FROM `{$tabel}` WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+
+        $baris = $stmt->fetch();
+
+        return $baris === false ? null : $baris;
+    }
+
+    // -----------------------------------------------------------------
+    // Baca
+    // -----------------------------------------------------------------
+
+    /**
+     * Satu catatan layanan beserta identitas siswanya.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function detail(int $id): ?array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT l.*, s.nama AS siswa_nama, s.nisn AS siswa_nisn,
+                    s.kelas AS siswa_kelas, s.status AS siswa_status,
+                    s.terverifikasi AS siswa_terverifikasi,
+                    p.nama AS nama_pencatat, q.nama AS nama_pengubah,
+                    v.nama AS nama_pembatal,
+                    k.nama AS kategori
+               FROM layanan l
+               JOIN siswa s ON s.id = l.siswa_id
+               JOIN pengguna p ON p.id = l.dicatat_oleh
+          LEFT JOIN pengguna q ON q.id = l.diubah_oleh
+          LEFT JOIN pengguna v ON v.id = l.void_oleh
+          LEFT JOIN kategori_keluhan k ON k.id = l.kategori_keluhan_id
+              WHERE l.id = ?
+              LIMIT 1'
+        );
+        $stmt->execute([$id]);
+
+        $baris = $stmt->fetch();
+
+        return $baris === false ? null : $baris;
+    }
+
+    /**
+     * Baris obat sebuah catatan, urut nama.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function obatCatatan(int $layananId): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT lo.obat_id, lo.dosis, o.nama
+               FROM layanan_obat lo
+               JOIN obat o ON o.id = lo.obat_id
+              WHERE lo.layanan_id = ?
+              ORDER BY o.nama ASC'
+        );
+        $stmt->execute([$layananId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Baris tindakan sebuah catatan, urut nama.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function tindakanCatatan(int $layananId): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT lt.tindakan_id, t.nama
+               FROM layanan_tindakan lt
+               JOIN tindakan t ON t.id = lt.tindakan_id
+              WHERE lt.layanan_id = ?
+              ORDER BY t.nama ASC'
+        );
+        $stmt->execute([$layananId]);
+
+        return $stmt->fetchAll();
+    }
+
+    // -----------------------------------------------------------------
+    // Aturan koreksi
+    // -----------------------------------------------------------------
+
+    /**
+     * Boleh atau tidak sebuah catatan diubah oleh pengguna tertentu.
+     *
+     * Kepala UKS selalu boleh. Selain itu hanya penulis catatan itu sendiri,
+     * dan hanya selama hari layanannya masih hari ini (BR-03, FR-07).
+     */
+    public static function bolehUbah(array $layanan, int $penggunaId, bool $kepala): bool
+    {
+        if ((int) $layanan['void'] === 1) {
+            return false;
+        }
+
+        if ($kepala) {
+            return true;
+        }
+
+        return (int) $layanan['dicatat_oleh'] === $penggunaId
+            && (string) $layanan['tanggal_layanan'] === date('Y-m-d');
+    }
+
+    /**
+     * Keterangan singkat kenapa sebuah catatan tidak bisa diubah, atau null
+     * bila memang boleh.
+     */
+    public static function alasanTidakBolehUbah(array $layanan, int $penggunaId, bool $kepala): ?string
+    {
+        if (self::bolehUbah($layanan, $penggunaId, $kepala)) {
+            return null;
+        }
+
+        if ((int) $layanan['void'] === 1) {
+            return 'Catatan ini sudah dibatalkan, jadi tidak bisa diubah lagi.';
+        }
+
+        if ((int) $layanan['dicatat_oleh'] === $penggunaId) {
+            return 'Anda hanya dapat memperbaiki catatan Anda sendiri pada hari layanannya. Hari layanan sudah lewat, jadi koreksi harus dilakukan Kepala UKS.';
+        }
+
+        return 'Hanya Kepala UKS yang dapat memperbaiki catatan milik pengguna lain.';
+    }
+
+    // -----------------------------------------------------------------
+    // Input
+    // -----------------------------------------------------------------
+
+    /**
+     * Merapikan masukan mentah dari form menjadi bentuk yang siap divalidasi.
+     *
+     * Nama field obat memakai indeks baris (`obat[2]`, `dosis[2]`) supaya
+     * menghapus satu baris di layar tidak menggeser pasangan obat-dosisnya.
+     *
+     * @param array<string,mixed> $input
+     *
+     * @return array{siswa_id:?int,tanggal_layanan:?string,keluhan:string,kategori_keluhan_id:?int,suhu:?float,status:string,keterangan:string,tindakan:list<int>,obat:array<int,?string>}
+     */
+    public static function rapikan(array $input): array
+    {
+        $siswaId = (int) ($input['siswa_id'] ?? 0);
+
+        $suhuMentah = str_replace(',', '.', trim((string) ($input['suhu'] ?? '')));
+
+        $tindakan = [];
+        foreach ((array) ($input['tindakan'] ?? []) as $nilai) {
+            $id = (int) $nilai;
+
+            if ($id > 0 && !in_array($id, $tindakan, true)) {
+                $tindakan[] = $id;
+            }
+        }
+
+        // Obat dikumpulkan sebagai peta id => dosis. Bila obat yang sama
+        // terpilih dua kali, yang bertahan adalah dosis yang terisi lebih
+        // dulu - tabel penghubung hanya boleh punya satu baris per obat.
+        $obat = [];
+        foreach ((array) ($input['obat'] ?? []) as $baris => $nilai) {
+            $id = (int) $nilai;
+
+            if ($id <= 0) {
+                continue;
+            }
+
+            $dosis       = trim((string) (($input['dosis'] ?? [])[$baris] ?? ''));
+            $dosis       = $dosis === '' ? null : $dosis;
+            $obat[$id]   = $obat[$id] ?? $dosis;
+        }
+
+        $kategoriId = (int) ($input['kategori_keluhan_id'] ?? 0);
+
+        return [
+            'siswa_id'            => $siswaId > 0 ? $siswaId : null,
+            'tanggal_layanan'     => tanggal_valid((string) ($input['tanggal_layanan'] ?? '')),
+            'keluhan'             => trim((string) ($input['keluhan'] ?? '')),
+            'kategori_keluhan_id' => $kategoriId > 0 ? $kategoriId : null,
+            'suhu'                => $suhuMentah === '' ? null : (float) $suhuMentah,
+            'status'              => (string) ($input['status'] ?? 'di_uks'),
+            'keterangan'          => trim((string) ($input['keterangan'] ?? '')),
+            'tindakan'            => $tindakan,
+            'obat'                => $obat,
+        ];
+    }
+
+    /**
+     * Memeriksa masukan layanan.
+     *
+     * Field wajib: siswa, tanggal, dan MINIMAL SATU isi di antara keluhan,
+     * tindakan, atau obat. Suhu dan keterangan boleh kosong (FR-06).
+     *
+     * @param array<string,mixed> $bersih hasil rapikan()
+     * @param bool $periksaSiswa false saat mengubah catatan, karena siswanya
+     *                           sudah menempel dan tidak diubah dari form
+     *
+     * @return array<string,string> pesan galat per field (kosong bila lolos)
+     */
+    public static function validasi(array $bersih, bool $periksaSiswa = true): array
+    {
+        $galat = [];
+
+        if ($periksaSiswa && $bersih['siswa_id'] === null) {
+            $galat['siswa_id'] = 'Siswa wajib dipilih.';
+        } elseif ($periksaSiswa && Siswa::detail((int) $bersih['siswa_id']) === null) {
+            $galat['siswa_id'] = 'Siswa yang dipilih tidak ditemukan.';
+        }
+
+        if ($bersih['tanggal_layanan'] === null) {
+            $galat['tanggal_layanan'] = 'Tanggal layanan wajib diisi dengan format yang benar.';
+        } elseif ($bersih['tanggal_layanan'] > date('Y-m-d')) {
+            $galat['tanggal_layanan'] = 'Tanggal layanan tidak boleh di masa depan.';
+        }
+
+        if (!in_array($bersih['status'], self::STATUS, true)) {
+            $galat['status'] = 'Status tindak lanjut tidak dikenal.';
+        }
+
+        // Minimal satu isi (FR-06).
+        if ($bersih['keluhan'] === '' && $bersih['tindakan'] === [] && $bersih['obat'] === []) {
+            $galat['isi'] = 'Isi minimal satu di antara keluhan, tindakan, atau obat.';
+        }
+
+        if ($bersih['suhu'] !== null
+            && ($bersih['suhu'] < self::SUHU_MIN || $bersih['suhu'] > self::SUHU_MAX)) {
+            $galat['suhu'] = 'Suhu ditulis dalam derajat Celsius antara 30,0 sampai 45,0.';
+        }
+
+        if (mb_strlen($bersih['keluhan']) > 1000) {
+            $galat['keluhan'] = 'Keluhan terlalu panjang (maksimal 1000 karakter).';
+        }
+
+        if (mb_strlen($bersih['keterangan']) > 1000) {
+            $galat['keterangan'] = 'Keterangan terlalu panjang (maksimal 1000 karakter).';
+        }
+
+        if ($bersih['kategori_keluhan_id'] !== null
+            && self::masterById('kategori', (int) $bersih['kategori_keluhan_id']) === null) {
+            $galat['kategori_keluhan_id'] = 'Kategori keluhan yang dipilih tidak ditemukan.';
+        }
+
+        foreach ($bersih['tindakan'] as $id) {
+            if (self::masterById('tindakan', $id) === null) {
+                $galat['tindakan'] = 'Ada tindakan yang tidak ada di daftar master.';
+
+                break;
+            }
+        }
+
+        foreach (array_keys($bersih['obat']) as $id) {
+            if (self::masterById('obat', (int) $id) === null) {
+                $galat['obat'] = 'Ada obat yang tidak ada di daftar master.';
+
+                break;
+            }
+        }
+
+        return $galat;
+    }
+
+    // -----------------------------------------------------------------
+    // Tulis
+    // -----------------------------------------------------------------
+
+    /**
+     * Menyimpan satu catatan layanan baru beserta relasinya.
+     *
+     * Dibungkus transaksi: catatan tidak boleh tersimpan setengah jalan
+     * (mis. layanan tanpa obatnya).
+     *
+     * @param array<string,mixed> $bersih hasil rapikan() yang sudah lolos validasi
+     */
+    public static function simpan(array $bersih, int $oleh): int
+    {
+        $pdo = Database::pdo();
+        $pdo->beginTransaction();
+
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO layanan
+                   (siswa_id, tanggal_layanan, keluhan, kategori_keluhan_id, suhu,
+                    status, keterangan_tindak_lanjut, dicatat_oleh)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $bersih['siswa_id'],
+                $bersih['tanggal_layanan'],
+                $bersih['keluhan'] === '' ? null : $bersih['keluhan'],
+                $bersih['kategori_keluhan_id'],
+                $bersih['suhu'],
+                $bersih['status'],
+                $bersih['keterangan'] === '' ? null : $bersih['keterangan'],
+                $oleh,
+            ]);
+
+            $id = (int) $pdo->lastInsertId();
+
+            self::simpanRelasi($id, $bersih);
+
+            $pdo->commit();
+
+            return $id;
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Memperbarui sebuah catatan layanan.
+     *
+     * Relasi obat/tindakan diganti seluruhnya (bukan ditambah), supaya hasil
+     * akhirnya persis seperti yang tampak di form. Baris relasi memang boleh
+     * ditulis ulang karena ia hanya penghubung; yang tidak boleh hilang adalah
+     * catatan `layanan`-nya sendiri.
+     *
+     * @param array<string,mixed> $bersih hasil rapikan() yang sudah lolos validasi
+     */
+    public static function perbarui(int $id, array $bersih, int $oleh): void
+    {
+        $pdo = Database::pdo();
+        $pdo->beginTransaction();
+
+        try {
+            $stmt = $pdo->prepare(
+                'UPDATE layanan
+                    SET tanggal_layanan = ?, keluhan = ?, kategori_keluhan_id = ?,
+                        suhu = ?, status = ?, keterangan_tindak_lanjut = ?,
+                        diubah_oleh = ?
+                  WHERE id = ?'
+            );
+            $stmt->execute([
+                $bersih['tanggal_layanan'],
+                $bersih['keluhan'] === '' ? null : $bersih['keluhan'],
+                $bersih['kategori_keluhan_id'],
+                $bersih['suhu'],
+                $bersih['status'],
+                $bersih['keterangan'] === '' ? null : $bersih['keterangan'],
+                $oleh,
+                $id,
+            ]);
+
+            $pdo->prepare('DELETE FROM layanan_obat WHERE layanan_id = ?')->execute([$id]);
+            $pdo->prepare('DELETE FROM layanan_tindakan WHERE layanan_id = ?')->execute([$id]);
+
+            self::simpanRelasi($id, $bersih);
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Membatalkan (void) sebuah catatan. Catatan tetap ada supaya riwayat
+     * kesehatan jujur: pernah dicatat, lalu dibatalkan, beserta alasannya.
+     */
+    public static function batalkan(int $id, int $oleh, string $alasan): void
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE layanan
+                SET void = 1, alasan_void = ?, void_oleh = ?, void_pada = NOW()
+              WHERE id = ? AND void = 0'
+        );
+        $stmt->execute([$alasan, $oleh, $id]);
+    }
+
+    // -----------------------------------------------------------------
+    // Tambah cepat master (dipakai dari form layanan)
+    // -----------------------------------------------------------------
+
+    /**
+     * Menambahkan satu entri master dengan cepat, atau mengembalikan yang
+     * sudah ada bila namanya sama (tanpa membedakan huruf besar/kecil).
+     *
+     * Nama master bersifat UNIQUE, jadi pencarian lebih dulu mencegah entri
+     * kembar seperti "Paracetamol" dan "paracetamol".
+     *
+     * @return array{id:int,nama:string,dosis:?string,baru:bool}
+     */
+    public static function tambahCepat(string $jenis, string $nama, ?string $dosis = null): array
+    {
+        $nama = (string) preg_replace('/\s+/u', ' ', trim($nama));
+
+        if ($nama === '') {
+            throw new InvalidArgumentException('Nama tidak boleh kosong.');
+        }
+
+        if (mb_strlen($nama) > 120) {
+            throw new InvalidArgumentException('Nama terlalu panjang (maksimal 120 karakter).');
+        }
+
+        $pdo   = Database::pdo();
+        $tabel = self::tabelMaster($jenis);
+
+        $cari = $pdo->prepare("SELECT * FROM `{$tabel}` WHERE LOWER(nama) = LOWER(?) LIMIT 1");
+        $cari->execute([$nama]);
+        $ada = $cari->fetch();
+
+        if ($ada !== false) {
+            // Bila sebelumnya nonaktif, hidupkan lagi supaya bisa dipakai.
+            if ((int) $ada['aktif'] !== 1) {
+                $pdo->prepare("UPDATE `{$tabel}` SET aktif = 1 WHERE id = ?")->execute([(int) $ada['id']]);
+            }
+
+            return [
+                'id'    => (int) $ada['id'],
+                'nama'  => (string) $ada['nama'],
+                'dosis' => isset($ada['dosis']) && $ada['dosis'] !== null ? (string) $ada['dosis'] : null,
+                'baru'  => false,
+            ];
+        }
+
+        $dosis = $jenis === 'obat' && $dosis !== null && trim($dosis) !== '' ? trim($dosis) : null;
+
+        try {
+            if ($jenis === 'obat') {
+                $stmt = $pdo->prepare('INSERT INTO obat (nama, dosis) VALUES (?, ?)');
+                $stmt->execute([$nama, $dosis]);
+            } else {
+                $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama) VALUES (?)");
+                $stmt->execute([$nama]);
+            }
+
+            $id = (int) $pdo->lastInsertId();
+        } catch (PDOException $e) {
+            // Bisa saja ada yang menyisipkan nama yang sama di antara
+            // pemeriksaan dan penyimpanan. Ambil saja baris yang sudah ada.
+            if ((string) $e->getCode() !== '23000') {
+                throw $e;
+            }
+
+            $cari->execute([$nama]);
+            $ada = $cari->fetch();
+
+            if ($ada === false) {
+                throw $e;
+            }
+
+            $id    = (int) $ada['id'];
+            $dosis = isset($ada['dosis']) && $ada['dosis'] !== null ? (string) $ada['dosis'] : null;
+        }
+
+        return ['id' => $id, 'nama' => $nama, 'dosis' => $dosis, 'baru' => true];
+    }
+
+    // -----------------------------------------------------------------
+    // Dalaman
+    // -----------------------------------------------------------------
+
+    /**
+     * Menyimpan baris relasi obat dan tindakan untuk sebuah catatan.
+     *
+     * @param array<string,mixed> $bersih
+     */
+    private static function simpanRelasi(int $layananId, array $bersih): void
+    {
+        $pdo = Database::pdo();
+
+        if ($bersih['obat'] !== []) {
+            $stmt = $pdo->prepare(
+                'INSERT INTO layanan_obat (layanan_id, obat_id, dosis) VALUES (?, ?, ?)'
+            );
+
+            foreach ($bersih['obat'] as $obatId => $dosis) {
+                $stmt->execute([$layananId, (int) $obatId, $dosis]);
+            }
+        }
+
+        if ($bersih['tindakan'] !== []) {
+            $stmt = $pdo->prepare(
+                'INSERT INTO layanan_tindakan (layanan_id, tindakan_id) VALUES (?, ?)'
+            );
+
+            foreach ($bersih['tindakan'] as $tindakanId) {
+                $stmt->execute([$layananId, $tindakanId]);
+            }
+        }
+    }
+
+    /** Nama tabel master yang sah untuk `tambahCepat()`. */
+    private static function tabelMaster(string $jenis): string
+    {
+        if (!in_array($jenis, self::JENIS_CEPAT, true)) {
+            throw new InvalidArgumentException('Jenis master tidak dikenal: ' . $jenis);
+        }
+
+        return $jenis === 'kategori' ? 'kategori_keluhan' : $jenis;
+    }
+}

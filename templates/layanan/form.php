@@ -1,0 +1,379 @@
+<?php
+/**
+ * Form catat / perbaiki layanan. Dipakai untuk dua mode:
+ *   * `baru`  - mencatat kunjungan baru
+ *   * `ubah`  - memperbaiki catatan yang sudah ada
+ *
+ * @var array<string,mixed>            $siswa
+ * @var array<string,mixed>            $nilai
+ * @var array<string,string>           $galat
+ * @var string                         $aksi
+ * @var string                         $mode
+ * @var list<array<string,mixed>>      $obatMaster
+ * @var list<array<string,mixed>>      $tindakanMaster
+ * @var list<array<string,mixed>>      $kategoriMaster
+ * @var bool                           $boleh_void
+ */
+$galat          = $galat ?? [];
+$mode           = $mode ?? 'baru';
+$boleh_void     = $boleh_void ?? false;
+$obatMaster     = $obatMaster ?? [];
+$tindakanMaster = $tindakanMaster ?? [];
+$kategoriMaster = $kategoriMaster ?? [];
+
+$ubah = $mode === 'ubah';
+
+/** Kelas dasar untuk semua kendali isian. */
+$inp = 'h-[42px] w-full rounded-[10px] border border-input bg-card px-space-md text-body-md text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary';
+
+$layananId = $layananId ?? 0;
+
+/** Menampilkan pesan galat satu field. */
+$pesan = static function (array $galat, string $field): string {
+    return isset($galat[$field])
+        ? '<p class="mt-space-2xs text-label-md text-destructive">' . e($galat[$field]) . '</p>'
+        : '';
+};
+
+// Baris obat yang akan digambar di server. Bila kosong, sediakan satu baris
+// kosong supaya form tetap bisa dipakai tanpa JavaScript.
+$barisObat = $nilai['obat'] !== [] ? $nilai['obat'] : [['id' => null, 'dosis' => '']];
+$barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
+?>
+
+<form method="post" action="<?= e($aksi) ?>" class="flex flex-col gap-space-xl" data-form-layanan data-kelas="<?= e($inp) ?>">
+    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+
+    <?php if (!$ubah): ?>
+        <input type="hidden" name="siswa_id" value="<?= (int) $siswa['id'] ?>">
+    <?php endif; ?>
+
+    <!-- ============================ Kunjungan ============================ -->
+    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <div class="flex flex-col gap-space-lg sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex items-start gap-space-md">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+                    <?= icon('users', 'size-5') ?>
+                </span>
+                <div>
+                    <p class="text-label-sm uppercase tracking-wide text-muted-foreground">Siswa</p>
+                    <p class="text-headline-sm text-foreground"><?= e((string) $siswa['nama']) ?></p>
+                    <p class="text-body-sm text-muted-foreground">
+                        Kelas <?= e((string) $siswa['kelas']) ?>
+                        &middot;
+                        <?= $siswa['nisn'] !== null && $siswa['nisn'] !== ''
+                            ? 'NISN <span class="font-mono text-code-sm">' . e((string) $siswa['nisn']) . '</span>'
+                            : 'NISN belum ada' ?>
+                    </p>
+                </div>
+            </div>
+
+            <?php if (!$ubah): ?>
+                <a href="<?= e(base_url('layanan/baru')) ?>"
+                    class="inline-flex h-[38px] items-center gap-space-xs whitespace-nowrap rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                    <?= icon('users', 'size-4') ?>
+                    Ganti siswa
+                </a>
+            <?php else: ?>
+                <a href="<?= e(base_url('siswa/' . (int) $siswa['id'])) ?>"
+                    class="inline-flex h-[38px] items-center gap-space-xs whitespace-nowrap rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                    Lihat riwayat siswa
+                </a>
+            <?php endif; ?>
+        </div>
+
+        <div class="mt-space-lg grid gap-space-lg sm:grid-cols-2">
+            <div>
+                <label for="tanggal_layanan" class="text-label-sm font-medium text-muted-foreground">Tanggal layanan</label>
+                <input id="tanggal_layanan" name="tanggal_layanan" type="date" required
+                    max="<?= e(date('Y-m-d')) ?>"
+                    value="<?= e((string) $nilai['tanggal_layanan']) ?>"
+                    class="<?= e($inp) ?> mt-space-2xs">
+                <?= $pesan($galat, 'tanggal_layanan') ?>
+                <p class="mt-space-2xs text-label-md text-muted-foreground">
+                    Tanggal saat siswa dilayani, bukan tanggal pencatatan.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================ Pemeriksaan ============================ -->
+    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <h2 class="text-headline-sm text-foreground">Keluhan &amp; pemeriksaan</h2>
+        <p class="mt-space-2xs text-body-sm text-muted-foreground">
+            Isi minimal satu di antara keluhan, tindakan, atau obat.
+        </p>
+
+        <?php if (isset($galat['isi'])): ?>
+            <p class="mt-space-md rounded-[10px] border border-destructive/40 bg-rujuk-bg px-space-md py-space-sm text-label-md text-destructive">
+                <?= e($galat['isi']) ?>
+            </p>
+        <?php endif; ?>
+
+        <div class="mt-space-lg flex flex-col gap-space-lg">
+            <div>
+                <label for="keluhan" class="text-label-sm font-medium text-muted-foreground">Keluhan</label>
+                <textarea id="keluhan" name="keluhan" rows="3" maxlength="1000"
+                    placeholder="Contoh: pusing sejak upacara, perut mual"
+                    class="<?= e($inp) ?> mt-space-2xs h-auto min-h-[84px] resize-y py-space-sm"><?= e((string) $nilai['keluhan']) ?></textarea>
+                <?= $pesan($galat, 'keluhan') ?>
+            </div>
+
+            <div class="grid gap-space-lg sm:grid-cols-2">
+                <div>
+                    <label for="kategori_keluhan_id" class="text-label-sm font-medium text-muted-foreground">Kategori keluhan</label>
+                    <div class="mt-space-2xs flex items-center gap-space-sm">
+                        <select id="kategori_keluhan_id" name="kategori_keluhan_id" class="<?= e($inp) ?> pilih-kategori">
+                            <option value="">Belum ditentukan</option>
+                            <?php foreach ($kategoriMaster as $k): ?>
+                                <option value="<?= (int) $k['id'] ?>" <?= (int) $nilai['kategori_keluhan_id'] === (int) $k['id'] ? 'selected' : '' ?>>
+                                    <?= e((string) $k['nama']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?= $pesan($galat, 'kategori_keluhan_id') ?>
+                    <p class="mt-space-2xs text-label-md text-muted-foreground">
+                        Satu kategori utama per kunjungan, dipakai untuk rekap tren.
+                    </p>
+
+                    <div class="mt-space-sm border-t border-border pt-space-sm">
+                        <p class="text-label-md text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
+                        <div class="mt-space-2xs flex items-center gap-space-sm">
+                            <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="kategori"
+                                placeholder="Kategori baru"
+                                class="<?= e($inp) ?>">
+                            <button type="button" data-cepat="kategori"
+                                class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                                Tambah
+                            </button>
+                        </div>
+                        <p data-cepat-pesan="kategori" class="mt-space-2xs text-label-md text-muted-foreground"></p>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="suhu" class="text-label-sm font-medium text-muted-foreground">Suhu tubuh (opsional)</label>
+                    <div class="mt-space-2xs flex items-center gap-space-sm">
+                        <input id="suhu" name="suhu" type="text" inputmode="decimal" autocomplete="off"
+                            value="<?= e((string) $nilai['suhu']) ?>"
+                            placeholder="Contoh: 36,7"
+                            class="<?= e($inp) ?> font-mono">
+                        <span class="shrink-0 text-body-md text-muted-foreground">&deg;C</span>
+                    </div>
+                    <?= $pesan($galat, 'suhu') ?>
+                    <p class="mt-space-2xs text-label-md text-muted-foreground">
+                        Boleh dikosongkan bila tidak diukur.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================ Tindakan ============================ -->
+    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-headline-sm text-foreground">Tindakan</h2>
+                <p class="text-body-sm text-muted-foreground">Boleh lebih dari satu. Tidak ada juga tidak apa-apa.</p>
+            </div>
+            <button type="button" data-tambah="tindakan"
+                class="inline-flex h-[38px] items-center gap-space-xs self-start rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                <?= icon('plus', 'size-4') ?>
+                Tambah baris
+            </button>
+        </div>
+
+        <?= $pesan($galat, 'tindakan') ?>
+
+        <!-- Sumber daftar pilihan untuk baris yang dibuat JavaScript. -->
+        <select class="hidden" data-sumber="tindakan" aria-hidden="true" tabindex="-1">
+            <option value="">Belum dipilih</option>
+            <?php foreach ($tindakanMaster as $t): ?>
+                <option value="<?= (int) $t['id'] ?>"><?= e((string) $t['nama']) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <div id="wadah-tindakan" class="mt-space-md flex flex-col gap-space-sm">
+            <?php foreach ($barisTindakan as $tindakanId): ?>
+                <div class="flex items-center gap-space-sm">
+                    <select name="tindakan[<?= (int) ($tindakanId ?? 0) ?>]" class="<?= e($inp) ?> pilih-tindakan">
+                        <option value="">Belum dipilih</option>
+                        <?php foreach ($tindakanMaster as $t): ?>
+                            <option value="<?= (int) $t['id'] ?>" <?= (int) $tindakanId === (int) $t['id'] ? 'selected' : '' ?>>
+                                <?= e((string) $t['nama']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="button" data-hapus
+                        class="flex size-[42px] shrink-0 items-center justify-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                        title="Hapus baris">
+                        <?= icon('trash', 'size-4') ?>
+                    </button>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <?php if ($tindakanMaster === []): ?>
+            <p class="mt-space-md text-label-md text-muted-foreground">
+                Daftar tindakan masih kosong. Tambahkan lewat master di halaman Master.
+            </p>
+        <?php endif; ?>
+
+        <div class="mt-space-lg border-t border-border pt-space-md">
+            <p class="text-label-sm font-medium text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
+            <div class="mt-space-2xs flex flex-col gap-space-sm sm:flex-row sm:items-center">
+                <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="tindakan"
+                    placeholder="Nama tindakan baru"
+                    class="<?= e($inp) ?>">
+                <button type="button" data-cepat="tindakan"
+                    class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                    <?= icon('plus', 'size-4') ?>
+                    Tambah ke daftar
+                </button>
+            </div>
+            <p data-cepat-pesan="tindakan" class="mt-space-2xs text-label-md text-muted-foreground"></p>
+        </div>
+    </section>
+
+    <!-- ============================ Obat ============================ -->
+    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-headline-sm text-foreground">Obat</h2>
+                <p class="text-body-sm text-muted-foreground">Dosis boleh dikosongkan bila sudah tertulis di nama obat.</p>
+            </div>
+            <button type="button" data-tambah="obat"
+                class="inline-flex h-[38px] items-center gap-space-xs self-start rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                <?= icon('plus', 'size-4') ?>
+                Tambah baris
+            </button>
+        </div>
+
+        <?= $pesan($galat, 'obat') ?>
+
+        <select class="hidden" data-sumber="obat" aria-hidden="true" tabindex="-1">
+            <option value="">Belum dipilih</option>
+            <?php foreach ($obatMaster as $o): ?>
+                <option value="<?= (int) $o['id'] ?>"><?= e((string) $o['nama']) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <div id="wadah-obat" class="mt-space-md flex flex-col gap-space-sm">
+            <?php foreach ($barisObat as $n => $row): ?>
+                <div class="grid grid-cols-1 gap-space-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_42px]">
+                    <select name="obat[<?= (int) ($row['id'] ?? $n) ?>]" class="<?= e($inp) ?> pilih-obat">
+                        <option value="">Belum dipilih</option>
+                        <?php foreach ($obatMaster as $o): ?>
+                            <option value="<?= (int) $o['id'] ?>" <?= (int) $row['id'] === (int) $o['id'] ? 'selected' : '' ?>>
+                                <?= e((string) $o['nama']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <input name="dosis[<?= (int) ($row['id'] ?? $n) ?>]" type="text" maxlength="60"
+                        value="<?= e((string) $row['dosis']) ?>"
+                        placeholder="Dosis"
+                        class="<?= e($inp) ?>">
+                    <button type="button" data-hapus
+                        class="flex h-[42px] items-center justify-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                        title="Hapus baris">
+                        <?= icon('trash', 'size-4') ?>
+                    </button>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <?php if ($obatMaster === []): ?>
+            <p class="mt-space-md text-label-md text-muted-foreground">
+                Daftar obat masih kosong. Tambahkan lewat master di halaman Master.
+            </p>
+        <?php endif; ?>
+
+        <div class="mt-space-lg border-t border-border pt-space-md">
+            <p class="text-label-sm font-medium text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
+            <div class="mt-space-2xs flex flex-col gap-space-sm sm:flex-row sm:items-center">
+                <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="obat"
+                    placeholder="Nama obat baru"
+                    class="<?= e($inp) ?>">
+                <input type="text" maxlength="60" autocomplete="off" data-cepat-dosis="obat"
+                    placeholder="Dosis (opsional)"
+                    class="<?= e($inp) ?> sm:max-w-[12rem]">
+                <button type="button" data-cepat="obat"
+                    class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                    <?= icon('plus', 'size-4') ?>
+                    Tambah ke daftar
+                </button>
+            </div>
+            <p data-cepat-pesan="obat" class="mt-space-2xs text-label-md text-muted-foreground"></p>
+        </div>
+    </section>
+
+    <!-- ============================ Tindak lanjut ============================ -->
+    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <h2 class="text-headline-sm text-foreground">Tindak lanjut</h2>
+
+        <fieldset class="mt-space-lg">
+            <legend class="text-label-sm font-medium text-muted-foreground">Status</legend>
+            <div class="mt-space-2xs grid gap-space-sm sm:grid-cols-3">
+                <?php foreach (Layanan::STATUS as $st): ?>
+                    <label class="flex cursor-pointer items-center gap-space-sm rounded-[10px] border border-input bg-card px-space-md py-space-sm text-body-md text-foreground transition-colors hover:bg-muted/60 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:font-semibold">
+                        <input type="radio" name="status" value="<?= e($st) ?>" <?= $nilai['status'] === $st ? 'checked' : '' ?>
+                            class="size-4 accent-[#264541]">
+                        <?= e(status_label($st)) ?>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <?= $pesan($galat, 'status') ?>
+        </fieldset>
+
+        <div class="mt-space-lg">
+            <label for="keterangan" class="text-label-sm font-medium text-muted-foreground">Keterangan tindak lanjut (opsional)</label>
+            <textarea id="keterangan" name="keterangan" rows="2" maxlength="1000"
+                placeholder="Contoh: istirahat di UKS sampai jam pelajaran berikutnya"
+                class="<?= e($inp) ?> mt-space-2xs h-auto min-h-[64px] resize-y py-space-sm"><?= e((string) $nilai['keterangan']) ?></textarea>
+            <?= $pesan($galat, 'keterangan') ?>
+        </div>
+    </section>
+
+    <!-- ============================ Aksi ============================ -->
+    <div class="flex flex-col gap-space-md sm:flex-row sm:items-center sm:justify-between">
+        <a href="<?= e(base_url('siswa/' . (int) $siswa['id'])) ?>"
+            class="text-label-lg font-semibold text-muted-foreground hover:text-foreground hover:underline">
+            Batal
+        </a>
+
+        <button type="submit"
+            class="inline-flex h-[46px] items-center justify-center gap-space-sm rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover">
+            <?= icon('check', 'size-[18px]') ?>
+            <?= $ubah ? 'Simpan perbaikan' : 'Simpan catatan layanan' ?>
+        </button>
+    </div>
+</form>
+
+<?php if ($boleh_void): ?>
+    <details class="mt-space-xl rounded-2xl border border-dashed border-destructive/40 bg-card p-space-xl">
+        <summary class="cursor-pointer text-label-lg font-semibold text-destructive">Batalkan catatan ini</summary>
+        <p class="mt-space-sm text-body-sm text-muted-foreground">
+            Catatan tidak dihapus, hanya ditandai dibatalkan beserta alasannya. Riwayat kesehatan tetap jujur dan
+            angka pada laporan otomatis tidak lagi menghitung catatan ini.
+        </p>
+
+        <form method="post" action="<?= e(base_url('layanan/' . (int) $layananId . '/void')) ?>" class="mt-space-lg flex flex-col gap-space-md">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <div>
+                <label for="alasan_void" class="text-label-sm font-medium text-muted-foreground">Alasan pembatalan</label>
+                <input id="alasan_void" name="alasan_void" type="text" maxlength="255" required
+                    placeholder="Contoh: salah pilih siswa"
+                    class="<?= e($inp) ?> mt-space-2xs">
+            </div>
+            <button type="submit"
+                class="inline-flex h-[42px] items-center justify-center gap-space-sm self-start rounded-[10px] border border-destructive/50 px-space-lg text-label-lg font-semibold text-destructive transition-colors hover:bg-rujuk-bg">
+                <?= icon('trash', 'size-4') ?>
+                Batalkan catatan
+            </button>
+        </form>
+    </details>
+<?php endif; ?>
+
+<script src="<?= e(asset('js/layanan.js') . '?v=' . config('app_version')) ?>"></script>
+

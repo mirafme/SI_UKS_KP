@@ -1,0 +1,172 @@
+# PRD — Sistem Informasi Pengelolaan UKS Berbasis Web
+
+- **Versi:** 1.0 (draft)
+- **Tanggal:** 14 Oktober 2026
+- **Platform:** Web (PHP + MySQL), dijalankan lokal di PC UKS
+- **Status:** Disetujui pemilik produk; beberapa item masih OPEN
+
+## 1. Latar belakang & masalah
+
+Riwayat layanan UKS saat ini tersebar di file Excel bulanan, grup WhatsApp, dan buku fisik. Menelusuri riwayat layanan seorang siswa mengharuskan pencarian dari beberapa sumber.
+
+**Masalah utama:** tidak ada satu sumber terpusat untuk mencatat, mencari, dan menelusuri riwayat layanan siswa.
+
+## 2. Tujuan & metrik keberhasilan
+
+- Memusatkan pencatatan layanan, pencarian, dan penelusuran riwayat siswa.
+- **Metrik keberhasilan:**
+  - Riwayat satu siswa ditemukan **< 1 menit**.
+  - **100%** layanan baru tercatat di sistem (bukan Excel) selama periode uji.
+  - Laporan per periode dihasilkan **tanpa** rekap manual di Excel.
+  - **Nol** duplikat NISN pada tabel siswa.
+
+## 3. Ruang lingkup
+
+**Dalam MVP:**
+Auth & peran; manajemen akun oleh Kepala UKS; master siswa + impor data awal + anti-duplikat NISN; pencatatan layanan (multi-tindakan & multi-obat); quick-add + rekonsiliasi; koreksi/void; pencarian + riwayat; laporan per periode (harian/bulanan/tahunan) + ekspor Excel + CSV analitik; metadata audit.
+
+**Di luar MVP:**
+Migrasi data lama; audit lengkap sebelum/sesudah; log akses lihat; akun guru/wali; notifikasi; multi-sekolah.
+
+**Proposed (menyusul):** rekap lintas periode (mis. perbandingan tahun).
+
+## 4. Pengguna & hak akses
+
+| Aksi | Petugas UKS | Kepala UKS (admin) |
+|---|---|---|
+| Lihat/cari riwayat siswa mana pun | Ya | Ya |
+| Catat layanan | Ya | Ya |
+| Perbaiki input sendiri (hari layanan sama) | Ya | Ya |
+| Koreksi catatan orang lain / hari-hari lalu | Tidak | Ya |
+| Void catatan (+ alasan) | Tidak | Ya |
+| Kelola master obat & tindakan | Tambah-cepat saja | Ya |
+| Rekonsiliasi entri belum terverifikasi | Tidak | Ya |
+| Unduh file (Excel per periode & CSV analitik) | Tidak | Ya |
+| Kelola akun & reset password | Tidak | Ya |
+
+Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala UKS (di luar sistem).
+
+## 5. Alur bisnis utama
+
+1. Petugas login, cari siswa (nama/NISN).
+2. Ada → catat layanan. Tidak ada → quick-add (nama + kelas, flag `belum_terverifikasi`).
+3. Isi keluhan / tindakan / obat / status (default **Di UKS**) / keterangan tindak lanjut → simpan.
+4. Hari yang sama: pembuat boleh memperbaiki catatan atau mengubah status (edit catatan yang sama).
+5. Kepala UKS: rekonsiliasi entri belum terverifikasi; koreksi lintas hari/orang; void + alasan.
+6. Kepala UKS: hasilkan laporan per periode (Excel) + CSV analitik.
+7. Siswa lulus/pindah → status nonaktif, riwayat tetap tersimpan.
+
+## 6. Kebutuhan fungsional
+
+- **FR-01** Autentikasi: login/logout, session, auto-logout idle 30 menit.
+- **FR-02** Manajemen akun oleh Kepala UKS: buat, reset password, nonaktifkan.
+- **FR-03** Master siswa: tambah, edit (Kepala UKS), impor data awal terkontrol, UNIQUE NISN.
+- **FR-04** Pencarian siswa (nama/NISN); default menampilkan status `aktif`.
+- **FR-05** Quick-add siswa (nama + kelas; NISN boleh NULL; flag belum terverifikasi).
+- **FR-06** Catat layanan: keluhan (teks bebas), **kategori keluhan** (satu pilihan dari master = keluhan utama, opsional), suhu tubuh (°C, angka, opsional), tindakan (multi, master), obat (multi, master, dosis opsional), status (default `di_uks`), keterangan tindak lanjut. Field wajib = siswa + tanggal layanan (bawaannya hari ini, tidak boleh di masa depan) + minimal satu isi di antara keluhan, tindakan, atau obat. Dijalankan dua langkah: pilih siswa dulu, baru isi catatannya.
+- **FR-07** Edit layanan: pembuat (hari layanan sama); Kepala UKS untuk lainnya; termasuk ubah status.
+- **FR-08** Void layanan + alasan (Kepala UKS); tanpa hard delete.
+- **FR-09** Riwayat layanan siswa (halaman detail, urut kronologis).
+- **FR-10** Rekonsiliasi entri belum terverifikasi (cocokkan ke siswa resmi / jadikan resmi); pencocokan manual-sadar.
+- **FR-11** Master obat, tindakan & kategori keluhan (Kepala UKS) + tambah-cepat oleh semua petugas.
+- **FR-12** Laporan per **periode**, dengan satu parameter yang menangani tiga bentuk: `2026` (setahun), `2026-10` (sebulan), `2026-10-15` (sehari). Rentangnya selalu `tanggal_layanan BETWEEN`. Semua status ikut; baris void dikecualikan; entri belum terverifikasi disertakan dengan penanda. Tampilan: ringkasan angka (Kunjungan, Di UKS, Di kamar, Dirujuk) selalu ada; periode tahunan menampilkan **rekap per bulan** (12 baris + jumlah), periode bulanan/harian menampilkan **daftar rinci**. Halaman pratinjau dapat dilihat semua pengguna; **unduhan hanya Kepala UKS**. Bawaan tanpa parameter = tahun berjalan. Selain itu ditampilkan **peringkat kategori keluhan** pada periode itu (satu kunjungan dihitung satu kali).
+- **FR-13** Ekspor Excel per periode: **tabel murni** - baris kepala di baris 1, baris isi mulai baris 2, tanpa judul atau sel gabungan di atasnya, sehingga berkasnya bisa langsung dipakai sebagai Pivot Table / Filter. 1 baris per kunjungan, obat dan tindakan dipecah ke kolom bernomor. Kolom: Tanggal, Nama, Kelas, Suhu (°C), Keluhan, Kategori, Obat 1..n, Tindakan 1..n, Status, Keterangan. Jumlah kolom obat/tindakan mengikuti kasus terbanyak pada periode itu, minimal 2, sehingga tidak ada data yang hilang. **Kolom Tanggal dikirim sebagai tanggal asli** (bukan teks) berformat Short Date (`dd/mm/yyyy`, mis. `16/06/2026`), jadi bisa diurutkan, disaring, dan dipakai di Pivot Table. **NISN tidak ditampilkan.** Nilai kosong ditulis `-` (dibaca mata), kecuali kolom `Suhu` yang dibiarkan kosong supaya Excel tetap membacanya sebagai kolom angka. Hanya Kepala UKS.
+- **FR-14** Ekspor CSV analitik per periode: **tiga berkas terpisah** dalam satu `.zip`, dihubungkan oleh `id_layanan` (`layanan`, `layanan-obat`, `layanan-tindakan`). Satu baris = satu kejadian, tanpa baris terduplikasi dan tanpa sel berisi lebih dari satu nilai, termasuk kolom `suhu` dan `kategori_keluhan`. Kolom `kategori_keluhan` cukup ada di berkas `layanan` karena sifatnya tunggal (satu keluhan utama per kunjungan), jadi tidak perlu berkas penghubung seperti obat/tindakan. Kolom berkas `layanan`: `id_layanan;tanggal_layanan;nisn;nama;kelas;suhu;keluhan;kategori_keluhan;status`. Pemisah `;`, desimal koma, BOM UTF-8, akhir baris CRLF. **Tanggal tetap ISO (`2026-06-16`)** supaya aman diolah mesin. Nilai kosong dibiarkan kosong (diolah mesin). Berkas rekap tidak ikut dimasukkan karena bisa dihitung ulang dari berkas rinci. Hanya Kepala UKS.
+- **FR-15** Label "Data digital tersedia sejak <tanggal>".
+- **FR-16** Metadata audit: pembuat, waktu dibuat, pengubah terakhir, waktu diubah.
+
+## 7. Kebutuhan nonfungsional
+
+- **NFR-01** Keamanan: PDO prepared statement, `password_hash`, token CSRF tiap POST, escaping output, otorisasi per peran.
+- **NFR-02** Performa: pencarian riwayat < 1 menit; skala puluhan layanan/hari.
+- **NFR-03** Deployment lokal (XAMPP/Laragon), arsitektur siap LAN.
+- **NFR-04** Backup harian (dump) + salinan ke Google Drive; retensi 30 hari; uji restore minimal sekali.
+- **NFR-05** Usability: satu form, field opsional jelas, dropdown type-to-search (ramah pengguna non-teknis).
+- **NFR-06** Portabilitas: PHP + MySQL, mudah dipindah ke hosting.
+- **NFR-07** Transparansi periode data digital.
+- **NFR-08** Sesi: auto-logout idle 30 menit + logout manual.
+
+## 8. Aturan bisnis
+
+- **BR-01** 1 catatan = 1 siswa/kejadian; input satu-per-satu.
+- **BR-02** Status = keadaan lokasi (Di UKS / Di kamar / Dirujuk), bukan alur proses; diubah via edit catatan yang sama.
+- **BR-03** Tanggal layanan ≠ waktu pencatatan; batas hari otomatis, tanpa tombol tutup hari.
+- **BR-04** Tanpa hard delete: catatan → void + alasan; siswa → nonaktifkan.
+- **BR-05** NISN adalah kunci bisnis yang tidak diubah dari aplikasi; impor awal lewat jalur terkontrol.
+- **BR-06** Quick-add memakai baris siswa berflag, direkonsiliasi manual; dilarang gabung otomatis (kasus nama sama/kembar).
+- **BR-07** Entri belum terverifikasi tetap ikut laporan dengan penanda.
+- **BR-08** Master obat, tindakan & kategori keluhan dikendalikan; tambah-cepat diizinkan.
+- **BR-09** Unduh file hanya Kepala UKS; tanpa log ekspor.
+
+## 9. Model data (ringkas)
+
+`pengguna` (role) · `siswa` (nisn UNIQUE nullable, kelas, status, terverifikasi) · `layanan` (tanggal_layanan, keluhan, kategori_keluhan_id, suhu, status, keterangan_tindak_lanjut, dicatat_oleh, diubah_oleh, void, alasan_void, void_oleh, void_pada) · `tindakan` + `layanan_tindakan` · `obat` + `layanan_obat` (dosis) · `kategori_keluhan`. Semua foreign key `ON DELETE RESTRICT`.
+
+`suhu` = suhu tubuh dalam derajat Celsius (`DECIMAL(4,1)`), opsional/boleh `NULL` bila tidak diukur.
+
+`kategori_keluhan_id` = keluhan utama tiap kunjungan (`INT UNSIGNED`, opsional/boleh `NULL`). **Tunggal**, bukan relasi banyak-ke-banyak: satu kunjungan punya satu keluhan utama, supaya saat direkap tidak terhitung dua kali. Teks asli keluhan tetap disimpan di `layanan.keluhan`; kategori hanya menambah kunci pengelompokan.
+
+Detail lengkap: lihat `docs/ERD.md`.
+
+## 10. Layar
+
+Login · Dashboard · Daftar & Cari Siswa · Detail Siswa + Riwayat · Pilih Siswa &rarr; Form Catat Layanan (tambah-cepat siswa/obat/tindakan/kategori) · Perbaiki Catatan Layanan (+ void) · Verifikasi · Laporan (harian/bulanan/tahunan) · Master Obat/Tindakan/Kategori Keluhan · Kelola Akun.
+
+## 11. Risiko & kasus khusus
+
+Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · duplikasi quick-add (rekonsiliasi) · nama kembar (manual-sadar) · edit bersamaan (transaksi DB) · ekspektasi riwayat kosong pra-digital (label periode).
+
+## 12. Kriteria penerimaan
+
+- Riwayat siswa ditemukan < 1 menit.
+- 100% layanan baru tercatat di sistem selama periode uji.
+- Laporan per periode dihasilkan tanpa rekap manual Excel.
+- Tren keluhan bisa direkap dari berkas analitik (kolom `kategori_keluhan` terisi dan jumlah kunjungan tetap sama sebelum/sesudah diberi kategori).
+- Nol duplikat NISN.
+- Uji restore backup berhasil.
+
+## 13. Asumsi & item terbuka
+
+- **TERKONFIRMASI:** NISN unik dan stabil. Terbukti dari daftar resmi kelas 7 (52 siswa: 27 di 7A, 25 di 7B) — NISN terisi 100% dan seluruhnya unik.
+- **TERKONFIRMASI:** NISN disimpan sebagai teks (`VARCHAR`) karena banyak nilai berawalan nol.
+- **KEPUTUSAN (sudah final):**
+  1. Ekspor Excel memakai HTML→`.xls` (tanpa library/Composer).
+  2. Tanggal mulai operasional digital: **2026-10-15**.
+  3. Data awal obat & tindakan: 2 contoh per master, sisanya menyusul.
+  4. Akun: **Rama** (Kepala UKS), **Helmi** (Kepala UKS / admin), **Petugas UKS**.
+  5. Jalur impor daftar resmi: membaca `.xlsx` langsung (`tools/import-siswa.php`), idempoten.
+  6. Field **suhu** (`DECIMAL(4,1)`, °C) ditambahkan ke `layanan` mengikuti format laporan manual lama (Nama, Suhu, Gejala, Obat). Opsional, boleh kosong.
+  7. Laporan memakai kolom format lama + identitas/tindakan, **tanpa NISN**: Tanggal, Nama, Kelas, Suhu, Keluhan, Obat 1..n, Tindakan 1..n, Status, Keterangan.
+  8. Nama kolom di database tetap `keluhan` (tidak diganti menjadi `gejala`).
+  9. Warna suhu pada tampilan: `< 37,5` normal · `37,5 - 37,9` kuning · `>= 38,0` merah tebal. Nilai demam ditebalkan agar tetap terbaca pada cetakan hitam-putih.
+  10. Warna kuning pada tren kunjungan = "lebih ramai dari biasanya"; merah disimpan khusus untuk kondisi klinis (rujukan, demam) supaya artinya tidak kabur.
+  11. Pada lembar Excel, obat & tindakan tidak digabung dalam satu sel melainkan **dipecah ke kolom bernomor** (`Obat 1`, `Obat 2`, …). Jumlah kolom mengikuti kasus terbanyak pada periode itu, minimal 2. Dengan begitu satu sel selalu berisi satu nilai, dan data tidak ada yang hilang saat seorang siswa menerima lebih dari satu obat.
+  12. CSV analitik dipecah menjadi **tiga berkas** (`layanan`, `layanan-obat`, `layanan-tindakan`) yang dihubungkan `id_layanan`, lalu dikemas dalam satu `.zip`. Format "long" yang menyalin baris induk ditolak karena menggandakan baris dan membuat `COUNT(*)` salah; sel gabungan ditolak karena menyulitkan pengolahan. Prinsipnya: **lembar cetak untuk mata manusia** (boleh `-`), **berkas analitik untuk mesin** (kosong tetap kosong, tanpa duplikasi).
+  13. Judul kolom pada laporan dan lembar Excel tetap **"Keluhan"**, tidak diubah menjadi "Gejala". Nama kolom di database juga tetap `keluhan`. Istilah "Gejala" pada lembar manual lama hanya berbeda penyebutan, bukan data yang berbeda.
+  14. Laporan memakai **satu parameter `periode`** dengan tiga bentuk (`2026`, `2026-10`, `2026-10-15`) dan satu pemilih jenis periode (Harian / Bulanan / Tahunan). Ketiganya sebenarnya hanya berbeda rentang tanggal, jadi tidak perlu tiga modul terpisah. Bawaan = tahun berjalan. Tampilan tahunan sengaja **tidak** memuat daftar rinci (cukup ringkasan + rekap per bulan) supaya halamannya tetap ringan; daftar rincinya ada di berkas unduhan. Angka ringkasan untuk mode tahunan dihitung langsung di basis data dengan `GROUP BY`, bukan dengan memuat semua baris ke halaman.
+  15. Ekspor Excel dibuat sebagai **tabel murni** (baris kepala di baris 1, tanpa judul/sel gabungan di atasnya) supaya bisa langsung dijadikan Pivot Table. Kolom Tanggal dikirim sebagai **tanggal asli** berformat Short Date, bukan teks - sudah diuji dengan Excel: sel terbaca sebagai angka seri (mis. `46297`) dan tampil `02/10/2026`. Nilai ditulis `dd/mm/yyyy` agar dikenali Excel berpengaturan wilayah Indonesia; kalau pun gagal dikenali, tampilannya tetap sama bagi mata. Nilai `suhu` yang ditulis `36,7` ternyata juga langsung dikenali Excel sebagai angka (`36.7`), jadi bisa dirata-ratakan tanpa diubah. Tanggal pada CSV tetap ISO dan tidak diubah.
+  16. Ditambahkan master **kategori keluhan** (`kategori_keluhan`) dan kolom `layanan.kategori_keluhan_id` sebagai kunci pengelompokan, supaya tren keluhan bisa dianalisis. Teks asli keluhan tetap disimpan apa adanya; kategori hanya menambah kunci. Kategori bersifat **tunggal per kunjungan** (satu keluhan utama), bukan multi seperti tindakan, agar satu kunjungan tidak terhitung dua kali saat direkap. Alasannya konkret: saat kolom ini masih kosong, 13 keluhan contoh seluruhnya unik (100%) sehingga mustahil direkap; setelah diberi kategori menjadi 5 kelompok yang bisa dibaca (3/3/3/3/1). Daftar awal dibatasi **11 kategori** supaya setiap kategori cukup sering terpakai: Demam; Batuk / pilek; Sakit kepala / pusing; Nyeri perut / mual; Luka / lecet / benturan; Terkilir / nyeri otot; Lemas / pingsan; Sesak napas; Alergi / gatal; Sakit gigi / mulut; Lain-lain. Kategori dipilih lewat dropdown + tambah-cepat, tidak pernah dihapus, hanya dinonaktifkan. Rekap di layar hanya menampilkan **peringkat dalam satu periode**; untuk melihat silang kategori x bulan dipakai Pivot Table dari berkas Excel, jadi layar dan berkas saling melengkapi, bukan mengulang.
+  17. NISN (kunci bisnis) **tidak dapat diubah lewat form apa pun**. Jalur terkontrol untuk mengisi/mengoreksinya hanya rekonsiliasi oleh Kepala UKS dan impor daftar resmi. Form "Perbaiki data siswa" tidak lagi menyentuh `nisn`: `Siswa::perbarui()` tidak menulis kolom itu, dan nilai NISN dari POST **diabaikan sepenuhnya di server** - bukan sekadar tidak ditampilkan - supaya tidak bisa dititipkan lewat permintaan buatan. Di form, NISN ditampilkan sebagai bacaan saja. Dasar keputusan: form lama tidak punya field NISN sama sekali, sehingga setiap penekanan "Simpan perubahan" mengosongkan NISN yang sudah terisi. Satu NISN nyata (ABIZAR ZAHRAN EFENDI / 7A) sempat hilang karena itu dan sudah dipulihkan dari daftar resmi. Konsekuensi yang diterima: salah ketik NISN tidak bisa diperbaiki sendiri dari layar.
+  18. Form Catat Layanan memakai **dua langkah**: pilih siswa dulu, baru isi catatannya. Kesalahan termahal pada modul ini adalah menempelkan catatan ke siswa yang salah, jadi siswa ditampilkan besar-besarnya di bagian atas form sebelum pengguna mengetik apa pun, dan siswa tidak dapat diganti dari form perbaikan (hanya dari form baru).
+  19. Baris obat dan tindakan diberi nama berindeks (`obat[3]`, `dosis[3]`, `tindakan[3]`), bukan urutan (`obat[]`). Alasannya: menghapus satu baris di tengah tidak boleh menggeser pasangan obat-dosisnya. Satu baris kosong selalu tersedia dari server, jadi form tetap bisa dipakai **tanpa JavaScript**; JavaScript hanya menambah kenyamanan (tambah/hapus baris).
+  20. Tambah-cepat master dikerjakan **tanpa memuat ulang halaman** (`fetch` ke `POST /layanan/cepat`, jawaban JSON). Kalau memakai POST biasa, seluruh isian yang sudah diketik akan hilang hanya untuk menambah satu obat. Endpoint ini tetap diperiksa CSRF dan mengembalikan entri yang sudah ada bila namanya sama (tanpa membedakan huruf besar/kecil), supaya tidak lahir kembar seperti "Paracetamol" dan "paracetamol".
+  21. Pembatalan (void) ditempatkan di **halaman perbaiki catatan**, bukan di daftar riwayat. Void butuh alasan, jadi ia lebih cocok berdampingan dengan catatan lengkapnya daripada sebagai tombol kecil di dalam tabel, dan hanya muncul untuk Kepala UKS.
+  22. Tanggal layanan **tidak boleh di masa depan**. Ini menjaga integritas batas hari: catatan bertanggal besok akan langsung terkunci dari penulisnya karena hari layanannya bukan hari ini.
+
+- **OPEN / TO-CONFIRM:**
+  1. Daftar lengkap obat & tindakan yang sering dipakai (baru terisi 2 contoh).
+  2. Berkas daftar resmi kelas 8 & 9.
+- **STAKEHOLDER CONFIRMATION:**
+  1. ~~Kebutuhan rekap bulanan untuk kepala sekolah.~~ Sudah tercakup: laporan punya pemilih periode Harian / Bulanan / Tahunan.
+  2. Kebijakan privasi sekolah atas data kesehatan siswa.
+
+## 14. Tahapan rilis (6 hari)
+
+| Hari | Fokus |
+|---|---|
+| H-6 | Kerangka proyek, skema DB, auth, layout (Tailwind lokal/vendored), design brief + layar Lovable |
+| H-5 | Siswa (list/cari/tambah/detail), master obat/tindakan/kategori keluhan, quick-add |
+| H-4 | Form catat layanan (multi-tindakan/obat), simpan, edit-sendiri, ubah status |
+| H-3 | Riwayat siswa, koreksi lintas hari, void, rekonsiliasi |
+| H-2 | Laporan per periode, ekspor Excel, CSV analitik |
+| H-1 | Uji acceptance, perbaikan bug, backup ke Google Drive, dokumentasi KP |
