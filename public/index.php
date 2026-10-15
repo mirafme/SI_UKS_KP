@@ -45,6 +45,15 @@ if ($path === '/login' && $method === 'POST') {
     if ($errors === []) {
         // Pesan sengaja umum: jangan membocorkan nama pengguna mana yang ada.
         $errors['password'] = 'Nama pengguna atau kata sandi salah.';
+
+        /*
+         | Mitigasi tebak sandi. Aplikasi ini hanya dipakai lewat jaringan
+         | lokal, jadi penundaan singkat + catatan di log sudah memadai.
+         | Bila kelak diakses dari luar, ganti dengan pembatas berbasis
+         | tabel (lihat catatan audit).
+         */
+        error_log('SI UKS: login gagal untuk pengguna "' . $username . '" dari ' . ($_SERVER['REMOTE_ADDR'] ?? '-'));
+        usleep(400000);
     }
 
     render('auth/login', [

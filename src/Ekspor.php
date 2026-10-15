@@ -11,11 +11,12 @@ declare(strict_types=1);
  *     kepala lalu baris isi, tanpa judul atau baris gabungan di atasnya.
  *     Dengan begitu berkasnya bisa langsung dijadikan Pivot Table / Filter
  *     di Excel, seperti lembar kerja analisis biasa.
- *   * CSV analitik - tiga berkas terpisah, satu tabel per berkas. Diolah
- *     mesin, jadi tidak ada baris terduplikasi, tidak ada sel berisi lebih
- *     dari satu nilai, dan nilai kosong dibiarkan kosong. Berkas rekap tidak
- *     ikut dimasukkan karena bisa dihitung ulang dari berkas rinci - dan
- *     berkas analitik sebaiknya tidak menyimpan data yang sama dua kali.
+ *   * CSV analitik - tiga berkas data terpisah plus satu kamus data
+ *     (`kamus-data.txt`), satu tabel per berkas. Diolah mesin, jadi tidak ada
+ *     baris terduplikasi, tidak ada sel berisi lebih dari satu nilai, dan
+ *     nilai kosong dibiarkan kosong. Berkas rekap tidak ikut dimasukkan
+ *     karena bisa dihitung ulang dari berkas rinci - dan berkas analitik
+ *     sebaiknya tidak menyimpan data yang sama dua kali.
  *
  * CSV memakai pemisah titik koma, desimal koma, dan BOM UTF-8 supaya
  * langsung rapi saat dibuka dengan Excel berpengaturan wilayah Indonesia.
@@ -122,6 +123,7 @@ final class Ekspor
             'layanan-' . $akhir . '.csv'          => self::csvLayanan($data),
             'layanan-obat-' . $akhir . '.csv'     => self::csvObat($data),
             'layanan-tindakan-' . $akhir . '.csv' => self::csvTindakan($data),
+            'kamus-data.txt'                      => self::kamus($periode),
         ];
 
         $sementara = tempnam(sys_get_temp_dir(), 'uks-csv-');
@@ -151,17 +153,75 @@ final class Ekspor
     }
 
     /**
+     * Kamus data: penjelasan isi setiap berkas dan arti setiap kode.
+     *
+     * Ikut dimasukkan ke dalam .zip supaya penerima berkas tidak perlu
+     * menebak arti kolom, kode status, atau satuan suhu. Berkas analitik yang
+     * baik selalu menyertakan keterangannya sendiri.
+     */
+    public static function kamus(array $periode): string
+    {
+        return implode("\n", [
+            'KAMUS DATA - ' . (string) $periode['label'],
+            'Sistem Informasi UKS - ' . (string) config('school_name'),
+            '',
+            'Semua angka berasal dari satu sumber yang sama: kunjungan yang',
+            'dibatalkan (void) tidak ikut disertakan, jadi jumlah barisnya',
+            'sama dengan yang tampil di aplikasi.',
+            '',
+            '1) layanan-<periode>.csv - satu baris per kunjungan.',
+            '   id_layanan       : nomor unik kunjungan.',
+            '   siswa_id         : nomor unik siswa (kunci untuk menggabungkan',
+            '                      dengan data siswa lain).',
+            '   tanggal_layanan  : tanggal layanan terjadi (YYYY-MM-DD).',
+            '   nisn             : kosong bila siswa belum terverifikasi.',
+            '   nama, kelas      : identitas siswa saat layanan dicatat.',
+            '   suhu             : suhu tubuh dalam Celsius, kosong bila tidak diukur.',
+            '   keluhan          : keluhan apa adanya (teks bebas).',
+            '   kategori_keluhan : kelompok keluhan utama, kosong bila tidak diisi.',
+            '   status           : KODE status (lihat daftar kode di bawah).',
+            '',
+            '2) layanan-obat-<periode>.csv - satu baris per pemberian obat.',
+            '   id_layanan, obat, dosis.',
+            '',
+            '3) layanan-tindakan-<periode>.csv - satu baris per tindakan.',
+            '   id_layanan, tindakan.',
+            '',
+            '4) kamus-data.txt - berkas ini.',
+            '',
+            'DAFTAR KODE status:',
+            '   di_uks   = Di UKS',
+            '   di_kamar = Di kamar',
+            '   dirujuk  = Dirujuk',
+            '',
+            'CATATAN PENGOLAHAN:',
+            '   * Pemisah kolom titik koma (;). Desimal memakai koma, mis. 39,0.',
+            '   * Tanggal memakai format ISO YYYY-MM-DD.',
+            '   * Satu kunjungan bisa punya banyak baris obat/tindakan -',
+            '     gabungkan kembali lewat id_layanan.',
+            '   * Kolom kelas memuat tingkat + rombel sekaligus, mis. "7A".',
+        ]);
+    }
+
+    /**
      * CSV layanan: satu baris per kunjungan. Tanpa kolom obat/tindakan -
      * hubungan itu ada di berkasnya sendiri.
+     *
+     * `siswa_id` disertakan supaya kunjungan seorang siswa tetap bisa
+     * ditautkan walau NISN-nya masih kosong (siswa belum terverifikasi).
+     * `status` ditulis sebagai KODE mesin (di_uks/di_kamar/dirujuk), bukan
+     * label tampilan, agar aman dijadikan kunci pengelompokan: label manusia
+     * bisa berubah, kode tidak.
      */
     public static function csvLayanan(array $data): string
     {
-        $kolom = ['id_layanan', 'tanggal_layanan', 'nisn', 'nama', 'kelas', 'suhu', 'keluhan', 'kategori_keluhan', 'status'];
+        $kolom = ['id_layanan', 'siswa_id', 'tanggal_layanan', 'nisn', 'nama', 'kelas', 'suhu', 'keluhan', 'kategori_keluhan', 'status'];
         $baris = [];
 
         foreach ($data['layanan'] as $l) {
             $baris[] = [
                 $l['id'],
+                (int) $l['siswa_id'],
                 $l['tanggal_layanan'],
                 (string) ($l['nisn'] ?? ''),
                 (string) $l['nama'],
@@ -169,7 +229,7 @@ final class Ekspor
                 format_suhu($l['suhu'], ''),
                 (string) ($l['keluhan'] ?? ''),
                 (string) ($l['kategori'] ?? ''),
-                status_label((string) $l['status']),
+                (string) $l['status'],
             ];
         }
 

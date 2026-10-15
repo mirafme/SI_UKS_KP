@@ -1,0 +1,41 @@
+# =====================================================================
+# SI UKS - .htaccess akar repo
+#
+# Berkas ini HANYA berguna bila DocumentRoot diarahkan ke akar repo ini.
+# Cara yang disarankan: arahkan DocumentRoot langsung ke folder public/,
+# sehingga berkas ini tidak diperlukan (dan tidak dibaca Apache).
+#
+# Kalau DocumentRoot tetap di akar repo, berkas ini:
+#   1. melarang penyajian berkas sensitif (skema .sql, data siswa .xlsx,
+#      konfigurasi .json, dan seterusnya),
+#   2. melarang akses langsung ke folder internal (src, config, sql, DATA),
+#   3. mengalihkan seluruh permintaan lain ke folder public/.
+# =====================================================================
+
+# --- 1. Berkas sensitif tidak boleh disajikan -------------------------
+<FilesMatch "\.(sql|md|xlsx|xls|json|lock|ini|log|bak|sh|ps1)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # --- 2. Folder internal tidak boleh diakses langsung ---------------
+    RewriteRule ^(src|config|sql|tools|storage|docs|refs|DATA|node_modules)(/|$) - [F,L]
+    RewriteRule ^\.(git|gitignore|htaccess|env) - [F,L]
+
+    # --- 3. Sisanya diarahkan ke folder public/ ------------------------
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# --- 4. Jangan menampilkan daftar isi folder --------------------------
+# Bila server menolak baris ini (AllowOverride tidak mengizinkan "Options"),
+# baris ini boleh dihapus - fungsinya hanya menghindari daftar berkas.
+Options -Indexes

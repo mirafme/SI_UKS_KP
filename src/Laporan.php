@@ -230,7 +230,7 @@ final class Laporan
         $stmt = Database::pdo()->prepare(
             'SELECT l.id, l.tanggal_layanan, l.keluhan, l.suhu, l.status,
                     l.keterangan_tindak_lanjut,
-                    s.nisn, s.nama, s.kelas, s.terverifikasi,
+                    s.id AS siswa_id, s.nisn, s.nama, s.kelas, s.terverifikasi,
                     k.nama AS kategori
                FROM layanan l
                JOIN siswa s ON s.id = l.siswa_id

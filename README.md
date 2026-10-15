@@ -31,11 +31,37 @@ Sesuaikan kredensial di `config/config.php` bila perlu (bagian `db`).
 
 ### 2. Jalankan server
 
+Untuk pengembangan di komputer sendiri:
+
 ```sh
 php -S localhost:8000 -t public
 ```
 
 Lalu buka <http://localhost:8000>.
+
+#### Dipasang permanen di komputer UKS (XAMPP/Apache)
+
+Cara yang benar: arahkan `DocumentRoot` ke folder `public/`, **bukan** ke akar repo.
+
+```apache
+<VirtualHost *:80>
+    DocumentRoot "C:/xampp/htdocs/siuks/public"
+    <Directory "C:/xampp/htdocs/siuks/public">
+        AllowOverride All
+        Require all granted
+    </Directory>
+</VirtualHost>
+```
+
+Kenapa penting: bila `DocumentRoot` salah diarahkan ke akar repo, maka `config/config.php`
+(kredensial basis data), `DATA/BERSIH.xlsx` (nama + NISN siswa), dan `sql/*.sql` bisa
+diunduh siapa saja di jaringan. Dua berkas `.htaccess` sudah disiapkan sebagai jaring
+pengaman (`.htaccess` di akar repo dan di `public/`), tetapi mengarahkan `DocumentRoot`
+ke `public/` adalah cara yang benar.
+
+Pastikan juga `config/config.php` berisi `'debug' => false` saat dipakai sehari-hari.
+Bila `'debug' => true`, pesan galat PHP akan tampil ke layar - hanya untuk menelusuri
+masalah di komputer pengembang.
 
 ### 3. Akun awal
 
@@ -45,7 +71,8 @@ Lalu buka <http://localhost:8000>.
 | Helmi | `admin` | Kepala UKS (admin) | `uks12345` |
 | Petugas UKS | `petugas` | Petugas UKS | `uks12345` |
 
-> Ganti kata sandi bawaan setelah aplikasi dipakai.
+> Ganti kata sandi bawaan setelah aplikasi dipakai. Sandi `uks12345` ada di dalam
+> repo ini, jadi siapa pun yang pernah membacanya mengetahuinya.
 
 ## Struktur
 
@@ -69,7 +96,7 @@ src/SiswaImport.php      Pengubah baris Excel -> data siswa + simpan
 tools/import-siswa.php   Skrip impor daftar siswa resmi (.xlsx)
 DATA/                    Berkas sumber daftar resmi siswa
 storage/backup/          Tujuan cadangan basis data harian
-docs/                    Brief desain, prompt Lovable, ERD
+docs/                    Brief desain, prompt Lovable, ERD, laporan audit
 ```
 
 ## Impor daftar siswa resmi

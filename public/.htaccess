@@ -1,0 +1,47 @@
+# =====================================================================
+# SI UKS - .htaccess folder public
+#
+# DocumentRoot sebaiknya diarahkan ke folder ini:
+#     DocumentRoot "C:/xampp/htdocs/siuks/public"
+#     <Directory "C:/xampp/htdocs/siuks/public">
+#         AllowOverride All
+#         Require all granted
+#     </Directory>
+# =====================================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Aset statis yang benar-benar ada (gambar, CSS, JS) dilayani apa adanya.
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Selain itu, serahkan semuanya ke front controller.
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Jaring pengaman: bila ada berkas sensitif yang tersalin ke folder ini.
+<FilesMatch "\.(sql|md|xlsx|xls|json|lock|ini|log|bak|sh|ps1)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Header keamanan. Lapisan kedua - yang utama dipasang dari PHP
+# (src/bootstrap.php), supaya tetap berlaku saat dijalankan dengan `php -S`.
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "same-origin"
+    Header always set Content-Security-Policy "frame-ancestors 'none'"
+</IfModule>
+
+Options -Indexes
+
+DirectoryIndex index.php

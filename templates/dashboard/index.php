@@ -97,16 +97,12 @@ $kartu = [
                 Selamat datang, <?= e($user['nama'] ?? 'Pengguna') ?> - <?= e(Auth::roleLabel()) ?> <?= e((string) config('school_name')) ?>
             </p>
         </div>
-        <?php /* Modul pencatatan layanan belum jadi: tombol ditampilkan sebagai terkunci. */ ?>
-        <span
-            class="flex h-[42px] shrink-0 cursor-not-allowed items-center gap-space-xs rounded-[10px] border border-dashed border-border bg-muted px-space-xl text-label-lg font-semibold text-muted-foreground"
-            aria-disabled="true"
-            title="Belum tersedia"
+        <a href="<?= e(base_url('layanan/baru')) ?>"
+            class="inline-flex h-[42px] shrink-0 items-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
         >
             <?= icon('plus', 'size-[19px]') ?>
             <span>Catat Layanan Baru</span>
-            <span class="rounded-full bg-card px-space-xs py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">Segera</span>
-        </span>
+        </a>
     </div>
 
     <!-- Kartu KPI -->
@@ -136,7 +132,7 @@ $kartu = [
             <h2 class="text-headline-sm text-foreground">Belum ada layanan tercatat</h2>
             <p class="mt-space-xs max-w-md text-body-md text-muted-foreground">
                 Grafik dan daftar aktivitas akan terisi otomatis setelah layanan pertama dicatat.
-                Modul pencatatan layanan sedang disiapkan. Data digital dimulai sejak
+                Data digital dimulai sejak
                 <?= e(format_tanggal_id((string) config('digital_start_date'))) ?>.
             </p>
         </div>

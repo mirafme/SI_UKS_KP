@@ -1,0 +1,350 @@
+# Audit SI UKS
+
+- Tanggal: 15 Oktober 2026
+- Peninjau: asisten, bertindak sebagai senior fullstack engineer
+- Cakupan: seluruh kode di `src/`, `public/`, `templates/`, `config/`, `sql/`, serta pemeriksaan langsung terhadap basis data `uks` dan berkas unduhan
+- Titik acuan git: `5bc2c29` (commit "Baseline: SI UKS sebelum audit")
+- Cara menilai: pembacaan kode, pemeriksaan basis data, dan pengujian HTTP nyata (login, semua rute, unduhan Excel/CSV)
+
+Sumbu penilaian, sesuai urutan prioritas yang diminta:
+
+1. Kesiapan untuk analis data (data analyst friendly)
+2. Keamanan
+3. UI/UX
+4. Struktur kode
+
+---
+
+## 1. Ringkasan eksekutif
+
+| Sumbu | Nilai | Ringkas |
+|---|---|---|
+| Kesiapan analis data | 7 / 10 | Struktur datanya benar (satu baris = satu kunjungan, void disaring, desimal koma, BOM UTF-8). Tiga hal menutup jalan analisis lanjutan; semuanya sudah diperbaiki pada audit ini. |
+| Keamanan | 7,5 / 10 | CSRF, escaping, dan prepared statement sudah rapi. Dua lubang nyata (galat PHP tampil ke layar, dan risiko berkas sensitif terbuka bila DocumentRoot salah arah) sudah ditutup. Sisa risikonya kelemahan kata sandi bawaan. |
+| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. |
+| Struktur kode | 7 / 10 | Disiplin tinggi untuk aplikasi tanpa framework. Titik lemahnya satu berkas `index.php` yang memuat semua rute. |
+
+Tidak ada temuan **Kritis**. Dua temuan **Tinggi** (KE-1, KE-2) sudah diperbaiki pada audit ini.
+
+---
+
+## 2. Sumbu 1 - Kesiapan analis data
+
+Prinsip yang sudah dipatuhi dan tidak perlu diubah:
+
+- Satu baris `layanan` = satu kunjungan. Konsisten di seluruh sistem.
+- Semua angka analitik menyaring `void = 0`.
+- Pengelompokan memakai `tanggal_layanan`, bukan `created_at`.
+- CSV memakai pemisah `;`, desimal koma (`39,0`), BOM UTF-8, CRLF, dan tanggal ISO `YYYY-MM-DD`. Ini pilihan yang tepat untuk Excel berpengaturan wilayah Indonesia.
+- Hubungan obat/tindakan tidak diduplikasi ke dalam berkas layanan, tapi disimpan sebagai berkas terpisah yang ditautkan lewat `id_layanan`. Ini bentuk yang benar untuk diolah mesin.
+- Excel dibuat sebagai tabel murni (baris kepala lalu baris isi, tanpa baris gabungan), sehingga langsung bisa dijadikan Pivot Table.
+- Sel `Tanggal` di Excel adalah tanggal asli (bukan teks), terbukti terurai sebagai angka seri oleh Excel.
+- Kolom `Suhu` di Excel juga angka asli, jadi langsung bisa dirata-ratakan.
+
+### DA-1 (Tinggi) - Sudah diperbaiki: tidak ada kunci siswa di berkas CSV
+
+**Bukti.** `Ekspor::csvLayanan()` dahulu menulis kolom `nisn`, tetapi siswa hasil entri cepat belum punya NISN. Akibatnya kunjungan mereka tidak bisa ditautkan ke data siswa mana pun.
+
+**Dampak.** Justru data yang paling perlu ditelusuri (siswa yang belum terverifikasi) yang paling sulit dianalisis.
+
+**Perbaikan.** Kolom `siswa_id` ditambahkan tepat setelah `id_layanan`. Kunci ini selalu ada dan tidak pernah berubah.
+
+### DA-2 (Tinggi) - Sudah diperbaiki: kolom `status` berisi label tampilan, bukan kode
+
+**Bukti.** `csvLayanan()` dahulu memakai `status_label()`, sehingga isinya `Di UKS`, `Di kamar`, `Dirujuk`.
+
+**Dampak.** Label manusia bisa berubah (salah ketik, perbaikan istilah) dan memuat spasi besar-kecil. Sebagai kunci pengelompokan, ini rapuh.
+
+**Perbaikan.** Berkas analitik sekarang menulis kode mesin yang stabil: `di_uks`, `di_kamar`, `dirujuk`. Ini sejalan dengan prinsip yang sudah dipakai proyek ini: lembar cetak untuk manusia, berkas analitik untuk mesin. Excel tetap memakai label Indonesia.
+
+### DA-3 (Sedang) - Sudah diperbaiki: tidak ada kamus data di dalam arsip
+
+**Dampak.** Penerima berkas (guru lain, tahun ajaran berikutnya, penguji) harus menebak arti kolom dan kode.
+
+**Perbaikan.** Berkas `kamus-data.txt` kini ikut masuk ke dalam arsip `.zip`: penjelasan setiap berkas, setiap kolom, daftar kode `status`, dan catatan pengolahan (pemisah, desimal, format tanggal).
+
+### DA-4 (Sedang) - Belum diperbaiki (perlu keputusan): layanan yang dibatalkan tidak meninggalkan jejak
+
+**Bukti.** Ketiga berkas CSV hanya memuat baris `void = 0`. Berkasnya tidak menyimpan tanda apa pun bahwa ada baris yang dibatalkan.
+
+**Dampak.** Analis tidak bisa mengukur mutu pencatatan (berapa sering catatan dibatalkan dan mengapa). Ini satu-satunya kelas informasi yang benar-benar hilang dari arsip.
+
+**Rekomendasi.** Tambahkan berkas keempat `pembatalan-<periode>.csv` berisi `id_layanan;tanggal_layanan;siswa_id;nama;kelas;alasan_void;void_pada`. Sengaja dipisah, bukan dicampur ke berkas layanan, supaya berkas utama tetap bersih dan tidak ada satu pun baris ganda. Perlu satu keputusan Anda sebelum dikerjakan.
+
+### DA-5 (Sedang) - Kelas masih satu kolom gabungan
+
+**Bukti.** `siswa.kelas` menyimpan `7A`, jadi tingkat dan rombel menempel.
+
+**Dampak.** Analis harus memotong teks sendiri untuk merekap per tingkat. Berbahaya untuk nilai yang polanya berbeda (mis. `10 IPA 2`).
+
+**Rekomendasi.** Untuk daftar kelas 7/8/9 bentuk `7A` masih aman. Bila kelak ada tingkat 10-12 dengan nama jurusan, pecah menjadi `tingkat` dan `rombel`. Belum perlu sekarang.
+
+### DA-6 (Tinggi, tetapi sifatnya domain) - Tidak ada riwayat kelas, sehingga analisis kelas lintas tahun menyesatkan
+
+**Bukti.** `siswa.kelas` hanya menyimpan keadaan **sekarang**. Tidak ada `tahun_ajaran`, tidak ada tabel riwayat kelas.
+
+**Dampak.** Bayangkan kunjungan seorang siswa kelas 7A pada Oktober 2026 tercatat dengan `kelas = 7A`. Setahun kemudian siswa itu naik ke 8A, dan kolom `kelas` di baris lama **tidak berubah** (karena kelas dibaca dari tabel siswa saat ditampilkan, bukan disimpan) - lihat catatan di bawah. Maka laporan "kunjungan per kelas" untuk tahun lalu akan menampilkan kelas **saat ini**, bukan kelas saat layanan terjadi.
+
+**Catatan penting.** Laporan mengambil `s.kelas` lewat `JOIN siswa`, jadi nilainya selalu kelas terkini. Ini benar untuk keperluan layar harian, tetapi menyesatkan untuk analisis historis setelah kenaikan kelas.
+
+**Rekomendasi (jangan dikerjakan sendiri, butuh keputusan Anda).** Salah satu dari:
+
+- a) Simpan salinan kelas ke baris `layanan` saat pencatatan (`layanan.kelas_saat_itu`), supaya riwayat beku dan tidak ikut berubah. Ini perubahan kolom + migrasi, tetapi paling jujur untuk analisis.
+- b) Tambahkan tabel `siswa_kelas` (riwayat kelas per tahun ajaran), lalu laporan menautkan ke sana. Lebih lengkap, tetapi lebih besar.
+- c) Biarkan apa adanya dan tulis batasannya di kamus data ("kelas pada berkas adalah kelas terkini, bukan kelas saat layanan terjadi").
+
+Untuk tenggat 20 Oktober, pilihan (c) paling masuk akal; (a) adalah perbaikan yang benar untuk jangka panjang. **Ini temuan paling penting dari audit ini.**
+
+### DA-7 (Rendah) - Belum ada jenis kelamin
+
+Banyak laporan UKS sekolah lazim memecah angka per jenis kelamin. Kolomnya ada di daftar resmi tetapi belum diimpor. Tambahkan hanya bila memang dibutuhkan; jangan menambah kolom karena sekadar bisa.
+
+### DA-8 (Sedang) - Master obat, tindakan, dan kategori masih sangat sedikit
+
+**Bukti.** Basis data sekarang berisi `obat = 2`, `tindakan = 2`, `kategori_keluhan = 11`.
+
+**Dampak.** Analisis "obat apa yang paling sering dipakai" tidak bermakna dengan dua jenis obat. Data analitik hanya sekaya daftar pilihannya.
+
+**Rekomendasi.** Modul **Master** (masih `siap => false`) adalah pekerjaan bernilai analitik tertinggi berikutnya, di atas Kelola Akun. Isi daftarnya bersama Kepala UKS sebelum data nyata menumpuk.
+
+---
+
+## 3. Sumbu 2 - Keamanan
+
+Yang sudah baik dan saya verifikasi langsung, bukan sekadar membaca kode:
+
+- **CSRF** diperiksa pada setiap POST, termasuk endpoint JSON `/layanan/cepat`. Terverifikasi (token salah ditolak).
+- **Escaping** konsisten. Saya menelusuri seluruh 47 keluaran `<?= $... ?>` di `templates/`; tidak ada satu pun yang mencetak data pengguna tanpa `e()`. Yang tampak "telanjang" ternyata boolean internal, bilangan bulat, atau potongan HTML yang sudah di-escape di dalam PHP (mis. `$item['sub']` di dashboard).
+- **Anti-XSS pada tambah-cepat.** `layanan.js` menulis nama obat hasil entri pengguna memakai `textContent`, bukan `innerHTML`. Ini pilihan yang benar dan sering salah dilakukan orang.
+- **SQL injection.** Semua kueri memakai prepared statement. Tiga pemakaian `->query()` langsung semuanya menyusun SQL dari konstanta internal, bukan dari masukan pengguna. Nama tabel pada `Layanan::tabelMaster()` diambil dari daftar putih dan melempar galat untuk jenis tak dikenal. `LIMIT` yang disisipkan lewat penggabungan string sudah dikurung `max(1, min(50, ...))`.
+- **Sesi.** `session_regenerate_id(true)` dipanggil saat masuk dan saat keluar (mencegah session fixation). Cookie `httponly` dan `SameSite=Lax`. Batas diam 30 menit bekerja.
+- **Kata sandi.** Di-hash bcrypt (`$2y$10$...`), tidak ada kata sandi tersimpan apa adanya.
+- **Otorisasi unduhan.** Petugas yang memaksa membuka `/laporan/csv` benar-benar ditolak di server (302 ke halaman laporan), bukan hanya tombolnya disembunyikan. Terverifikasi.
+
+### KE-1 (Tinggi) - Sudah diperbaiki: galat PHP tampil ke layar pengguna
+
+**Bukti.** `display_errors=1` pada `C:\xampp\php\php.ini`, dan tidak ada penangkap galat global di aplikasi. Terverifikasi lewat `php -i`.
+
+**Dampak.** Satu galat basis data saja akan menampilkan lokasi berkas, nama tabel, dan potongan kueri ke layar pengguna. Informasi itu membantu penyerang memetakan sistem.
+
+**Perbaikan.**
+
+- `config/config.php` mendapat setelan `'debug' => false`.
+- `src/bootstrap.php` mematikan `display_errors` saat bukan mode pengembang, menyalakan `log_errors`, dan memasang `set_exception_handler` serta `register_shutdown_function`.
+- Pengguna melihat halaman "Aplikasi mengalami gangguan" yang rapi; rinciannya hanya masuk ke log server.
+- Mode pengembang tetap bisa dinyalakan dengan `'debug' => true`.
+- Terverifikasi: dengan `debug = false`, pesan galat tidak muncul di keluaran utama, sedangkan halaman rapi tampil dan rinciannya tercatat di log.
+
+### KE-2 (Tinggi) - Sudah diperbaiki: berkas sensitif bisa terbuka bila DocumentRoot salah arah
+
+**Bukti.** Tidak ada satu pun berkas `.htaccess` di repo. `README.md` hanya mendokumentasikan `php -S localhost:8000 -t public`.
+
+**Dampak.** Bila aplikasi dipasang di XAMPP dengan `DocumentRoot` diarahkan ke **akar repo** (kesalahan yang sangat mudah terjadi), maka ini semua bisa diunduh siapa saja di jaringan sekolah:
+
+- `config/config.php` - berisi kredensial basis data,
+- `DATA/BERSIH.xlsx` - berisi nama dan NISN 52 siswa,
+- `sql/schema.sql`, `sql/seed.sql` - struktur dan data awal,
+- `src/*.php` - seluruh logika internal.
+
+Ini kebocoran data pribadi anak, bukan sekadar kebocoran teknis.
+
+**Perbaikan.**
+
+- `.htaccess` di akar repo: menolak berkas berakhiran `.sql/.md/.xlsx/.json/...`, menolak akses langsung ke `src/`, `config/`, `sql/`, `DATA/`, `tools/`, `storage/`, `.git`, lalu mengalihkan sisanya ke `public/`.
+- `public/.htaccess`: mengarahkan semua permintaan yang bukan berkas nyata ke `index.php` (inilah yang membuat rute seperti `/dashboard` bekerja di Apache), plus header keamanan dan `Options -Indexes`.
+- Keduanya memberi tahu dengan jelas bahwa cara yang benar adalah mengarahkan DocumentRoot ke `public/`.
+- Catatan: `php -S` mengabaikan `.htaccess`, jadi jalur pengembangan Anda sekarang tidak terpengaruh.
+
+### KE-3 (Sedang) - Sudah diperbaiki sebagian: tidak ada pembatas percobaan masuk
+
+**Bukti.** Tidak ada `sleep`, penghitung, atau tabel percobaan di mana pun.
+
+**Perbaikan (sebagian).** Setiap kegagalan masuk kini dicatat ke log server (nama pengguna + alamat IP) dan diberi penundaan 0,4 detik. Ini memperlambat penebakan sandi dan meninggalkan jejak untuk diperiksa.
+
+**Belum dikerjakan.** Pembatas sejati (gagal 5 kali, kunci 15 menit) butuh tabel `percobaan_login`. Untuk aplikasi jaringan lokal dengan 3 akun, penundaan + log sudah memadai. Bila kelak diakses dari luar, ini wajib.
+
+### KE-4 (Sedang) - Belum diperbaiki: kata sandi bawaan lemah dan tidak dipaksa ganti
+
+**Bukti.** Ketiga akun memakai sandi `uks12345`. Panjangnya 8 karakter sehingga lolos aturan minimal, tetapi mudah ditebak dan namanya ada di `sql/seed.sql` yang ikut masuk repo.
+
+**Dampak.** Siapa pun yang pernah membaca repo ini tahu sandi semua akun.
+
+**Rekomendasi (wajib sebelum serah terima).**
+
+1. Ganti ketiga kata sandi sebelum aplikasi dipakai sungguhan.
+2. Idealnya tambahkan "wajib ganti sandi saat masuk pertama" pada modul Kelola Akun.
+3. `sql/seed.sql` sebaiknya tidak memuat hash sandi asli, cukup penanda tempat.
+
+### KE-5 (Sedang) - Belum diperbaiki: header keamanan tidak menyeluruh
+
+**Sudah dikerjakan.** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, dan `Content-Security-Policy: frame-ancestors 'none'` kini dipasang dari PHP (sehingga berlaku juga di `php -S`) dan diulang di `public/.htaccess`.
+
+**Belum dikerjakan.** CSP penuh sengaja belum dipasang, karena Tailwind browser build memakai gaya sebaris dan akan patah bila CSP dibuat ketat. Ini keputusan sadar, bukan kelalaian.
+
+### KE-6 (Rendah, struktural) - Penjaga login diulang per blok rute
+
+**Bukti.** `Auth::check()` muncul di banyak blok rute terpisah di `public/index.php` (baris 87, 108, 357, 658, 696, 732, dan seterusnya).
+
+**Dampak.** Suatu saat seseorang menambah blok rute baru dan lupa menyalin penjaganya. Rute itu langsung terbuka tanpa login.
+
+**Rekomendasi.** Sentralkan: satu pemeriksaan di awal, dengan daftar putih rute publik (`/`, `/login`, berkas statis). Sertakan pada perbaikan struktur kode berikutnya.
+
+### KE-7 (Rendah) - Akun basis data `root` tanpa sandi
+
+Wajar untuk komputer lokal, tetapi wajib dicatat: bila kelak basis data dipindah atau portnya terbuka, ini langsung berbahaya. Cukup buat pengguna MySQL khusus untuk aplikasi saat serah terima.
+
+### KE-8 (Rendah, serah terima) - Data demo masih ada di basis data
+
+Tabel `_seed_demo` dan 13 baris layanan demo masih ada. Sesuai kebijakan yang sudah disepakati, jalankan `php tools/hapus-demo.php` lalu `DROP TABLE _seed_demo` sebelum pemakaian nyata. Saya **tidak** menjalankannya sekarang karena Anda masih membutuhkannya untuk merancang tampilan.
+
+---
+
+## 4. Sumbu 3 - UI/UX
+
+Dinilai dari HTML dan teks yang diretur server (bukan dari gambar), sesuai permintaan Anda.
+
+Sudah baik:
+
+- Bahasa Indonesia konsisten, sapaan dan istilahnya seragam.
+- Flash message memakai `role="status"`, jadi pembaca layar mengumumkannya.
+- Warna suhu punya legenda dan arti yang sama di layar maupun di Excel.
+- Keadaan kosong ditangani dengan jujur, mis. "Belum ada kunjungan dalam 14 hari terakhir".
+- Tidak ada mode gelap dan tidak ada em-dash, sesuai keputusan Anda.
+- Modul yang belum siap ditandai terus terang, bukan tombol palsu yang terlihat bisa ditekan.
+
+### UX-1 (Tinggi) - Sudah diperbaiki: dashboard masih menampilkan tombol "Catat Layanan Baru" sebagai terkunci
+
+**Bukti.** `templates/dashboard/index.php` masih memuat komentar "Modul pencatatan layanan belum jadi" dan menggambar tombol nonaktif berlabel "Segera", padahal modul Layanan sudah selesai dan sudah dipakai.
+
+**Dampak.** Ini cacat tampilan yang paling merugikan: pengguna utama (petugas UKS) membuka dashboard dan menyimpulkan fitur utamanya belum ada, padahal ada.
+
+**Perbaikan.** Tombol kini tautan nyata ke `/layanan/baru`, memakai gaya tombol utama yang sudah dipakai di halaman detail siswa.
+
+### UX-2 (Sedang) - Sudah diperbaiki: kalimat basi pada keadaan kosong
+
+Kalimat "Modul pencatatan layanan sedang disiapkan." dihapus dari keadaan kosong dashboard.
+
+### UX-3 (Sedang) - Belum diperbaiki (butuh keputusan Anda): menu "Verifikasi" masih terkunci
+
+**Bukti.** Rekonsiliasi siswa belum terverifikasi sebenarnya sudah bisa dilakukan: dari detail siswa, dan dari saringan `/siswa?verifikasi=belum` (terverifikasi mengembalikan 200). Tetapi menu sampingnya masih berstatus "Segera".
+
+**Dampak.** Pekerjaan itu seolah belum ada, padahal ada. Petugas yang belum tahu akan mencari ke mana-mana.
+
+**Rekomendasi.** Pilih satu:
+
+- a) Buka menu **Verifikasi** dan arahkan ke `/siswa?verifikasi=belum` dengan judul yang sesuai. Paling cepat, tidak ada layar baru.
+- b) Buat layar verifikasi khusus (daftar calon siswa + tombol setujui). Lebih rapi, tetapi menambah pekerjaan menjelang tenggat.
+- c) Hapus menunya, cukup andalkan saringan di halaman Siswa.
+
+Saran saya: (a), karena nol halaman baru tetapi langsung menghilangkan kebingungan.
+
+### UX-4 (Rendah) - Pemisah pada teks kartu tidak seragam
+
+`templates/dashboard/index.php` memakai tanda pipa (`|`) di satu tempat ("kunjungan | Periode") dan tanda hubung di tempat lain. Pilih satu. Saran: tanda hubung, sesuai keputusan Anda soal gaya tanda baca.
+
+### UX-5 (Rendah) - Tombol unduh tidak menjelaskan kenapa hilang
+
+Bagi Petugas UKS, tombol unduh tidak muncul (benar secara aturan). Tetapi tidak ada kalimat yang menjelaskan alasannya di halaman laporan. Satu baris kecil "Berkas laporan hanya dapat diunduh oleh Kepala UKS." akan mencegah pertanyaan berulang.
+
+---
+
+## 5. Sumbu 4 - Struktur kode
+
+Sudah baik:
+
+- Pemisahan lapis jelas: `src/` untuk data dan aturan, `templates/` untuk tampilan, `public/` untuk titik masuk. Tidak ada kueri basis data di dalam template.
+- Satu sumber kebenaran untuk token warna di `templates/partials/head.php`.
+- Ambang suhu ditulis sekali di `suhu_kategori()`, lalu dipetakan ke kelas CSS dan gaya Excel. Tidak ada angka yang diulang di dua tempat.
+- `declare(strict_types=1)` di semua berkas kelas.
+- Komentar menjelaskan **mengapa**, bukan sekadar mengulang apa yang barisnya sudah jelas. Ini mutu yang jarang dan patut dijaga.
+
+### ST-1 (Sedang) - `public/index.php` memuat semua rute
+
+Berkas ini sekarang lebih dari 700 baris dan bercampur: pendaftaran rute, validasi, penjagaan login, dan penyusunan data. Setiap penambahan modul membuatnya bertambah.
+
+**Rekomendasi.** Bila ada waktu setelah serah terima, pecah menjadi pengendali per modul (`DashboardController`, `SiswaController`, `LayananController`, `LaporanController`) dengan pencocokan rute sederhana di depan. Jangan dikerjakan menjelang tenggat - risikonya lebih besar daripada manfaatnya saat ini.
+
+### ST-2 (Rendah) - `Ekspor.php` mencampur beberapa tugas
+
+Berkas ini menyusun Excel, menyusun tiga CSV, mengemas zip, dan mengirim header HTTP. Mengirim berkas (urusan transportasi) sebaiknya dipisah dari menyusun isi (urusan penyajian). Dampaknya baru terasa saat berkasnya bertambah besar.
+
+### ST-3 (Sedang) - Tidak ada rangkaian uji otomatis di repo
+
+Semua pengujian yang dilakukan sepanjang proyek ini adalah skrip sementara di folder luar repo. Artinya, setiap perubahan hanya bisa dipastikan aman dengan mengulang pemeriksaan secara manual.
+
+**Rekomendasi.** Tambahkan `tests/` sederhana (tanpa kerangka kerja, cukup skrip PHP yang memanggil kelas lalu mencocokkan hasil) untuk hal-hal yang mudah salah: penyusunan CSV, ambang suhu, dan aturan izin edit. Ini investasi kecil dengan imbalan besar menjelang serah terima.
+
+### ST-4 (Rendah) - `node_modules/` berisi paket asing
+
+Terdapat `node_modules/universal-agent-skills` yang tidak dipakai runtime. Saya sudah menambahkannya ke `.gitignore`. Aman dihapus.
+
+### KE-9 (Rendah) - Server pengembangan menyajikan `.htaccess` bila diminta langsung
+
+**Bukti.** `curl http://localhost:8000/.htaccess` mengembalikan 200 dengan isi berkas. `php -S` memang menyajikan semua berkas di dalam `-t`, termasuk berkas berawalan titik. Apache tidak berperilaku begitu (`.htaccess` selalu disembunyikan).
+
+**Dampak.** Hampir nol. Isinya hanya komentar, tanpa kredensial. Paling jauh ia membocorkan maksud baris `DocumentRoot`.
+
+**Rekomendasi.** Tidak dikerjakan, dan ini keputusan sadar. Cara membereskannya (`php -S localhost:8000 -t public public/router.php`) berarti mengubah perintah jalankan yang sudah Anda hafal, dengan imbalan yang sangat kecil. Yang penting: **jangan** memakai `php -S` untuk pemakaian sehari-hari di komputer UKS; pakai Apache (lihat `README.md`).
+
+---
+
+## 6. Privasi dan serah terima
+
+- `.gitignore` yang baru sudah memuat catatan agar `/DATA/BERSIH.xlsx` (nama + NISN siswa) tidak ikut dibagikan bila repo ini disalin keluar.
+- Checklist serah terima:
+  1. Ganti ketiga kata sandi akun.
+  2. `php tools/hapus-demo.php`, lalu `DROP TABLE _seed_demo`.
+  3. Pastikan `config/config.php` berisi `'debug' => false`.
+  4. Pastikan `DocumentRoot` menunjuk ke folder `public/`.
+  5. Isi daftar obat dan tindakan yang sebenarnya (modul Master).
+  6. Isi daftar resmi kelas 8 dan 9.
+  7. Jangan sertakan folder `/DATA` bila repo disalin ke pihak lain.
+
+---
+
+## 7. Batasan yang diterima sadar
+
+Bukan temuan, melainkan keputusan yang sudah diambil dan tetap dihormati audit ini:
+
+- Tidak ada `jam_layanan`, jadi tidak ada analisis per jam.
+- Tidak ada mode gelap.
+- Tidak ada pencatatan aktivitas unduh (sesuai permintaan).
+- Tidak ada penghapusan permanen; semua lewat void atau nonaktif.
+- Excel memakai bentuk lebar (Obat 1, Obat 2, ...) karena dibaca manusia; CSV memakai bentuk panjang karena diolah mesin.
+
+---
+
+## 8. Rencana perbaikan berikutnya, urut prioritas
+
+| Prioritas | Pekerjaan | Alasan |
+|---|---|---|
+| 1 | Tetapkan pilihan DA-6 (riwayat kelas) | Menentukan apakah angka laporan historis bisa dipercaya. Perlu keputusan Anda. |
+| 2 | Modul Master (obat, tindakan, kategori) | Tanpa daftar yang lengkap, analisis obat/tindakan tidak bermakna. |
+| 3 | Ganti kata sandi + wajib ganti saat masuk pertama | Risiko nyata terbesar yang tersisa. |
+| 4 | DA-4 berkas `pembatalan-<periode>.csv` | Melengkapi jejak mutu pencatatan. |
+| 5 | UX-3 menu Verifikasi | Menghilangkan kebingungan petugas. |
+| 6 | ST-1 pecah `index.php`; ST-3 rangkaian uji | Kesehatan jangka panjang. |
+
+---
+
+## 9. Perubahan yang sudah dikerjakan pada audit ini
+
+Titik acuan: commit `5bc2c29`. Berkas yang disentuh:
+
+- `src/Ekspor.php` - kolom `siswa_id`, `status` sebagai kode, kamus data, docblock kelas diperbarui
+- `src/Laporan.php` - kueri menyertakan `s.id AS siswa_id`
+- `src/bootstrap.php` - setelan galat produksi, header keamanan, penangkap galat
+- `config/config.php` - setelan `debug`
+- `public/index.php` - catatan + penundaan pada kegagalan masuk
+- `templates/dashboard/index.php` - tombol "Catat Layanan Baru" aktif, kalimat basi dihapus
+- `.htaccess` (baru), `public/.htaccess` (baru), `.gitignore` (baru)
+
+Pemeriksaan yang dijalankan setelah perubahan:
+
+- `php -l` pada seluruh berkas PHP: 0 galat.
+- Kedua belas rute utama diakses lewat HTTP sebagai Kepala UKS: semua 200 atau 404 yang memang seharusnya, tanpa satu pun peringatan PHP.
+- Unduhan `.zip`: tepat 4 berkas, baris kepala `id_layanan;siswa_id;tanggal_layanan;nisn;nama;kelas;suhu;keluhan;kategori_keluhan;status`, status berupa kode, `siswa_id` terisi.
+- Unduhan `.xls`: `application/vnd.ms-excel`, nama berkas `laporan-tahunan-2026.xls`, 12 kolom sesuai rancangan.
+- Petugas UKS memaksa unduh: dialihkan ke halaman laporan.
+- Header keamanan: keempatnya ada di respons.
+- Penangkap galat: halaman rapi tampil, rincian hanya ke log.
