@@ -9,7 +9,23 @@ function config(?string $key = null, mixed $default = null): mixed
     static $config = null;
 
     if ($config === null) {
-        $config = require dirname(__DIR__) . '/config/config.php';
+        $base   = dirname(__DIR__);
+        $config = require $base . '/config/config.php';
+
+        /*
+         | Override lokal (tidak ikut di-commit). Dipakai di komputer UKS
+         | untuk menimpa nilai seperti koneksi basis data tanpa mengubah
+         | berkas yang dilacak git.
+         */
+        $lokal = $base . '/config/config.local.php';
+
+        if (is_file($lokal)) {
+            $override = require $lokal;
+
+            if (is_array($override)) {
+                $config = array_replace_recursive($config, $override);
+            }
+        }
     }
 
     if ($key === null) {

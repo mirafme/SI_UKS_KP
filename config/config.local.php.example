@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+
+/*
+|--------------------------------------------------------------------------
+| Konfigurasi lokal (contoh) - SI UKS
+|--------------------------------------------------------------------------
+| Berkas INI hanyalah contoh dan ikut di-commit. Untuk memakainya:
+|
+|   1. salin menjadi  config/config.local.php
+|   2. sesuaikan nilainya untuk komputer ini
+|
+| config/config.local.php TIDAK ikut di-commit (lihat .gitignore), jadi aman
+| memuat kredensial komputer UKS. Isinya digabung ke config/config.php oleh
+| helper config(): kunci yang sama menimpa nilai bawaan, kunci lain dibiarkan.
+| Penggabungan bersifat mendalam, jadi cukup menuliskan kunci yang berubah -
+| mis. hanya 'password' di dalam 'db'.
+|
+| Berkas ini tidak wajib ada. Bila config/config.local.php tidak dibuat,
+| aplikasi memakai nilai di config/config.php apa adanya.
+*/
+
+return [
+    /*
+     | Contoh: menyesuaikan koneksi basis data untuk komputer UKS.
+     | Hapus komentar hanya untuk kunci yang memang perlu diubah.
+     */
+    'db' => [
+        'host'     => '127.0.0.1',
+        'port'     => 3306,
+        'database' => 'uks',
+        'username' => 'root',
+        'password' => '',
+    ],
+
+    /*
+     | Contoh lain: pastikan mode pengembang mati di komputer UKS.
+     */
+    // 'debug' => false,
+];

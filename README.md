@@ -27,7 +27,10 @@ lalu dari folder root proyek:
 "C:\xampp\mysql\bin\mysql.exe" -u root uks -e "source sql/seed.sql"
 ```
 
-Sesuaikan kredensial di `config/config.php` bila perlu (bagian `db`).
+Sesuaikan kredensial di `config/config.php` bila perlu (bagian `db`). Untuk
+pengaturan khusus satu komputer tanpa mengubah berkas yang dilacak git, salin
+`config/config.local.php.example` menjadi `config/config.local.php` lalu
+sesuaikan - berkas itu dibaca otomatis dan tidak ikut di-commit.
 
 ### 2. Jalankan server
 
@@ -53,11 +56,12 @@ Cara yang benar: arahkan `DocumentRoot` ke folder `public/`, **bukan** ke akar r
 </VirtualHost>
 ```
 
-Kenapa penting: bila `DocumentRoot` salah diarahkan ke akar repo, maka `config/config.php`
-(kredensial basis data), `DATA/BERSIH.xlsx` (nama + NISN siswa), dan `sql/*.sql` bisa
-diunduh siapa saja di jaringan. Dua berkas `.htaccess` sudah disiapkan sebagai jaring
-pengaman (`.htaccess` di akar repo dan di `public/`), tetapi mengarahkan `DocumentRoot`
-ke `public/` adalah cara yang benar.
+Kenapa penting: bila `DocumentRoot` salah diarahkan ke akar repo, maka
+`config/config.php` (kredensial basis data) dan `DATA/BERSIH.xlsx` (nama + NISN
+siswa, bila berkasnya ada di komputer ini) bisa diunduh siapa saja di jaringan.
+Dua berkas `.htaccess` sudah disiapkan sebagai jaring pengaman (`.htaccess` di
+akar repo dan di `public/`), tetapi mengarahkan `DocumentRoot` ke `public/`
+adalah cara yang benar.
 
 Pastikan juga `config/config.php` berisi `'debug' => false` saat dipakai sehari-hari.
 Bila `'debug' => true`, pesan galat PHP akan tampil ke layar - hanya untuk menelusuri
@@ -74,10 +78,23 @@ masalah di komputer pengembang.
 > Ganti kata sandi bawaan setelah aplikasi dipakai. Sandi `uks12345` ada di dalam
 > repo ini, jadi siapa pun yang pernah membacanya mengetahuinya.
 
+## Deploy ke komputer UKS
+
+Repo ini **privat** dan pembaruan ditarik **manual** di komputer UKS. Panduan
+lengkap (pasang, buat basis data, impor siswa, memperbarui, migrasi skema):
+lihat **[`docs/deploy.md`](docs/deploy.md)**.
+
+Ringkasnya, untuk memperbarui komputer UKS:
+
+```sh
+powershell -ExecutionPolicy Bypass -File tools\perbarui.ps1
+```
+
 ## Struktur
 
 ```
 config/config.php        Konfigurasi aplikasi (nama, versi, sekolah, zona, db)
+config/config.local.php  Override lokal per komputer (tidak di-commit)
 src/bootstrap.php        Titik awal bersama (sesi, kelas inti, runtime)
 src/helpers.php          Helper: config(), e(), view(), render(), csrf, flash
 src/Database.php         Koneksi PDO
@@ -91,11 +108,14 @@ public/index.php         Front controller + routing + CSRF
 public/assets/           CSS, JS, gambar
 sql/schema.sql           Struktur tabel
 sql/seed.sql             Data awal (akun, contoh master)
+sql/migrasi/             Perubahan skema untuk basis data yang sudah terisi
 src/Xlsx.php             Pembaca .xlsx sederhana (tanpa Composer)
 src/SiswaImport.php      Pengubah baris Excel -> data siswa + simpan
 tools/import-siswa.php   Skrip impor daftar siswa resmi (.xlsx)
-DATA/                    Berkas sumber daftar resmi siswa
+tools/perbarui.ps1       Tarik pembaruan (git pull) + pastikan server hidup
+DATA/                    Berkas sumber siswa (data pribadi - tidak di-commit)
 storage/backup/          Tujuan cadangan basis data harian
+docs/deploy.md           Cara memasang & memperbarui di komputer UKS
 docs/                    Brief desain, prompt Lovable, ERD, laporan audit
 ```
 

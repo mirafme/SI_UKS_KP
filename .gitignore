@@ -14,7 +14,15 @@
 *.bak
 *~
 
+# === Konfigurasi lokal per komputer ===
+# Berisi kredensial/penyesuaian khusus komputer ini (mis. koneksi basis data
+# di komputer UKS). Salin dari config/config.local.php.example lalu sesuaikan.
+# Dibaca otomatis oleh config() dan menimpa nilai di config/config.php.
+/config/config.local.php
+
 # === CATATAN KEAMANAN & PRIVASI (jangan hapus catatan ini) ===
-# /DATA/BERSIH.xlsx berisi daftar nama + NISN siswa (data pribadi anak).
-# Folder /DATA ikut dilacak karena dipakai alat impor. JANGAN membagikan
-# salinan repo (zip/git remote) ke pihak luar tanpa menghapus /DATA lebih dulu.
+# /DATA berisi daftar resmi siswa (nama + NISN) - data pribadi anak. Folder ini
+# SENGAJA tidak ikut dilacak git dan tidak boleh di-commit/di-push ke remote.
+# Berkas sumber untuk impor (mis. DATA/BERSIH.xlsx) disalin manual ke komputer
+# UKS, bukan lewat repo. JANGAN menghapus baris /DATA/ di bawah.
+/DATA/
