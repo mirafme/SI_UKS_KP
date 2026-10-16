@@ -16,43 +16,24 @@ $kamar     = (int) $kpi['kamar'];
 $rujuk     = (int) $kpi['rujuk'];
 $belum     = (int) $kpi['belum'];
 $rataRata  = (float) $kpi['rata_rata'];
-$selisih   = $kpi['selisih'];
+
+$windowDays = (int) $ringkasan['windowDays'];
 
 $periode = format_tanggal_id((string) $ringkasan['windowStart'], 'short')
     . ' - ' . format_tanggal_id((string) $ringkasan['today'], 'short');
 
 /*
- | Petunjuk tren pada kartu kunjungan.
+ | Pembanding kartu kunjungan.
+ |
+ | Ditulis ABSOLUT - "rata-rata 14 hari: 1,2/hari" - bukan panah naik/turun
+ | dan bukan persentase. Dua alasan:
+ |   1. pondok pesantren beroperasi 24 jam, jadi tidak ada ritme "hari
+ |      sekolah" yang membuat naik-turun harian layak disimpulkan;
+ |   2. angkanya memakai jendela yang sama dengan grafik di bawah, sehingga
+ |      bisa langsung dicocokkan dengan diagram tanpa menafsirkan warna.
  */
-if ($selisih === null) {
-    $ikonTren  = 'minus';
-    $warnaTren = 'text-muted-foreground';
-    $teksTren  = $kunjungan > 0
-        ? 'Aktivitas pertama, belum ada pembanding'
-        : 'Belum ada data pembanding';
-} else {
-    /*
-     | Kuning, bukan merah. Kunjungan naik berarti UKS lebih ramai dari
-     | biasanya - layak diperhatikan, belum tentu keadaan darurat. Merah
-     | disimpan khusus untuk kondisi klinis (rujukan, demam), supaya artinya
-     | tidak encer. Turun tetap netral.
-     */
-    if ($selisih > 0) {
-        $ikonTren  = 'arrow-up';
-        $warnaTren = 'text-kamar-fg';
-        $teksTren  = 'di atas rata-rata';
-    } elseif ($selisih < 0) {
-        $ikonTren  = 'arrow-down';
-        $warnaTren = 'text-muted-foreground';
-        $teksTren  = 'di bawah rata-rata';
-    } else {
-        $ikonTren  = 'minus';
-        $warnaTren = 'text-muted-foreground';
-        $teksTren  = 'sama dengan rata-rata';
-    }
-
-    $teksTren .= ' (' . number_format($rataRata, 1, ',', '') . '/hari)';
-}
+$teksPembanding = 'rata-rata ' . $windowDays . ' hari: '
+    . number_format($rataRata, 1, ',', '') . '/hari';
 
 $kartu = [
     [
@@ -60,9 +41,7 @@ $kartu = [
         'nilai'      => $kunjungan,
         'ikon'       => 'activity',
         'ikon_kelas' => 'bg-primary text-primary-foreground',
-        'sub'        => '<span class="inline-flex items-center gap-space-xs ' . $warnaTren . '">'
-            . icon($ikonTren, 'size-4 shrink-0')
-            . '<span>' . e($teksTren) . '</span></span>',
+        'sub'        => e($teksPembanding),
     ],
     [
         'label'      => 'Di kamar - hari ini',
@@ -156,7 +135,7 @@ $kartu = [
                         </span>
                         <span class="inline-flex items-center gap-space-xs">
                             <span class="w-4 border-t border-dashed border-muted-foreground"></span>
-                            Rata-rata <?= e(number_format($rataRata, 1, ',', '.')) ?>
+                            Rata-rata <?= $windowDays ?> hari: <?= e(number_format($rataRata, 1, ',', '.')) ?>/hari
                         </span>
                     </div>
                 </div>

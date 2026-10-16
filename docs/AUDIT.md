@@ -323,7 +323,7 @@ Terdapat `node_modules/universal-agent-skills` yang tidak dipakai runtime. Saya 
 
 ## 6. Privasi dan serah terima
 
-- `.gitignore` yang baru sudah memuat catatan agar `/DATA/BERSIH.xlsx` (nama + NISN siswa) tidak ikut dibagikan bila repo ini disalin keluar.
+- `.gitignore` sudah menutup dua hal: `/DATA/` (nama + NISN siswa - data pribadi anak) **tidak lagi dilacak git**, dan `config/config.local.php` (kredensial komputer) tidak ikut di-commit. Berkas `DATA/BERSIH.xlsx` dulu terlacak; sekarang di-`git rm --cached` dan diabaikan, sehingga tidak akan ikut ter-push ke repo GitHub.
 - Checklist serah terima:
   1. Ganti ketiga kata sandi akun.
   2. `php tools/hapus-demo.php`, lalu `DROP TABLE _seed_demo`.
@@ -331,7 +331,7 @@ Terdapat `node_modules/universal-agent-skills` yang tidak dipakai runtime. Saya 
   4. Pastikan `DocumentRoot` menunjuk ke folder `public/`.
   5. Isi daftar obat dan tindakan yang sebenarnya (modul Master).
   6. Isi daftar resmi kelas 8 dan 9.
-  7. Jangan sertakan folder `/DATA` bila repo disalin ke pihak lain.
+  7. Pastikan folder `/DATA` tidak ikut ter-commit/ter-push (sudah diabaikan git); salin berkas siswa ke komputer baru secara manual.
 
 ---
 
@@ -458,4 +458,60 @@ Pemeriksaan yang dijalankan:
 - Sapuan 11 rute: semua 200, **0 kesalahan PHP**.
 
 Catatan jujur: panel ini juga dinilai dari HTML, bukan tangkapan layar. Buka `http://localhost:8000/dashboard` untuk menilai jarak dan tingginya. Angkanya saat ini banyak seri (3, 3, 3, 3, 1 dari 13 kunjungan) karena semua data memang Oktober - itu data, bukan cacat.
+
+---
+
+## 12. Susulan: pembanding kartu "Kunjungan Hari Ini" (rata-rata 14 hari kalender)
+
+Koreksi atas pembanding yang menyesatkan pada kartu KPI "Kunjungan Hari Ini". Keputusannya di PRD no. 30.
+
+**Masalah yang dikoreksi.** Pembanding lama memakai **jendela 14 hari yang berbeda** dari grafik: rata-rata dihitung dari H-14 sampai H-1, sementara diagram menggambar H-13 sampai H (hari ini). Jadi angka pembanding (dan garis putus-putus di grafik) tidak bisa dicocokkan dengan batang mana pun - angka rata-rata memasukkan satu hari yang tidak tampak di grafik dan membuang hari yang paling baru, padahal hari itulah yang sedang dibicarakan. Aplikasi juga menyimpulkan arah ("di atas/di bawah rata-rata") yang mengesankan ritme harian, padahal ini **pondok pesantren**: siswanya tinggal 24 jam, setiap hari kalender sama saja, dan Sabtu-Minggu tidak otomatis nol.
+
+**Perbaikan.** Pembanding diganti rata-rata **hari kalender pada jendela grafik itu sendiri** (H-13 sampai H), dibagi panjang jendela. Tampil absolut: `rata-rata 14 hari: 1,2/hari` - tanpa persentase, tanpa panah naik/turun. Hari bernilai nol tetap masuk penyebut (selalu dibagi 14, bukan dibagi jumlah hari yang berisi). Panjang jendela dan pembagi rata-rata diikat ke satu konfigurasi, `rata_hari = 14`, sehingga keduanya tidak bisa lagi berbeda diam-diam.
+
+Berkas yang disentuh:
+
+- `config/config.php` - kunci baru `rata_hari => 14`, dengan penjelasan kenapa memakai hari kalender.
+- `src/Dashboard.php` - `WINDOW_DAYS` (konstanta) diganti `windowDays()` yang membaca `config('rata_hari')`; jendela pembanding H-14..H-1 dihapus; `rata_rata` kini = total jendela grafik / panjang jendela; kunci `selisih` (persentase) dihapus; `kpi()` menerima `rataRata` hasil jendela grafik, bukan menghitung jendela terpisah.
+- `templates/dashboard/index.php` - blok ikon tren + persentase diganti satu baris absolut; legenda grafik menjadi `Rata-rata 14 hari: X/hari` (garis putus-putus kini = nilai yang sama dengan kartu).
+- `PRD.md` - keputusan no. 30. `docs/AUDIT.md` - bagian ini.
+
+Tidak ada perubahan skema basis data.
+
+Pemeriksaan yang dijalankan:
+
+- `php -l` pada `src/Dashboard.php`, `templates/dashboard/index.php`, `config/config.php`, `src/helpers.php`: 0 galat.
+- Tidak ada sisa `WINDOW_DAYS`, `selisih`, `kunjunganKemarin`, atau "vs kemarin" di seluruh berkas PHP (pencarian teks: 0 hasil).
+- HTML `/dashboard` sebagai Kepala UKS: kartu menampilkan `rata-rata 14 hari: 0,9/hari`; legenda menampilkan `Rata-rata 14 hari: 0,9/hari`; kalimat "di atas rata-rata"/"di bawah rata-rata"/"Aktivitas pertama" **tidak ada**; garis rata-rata di grafik tetap tergambar. Angka 0,9 = 13 kunjungan / 14 hari, cocok dengan data (13 layanan).
+- Override `config/config.local.php` diuji: menaruh `'school_name' => 'TEST OVERRIDDEN'` membuat sapaan dashboard ikut berubah, lalu berkas uji dihapus.
+
+Catatan jujur: nilai ini dinilai dari HTML yang diretur server, bukan tangkapan layar.
+
+---
+
+## 13. Susulan: alur deploy GitHub dan privasi data siswa
+
+Menyiapkan pemasangan/pembaruan di komputer UKS lewat repo GitHub **privat** dengan penarikan **manual**. Keputusannya di PRD no. 31.
+
+**Perubahan privasi yang penting.** Berkas `DATA/BERSIH.xlsx` (nama + NISN siswa) sebelumnya **terlacak git**. Ia kini di-`git rm --cached` dan `DATA/` masuk `.gitignore`, sehingga data siswa tidak akan pernah ikut ke repo/remote. Berkasnya tetap ada di disk untuk impor.
+
+Berkas yang disentuh/ditambah:
+
+- `.gitignore` - menambah `/DATA/` (data pribadi siswa) dan `/config/config.local.php` (kredensial komputer); catatan keamanan diperbarui.
+- `config/config.local.php.example` (baru) - contoh override lokal; `config/config.local.php` diabaikan git.
+- `src/helpers.php` - `config()` membaca `config/config.local.php` bila ada dan menggabungkannya (`array_replace_recursive`) ke atas `config/config.php`.
+- `sql/migrasi/README.md` (baru) - aturan perubahan skema untuk basis data yang sudah terisi (jangan menjalankan ulang `schema.sql`).
+- `tools/perbarui.ps1` (baru) - `git pull --ff-only` + pastikan server hidup.
+- `docs/deploy.md` (baru) - panduan pasang & perbarui di komputer UKS.
+- `README.md` - struktur & bagian deploy diperbarui mengikuti keadaan baru.
+
+Tidak ada perubahan skema basis data, dan `sql/schema.sql` **tidak** dijalankan ulang ke basis data `uks`.
+
+Pemeriksaan yang dijalankan:
+
+- `config()` diuji di CLI: `config('school_name')` mengembalikan nilai override saat `config.local.php` ada, dan kembali ke nilai bawaan setelah berkas itu dihapus.
+- `data` → `git check-ignore` mengonfirmasi `DATA/BERSIH.xlsx` dan `config/config.local.php` diabaikan; berkas siswa tetap ada di disk.
+- `tools/perbarui.ps1` lolos pemeriksaan parser PowerShell; berhenti dengan pesan jelas bila ada perubahan lokal yang belum di-commit.
+- `php -l` pada `config/config.local.php.example`: 0 galat.
+
 

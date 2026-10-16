@@ -32,6 +32,21 @@ return [
     'digital_start_date' => '2026-10-15',
 
     /*
+     | Jendela pembanding kunjungan pada Dashboard, dalam hari kalender.
+     |
+     | Dipakai untuk DUA hal sekaligus supaya bisa diverifikasi silang:
+     |   * panjang jendela grafik "Kunjungan N Hari Terakhir";
+     |   * pembagi rata-rata pada kartu "Kunjungan Hari Ini".
+     |
+     | Ini pondok pesantren: siswanya tinggal 24 jam, jadi setiap hari
+     | kalender sama saja. TIDAK ada konsep "hari sekolah", dan Sabtu-Minggu
+     | tidak otomatis nol. Karena itu jendela memakai hari kalender, dan hari
+     | yang bernilai nol tetap ikut sebagai penyebut (selalu dibagi 14, bukan
+     | dibagi jumlah hari yang ada isinya).
+     */
+    'rata_hari'     => 14,
+
+    /*
      | Koneksi basis data (pengembangan lokal).
      */
     'db' => [

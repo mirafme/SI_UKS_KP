@@ -14,8 +14,18 @@ declare(strict_types=1);
  */
 final class Dashboard
 {
-    /** Panjang jendela grafik tren, dalam hari. */
-    private const WINDOW_DAYS = 14;
+    /**
+     * Panjang jendela grafik dan pembanding, dalam hari kalender.
+     *
+     * Diambil dari konfigurasi `rata_hari` supaya satu angka mengatur
+     * sekaligus: judul/panjang grafik "Kunjungan N Hari Terakhir" dan
+     * pembagi rata-rata pada kartu "Kunjungan Hari Ini". Dengan begitu
+     * angka pembanding selalu sejajar dengan jendela diagram.
+     */
+    private static function windowDays(): int
+    {
+        return max(1, (int) config('rata_hari', 14));
+    }
 
     /**
      * Semua data yang dibutuhkan Dashboard.
@@ -24,13 +34,22 @@ final class Dashboard
      */
     public static function all(): array
     {
+        $hari = self::windowDays();
+
         $today = date('Y-m-d');
-        $start = date('Y-m-d', strtotime('-' . (self::WINDOW_DAYS - 1) . ' days'));
+        $start = date('Y-m-d', strtotime('-' . ($hari - 1) . ' days'));
 
-        $previousStart = date('Y-m-d', strtotime('-' . self::WINDOW_DAYS . ' days'));
-        $previousEnd   = date('Y-m-d', strtotime('-1 day'));
+        $series      = self::series($start, $today);
+        $seriesTotal = (int) array_sum(array_column($series, 'value'));
 
-        $series = self::series($start, $today);
+        /*
+         | Pembanding kartu "Kunjungan Hari Ini": rata-rata hari kalender
+         | pada jendela yang SAMA dengan grafik ($start..$today), supaya
+         | angkanya bisa langsung dicocokkan dengan diagram di bawahnya.
+         | Dibagi panjang jendela (bukan jumlah hari yang berisi), jadi hari
+         | bernilai nol tetap ikut sebagai penyebut.
+         */
+        $rataRata = $seriesTotal / $hari;
 
         // Panel "Keluhan Terbanyak" memakai bulan berjalan penuh, bukan jendela
         // 14 hari - pertanyaan "keluhan apa yang sedang banyak" lebih masuk akal
@@ -40,10 +59,10 @@ final class Dashboard
         return [
             'today'          => $today,
             'windowStart'    => $start,
-            'windowDays'     => self::WINDOW_DAYS,
-            'kpi'            => self::kpi($today, $previousStart, $previousEnd),
+            'windowDays'     => $hari,
+            'kpi'            => self::kpi($today, $rataRata),
             'series'         => $series,
-            'seriesTotal'    => array_sum(array_column($series, 'value')),
+            'seriesTotal'    => $seriesTotal,
             'peak'           => self::peak($series),
             'keluhan'        => self::keluhanTerbanyak($bulan),
             'recent'         => self::recent(5),
@@ -54,9 +73,13 @@ final class Dashboard
     /**
      * Kartu KPI: kunjungan hari ini, di kamar, dirujuk, dan perlu verifikasi.
      *
+     * Rata-rata pembanding dihitung di `all()` dari jendela grafik yang sama,
+     * lalu diteruskan ke sini - bukan dihitung dari jendela terpisah, supaya
+     * kartu dan diagram tidak pernah memakai angka pembanding yang berbeda.
+     *
      * @return array<string,mixed>
      */
-    private static function kpi(string $today, string $previousStart, string $previousEnd): array
+    private static function kpi(string $today, float $rataRata): array
     {
         $kunjungan = self::scalar(
             'SELECT COUNT(*) FROM layanan WHERE void = 0 AND tanggal_layanan = ?',
@@ -73,13 +96,6 @@ final class Dashboard
             [$today, 'dirujuk']
         );
 
-        $sebelumnya = self::scalar(
-            'SELECT COUNT(*) FROM layanan WHERE void = 0 AND tanggal_layanan BETWEEN ? AND ?',
-            [$previousStart, $previousEnd]
-        );
-
-        $rataRata = $sebelumnya / self::WINDOW_DAYS;
-
         return [
             'kunjungan'   => $kunjungan,
             'kamar'       => $kamar,
@@ -89,7 +105,6 @@ final class Dashboard
                 ['aktif']
             ),
             'rata_rata'   => $rataRata,
-            'selisih'     => $rataRata > 0 ? (($kunjungan - $rataRata) / $rataRata) * 100 : null,
         ];
     }
 
