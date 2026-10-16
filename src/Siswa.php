@@ -49,6 +49,7 @@ final class Siswa
         $offset       = ($halaman - 1) * $perHal;
 
         $sql = 'SELECT s.id, s.nisn, s.nama, s.kelas, s.status, s.terverifikasi,
+                       s.created_at,
                        (SELECT COUNT(*) FROM layanan l
                          WHERE l.siswa_id = s.id AND l.void = 0) AS jumlah_layanan,
                        (SELECT MAX(l.tanggal_layanan) FROM layanan l
@@ -148,7 +149,11 @@ final class Siswa
     /**
      * Hitungan ringkas untuk kartu di atas daftar.
      *
-     * @return array{total:int,aktif:int,belum:int,nonaktif:int}
+     * `sudah` dan `belum` dihitung dari SELURUH siswa (tanpa melihat status
+     * keaktifan), karena itu memang ukuran pekerjaan rekonsiliasi: seorang
+     * siswa nonaktif yang belum diverifikasi tetap perlu dicocokkan.
+     *
+     * @return array{total:int,aktif:int,belum:int,sudah:int,nonaktif:int}
      */
     public static function ringkasan(): array
     {
@@ -156,6 +161,7 @@ final class Siswa
             'total'    => self::scalar('SELECT COUNT(*) FROM siswa'),
             'aktif'    => self::scalar('SELECT COUNT(*) FROM siswa WHERE status = ?', ['aktif']),
             'belum'    => self::scalar('SELECT COUNT(*) FROM siswa WHERE terverifikasi = 0'),
+            'sudah'    => self::scalar('SELECT COUNT(*) FROM siswa WHERE terverifikasi = 1'),
             'nonaktif' => self::scalar(
                 'SELECT COUNT(*) FROM siswa WHERE status IN (?, ?, ?)',
                 ['lulus', 'pindah', 'nonaktif']

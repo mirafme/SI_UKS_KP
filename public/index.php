@@ -167,26 +167,43 @@ if (str_starts_with($path, '/siswa')) {
 
     // --- Daftar & pencarian siswa ---
     if ($path === '/siswa') {
+        $verifikasi     = (string) ($_GET['verifikasi'] ?? '');
+        $modeVerifikasi = in_array($verifikasi, ['belum', 'sudah'], true);
+
+        /*
+         | Bawaan saringan Status adalah "aktif" (FR-04), KECUALI di mode
+         | Verifikasi. Di sana bawaannya "semua status": angka antrean di
+         | halaman harus sama dengan isi tabelnya, dan siswa nonaktif yang
+         | belum pernah dicocokkan tetap perlu diverifikasi.
+         */
+        $statusBawaan = $modeVerifikasi ? '' : 'aktif';
+
         $filter = [
             'q'          => (string) ($_GET['q'] ?? ''),
             'kelas'      => (string) ($_GET['kelas'] ?? ''),
-            // Tanpa parameter `status`, bawaannya hanya siswa aktif (FR-04).
-            'status'     => array_key_exists('status', $_GET) ? (string) $_GET['status'] : 'aktif',
-            'verifikasi' => (string) ($_GET['verifikasi'] ?? ''),
+            // Tanpa parameter `status`, bawaannya seperti di atas.
+            'status'     => array_key_exists('status', $_GET) ? (string) $_GET['status'] : $statusBawaan,
+            'verifikasi' => $verifikasi,
         ];
 
         $halaman = max(1, (int) ($_GET['halaman'] ?? 1));
 
         render_app('siswa/index', [
-            'title'     => ($filter['verifikasi'] === 'belum' ? 'Verifikasi Siswa' : 'Daftar Siswa') . ' | ' . config('app_name'),
+            'title'     => ($modeVerifikasi ? 'Verifikasi Siswa' : 'Daftar Siswa') . ' | ' . config('app_name'),
             'user'      => Auth::user(),
-            // Saringan "belum" datang dari menu Verifikasi, jadi menu itulah
-            // yang disorot - bukan "Daftar Siswa".
-            'active'    => $filter['verifikasi'] === 'belum' ? 'verifikasi' : 'siswa',
+            // Kedua scope Verifikasi datang dari menu Verifikasi, jadi menu
+            // itulah yang disorot - bukan "Daftar Siswa".
+            'active'    => $modeVerifikasi ? 'verifikasi' : 'siswa',
             'hasil'     => Siswa::daftar($filter, $halaman),
             'filter'    => $filter,
             'ringkasan' => Siswa::ringkasan(),
             'kelas'     => Siswa::kelasTersedia(),
+            // Hanya Kepala UKS yang boleh merekonsiliasi (FR-14). Dikirim ke
+            // tampilan supaya tombol aksinya jujur, bukan janji kosong.
+            'boleh_koreksi' => $kepala,
+            // Hanya Kepala UKS yang boleh merekonsiliasi (FR-14). Dikirim ke
+            // tampilan supaya tombol aksinya jujur, bukan janji kosong.
+            'boleh_koreksi' => $kepala,
         ]);
         exit;
     }

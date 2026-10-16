@@ -249,7 +249,7 @@ $barisVoid = static fn (int $void): string => $void === 1 ? 'bg-muted/60 text-mu
             </div>
 
             <?php if ($boleh_koreksi && (int) $siswa['terverifikasi'] !== 1): ?>
-                <div class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+                <div id="rekonsiliasi" class="scroll-mt-24 rounded-2xl border border-border bg-card p-space-xl shadow-card">
                     <h2 class="text-headline-sm text-foreground">Rekonsiliasi data siswa</h2>
                     <p class="mt-space-2xs text-body-md text-muted-foreground">
                         Isi NISN dari daftar resmi (bila ada), lalu tandai terverifikasi. Biarkan kosong bila NISN belum diketahui.

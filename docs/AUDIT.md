@@ -21,10 +21,10 @@ Sumbu penilaian, sesuai urutan prioritas yang diminta:
 |---|---|---|
 | Kesiapan analis data | 9 / 10 | Struktur datanya benar (satu baris = satu kunjungan, void disaring, desimal koma, BOM UTF-8). Tiga penghalang utama sudah dibuka: kunci `siswa_id`, `status` sebagai kode, dan kelas yang dibekukan per baris. Sisa angkanya ditentukan oleh seberapa lengkap daftar obat/tindakan nanti. |
 | Keamanan | 7,5 / 10 | CSRF, escaping, dan prepared statement sudah rapi. Dua lubang nyata (galat PHP tampil ke layar, dan risiko berkas sensitif terbuka bila DocumentRoot salah arah) sudah ditutup. Sisa risikonya kelemahan kata sandi bawaan. |
-| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. |
+| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. Susulan UX-6 membuat halaman Verifikasi bisa dipakai bekerja, dan UX-7 menghapus panel dashboard yang bermakna keliru. Nilainya belum dinaikkan karena proporsi visualnya perlu Anda nilai sendiri di peramban. |
 | Struktur kode | 7 / 10 | Disiplin tinggi untuk aplikasi tanpa framework. Titik lemahnya satu berkas `index.php` yang memuat semua rute. |
 
-Tidak ada temuan **Kritis**. Dua temuan **Tinggi** (KE-1, KE-2) sudah diperbaiki pada audit ini.
+Tidak ada temuan **Kritis**. Dua temuan **Tinggi** (KE-1, KE-2) sudah diperbaiki pada audit ini. Pemeriksaan susulan menemukan satu **Tinggi** lagi (UX-6) dan satu **Sedang** (UX-7); keduanya sudah diperbaiki juga - lihat bagian 10 dan 11.
 
 ---
 
@@ -240,6 +240,45 @@ Kalimat "Modul pencatatan layanan sedang disiapkan." dihapus dari keadaan kosong
 
 Bagi Petugas UKS, tombol unduh tidak muncul (benar secara aturan). Tetapi tidak ada kalimat yang menjelaskan alasannya di halaman laporan. Satu baris kecil "Berkas laporan hanya dapat diunduh oleh Kepala UKS." akan mencegah pertanyaan berulang.
 
+### UX-6 (Tinggi) - Sudah diperbaiki: halaman Verifikasi belum bisa dipakai bekerja
+
+Ditemukan pada pemeriksaan susulan khusus halaman Verifikasi, memakai skill `redesign-existing-projects`. Dipicu oleh kenyataan bahwa menu Verifikasi sudah aktif (UX-3) tetapi halamannya masih memakai seluruh tata letak "Daftar Siswa".
+
+**Bukti.**
+
+- `templates/siswa/index.php` memanggil `Siswa::ringkasan()` untuk empat kartu, dan `ringkasan()` menghitung **seluruh sekolah** (`src/Siswa.php`), sementara tabel di bawahnya tersaring `verifikasi = belum` + status `aktif`. Angka kartu dan isi tabel bisa berbeda.
+- Tombol utama (bergaya penuh) di kepala halaman adalah **"Tambah siswa"** - menambah data baru, padahal pekerjaan halaman ini mencocokkan data yang sudah ada.
+- Tautan **"Bersihkan"** menuju `base_url('siswa')`, sehingga membuang saringan `verifikasi=belum` tanpa peringatan.
+- Dropdown **"Verifikasi"** muncul lagi di dalam form saringan, padahal halaman sudah tersaring; memilih "Semua" membuat pengguna keluar dari antrean sementara menu samping tetap menyorot Verifikasi.
+- Tidak ada aksi "Verifikasi" di baris. Formulir rekonsiliasi baru ketemu setelah membuka detail siswa dan menggulir ke dasar halaman.
+- Kolom **NISN** hampir selalu `-` pada daftar ini, karena entri cepat memang dibuat tanpa NISN (`Siswa::rapikan()`).
+- Saat antrean kosong, pesannya "Tidak ada siswa yang cocok dengan pencarian ini." - memframing pekerjaan yang tuntas sebagai pencarian yang gagal. Ini justru keadaan yang terlihat sekarang, karena basis data berisi 52 siswa dan **0 belum terverifikasi**.
+- Istilah bercampur: kartu "Belum verifikasi" vs penanda "Belum terverifikasi".
+
+**Dampak.** Menu ini ada dan menyala, tetapi halaman yang dibukanya tidak menuntun ke pekerjaannya. Kepala UKS harus menebak bahwa rekonsiliasi ada di halaman detail, dan setiap angka di layar perlu diragukan karena tidak menjelaskan apa yang sedang dihitung.
+
+**Perbaikan.** Rincian lengkap ada di keputusan PRD no. 28. Ringkasnya: statistik antrean + bilah progres; pemilih scope beruas (Menunggu / Sudah / Semua) menggantikan dropdown berulang; "Bersihkan" mempertahankan scope; kolom antrean Nama, Kelas, **Ditambahkan**, Layanan, Terakhir, Tindakan (NISN hanya di scope Sudah/Semua); satu tombol per baris (Verifikasi menuju `#rekonsiliasi` / Lihat / Riwayat); pesan antrean kosong yang jujur; catatan peran untuk Petugas UKS; istilah diseragamkan menjadi "Belum terverifikasi"; umpan balik tekan dan focus ring ditambahkan pada tombol serta tautan. Di mode Verifikasi, default saringan Status menjadi "Semua status" supaya angka antrean sama dengan isi tabel.
+
+**Terverifikasi.** Lihat bagian 10.
+
+### UX-7 (Sedang) - Sudah diperbaiki: panel "Sedang Ditangani Hari Ini" berlaku sebagai papan keadaan yang tidak pernah ada
+
+Ditemukan dari pengaduan langsung: sebagai petugas, Anda bingung apa yang dimaksud panel itu dan informasi apa yang harusnya diambil darinya.
+
+**Bukti.** Panel menampilkan siswa berstatus Di UKS atau Di kamar hari ini, dengan keterangan "Yang dirujuk sudah selesai di UKS". Tetapi `layanan.status` adalah **hasil sekali catat** ketika layanan dibuat. Aplikasi tidak memiliki aksi "selesai" atau "pulang" di mana pun, jadi:
+
+- Tidak seorang pun siswa pernah dicentang selesai dari panel ini.
+- Panelnya sendiri menghilang sendiri begitu tanggal layanan berganti, walau statusnya masih "Di UKS". Daftarnya dikosongkan oleh perubahan tanggal, bukan oleh penyelesaian.
+- Kalimat "Yang dirujuk sudah selesai di UKS" menyatakan keadaan klinis yang tidak dicatat di mana pun - hanya arti tersirat dari mengapa rujukan difilter.
+
+**Dampak.** Panel ini menimbulkan harapan bahwa aplikasi bisa melacak "siapa yang masih berada di UKS sekarang", padahal tidak bisa. Yang tampil bukan keadaan hidup, melainkan sekadar daftar hari ini yang statusnya bukan rujukan, dan ia tidak pernah berubah kecuali menghilang saat tengah malam. Petugas memang seharusnya bingung - panelnya memang tidak bisa dibaca sebagai papan keadaan.
+
+**Tindakan.** Panel **dihapus dan diganti** dengan "Keluhan Terbanyak", diatur di keputusan PRD no. 29. Penggantinya tidak membuang informasi apa pun, karena isi panel lama sudah tercakup oleh kartu KPI "Di kamar - hari ini" dan "Dirujuk - hari ini" serta tabel "Layanan Terbaru" yang menampilkan status tiap kunjungan.
+
+Papan "siapa yang masih di UKS sekarang" yang sungguhan hanya bisa dibuat dengan menambah aksi **Pulangkan/Selesai** (mis. kolom `selesai_pada` atau status keempat). Ini ditolak untuk sekarang, bukan ditunda, karena berarti perubahan skema - dan kebutuhan yang ada sudah tercakup.
+
+**Terverifikasi.** Lihat bagian 11.
+
 ---
 
 ## 5. Sumbu 4 - Struktur kode
@@ -318,7 +357,7 @@ Bukan temuan, melainkan keputusan yang sudah diambil dan tetap dihormati audit i
 | 4 | ST-1 pecah `index.php`; ST-3 rangkaian uji | Kesehatan jangka panjang. |
 | 5 | Pembatas percobaan masuk berbasis tabel | Hanya perlu bila kelak diakses dari luar jaringan sekolah. |
 
-Sudah selesai pada audit ini: DA-1, DA-2, DA-3, DA-4, DA-6, KE-1, KE-2, KE-3 (sebagian), KE-5 (sebagian), UX-1, UX-2, UX-3.
+Sudah selesai pada audit ini: DA-1, DA-2, DA-3, DA-4, DA-6, KE-1, KE-2, KE-3 (sebagian), KE-5 (sebagian), UX-1, UX-2, UX-3. Ditambah pada susulan: UX-6, UX-7.
 
 ---
 
@@ -354,3 +393,69 @@ Pemeriksaan yang dijalankan setelah perubahan:
 - Header keamanan: keempatnya ada di respons.
 - Penangkap galat: halaman rapi tampil, rincian hanya ke log.
 - Menu Verifikasi: `/verifikasi` mengalihkan ke `/siswa?verifikasi=belum`; judul "Verifikasi Siswa"; menu Verifikasi yang ber-`aria-current="page"`.
+
+---
+
+## 10. Susulan: halaman Verifikasi jadi halaman kerja (UX-6)
+
+Dikerjakan setelah audit awal, memakai skill `redesign-existing-projects` (satu-satunya skill yang cocok: proyek sudah ada, memakai Tailwind v4 lokal, dan tidak boleh ada fungsi yang rusak). Skill itu juga meminta penukaran font sebagai langkah pertama; **dilewati** karena tipografi sudah Plus Jakarta Sans + JetBrains Mono. Saran skill soal mengubah kerangka navigasi juga **dilewati** karena kerangka aplikasi sudah disetujui.
+
+Berkas yang disentuh:
+
+- `templates/siswa/index.php` - ditulis ulang dengan cabang `$modeVerifikasi` / `$antrean`: statistik antrean + bilah progres, pemilih scope beruas, kolom tabel per scope, satu CTA per baris, empty state jujur, umpan balik tekan + focus ring. Bagian "Daftar Siswa" biasa sengaja dibiarkan apa adanya.
+- `src/Siswa.php` - `daftar()` ikut memilih `s.created_at`; `ringkasan()` menambah kunci `sudah`.
+- `public/index.php` - mode Verifikasi: default saringan Status menjadi "Semua status", `active` menyorot menu Verifikasi untuk `belum` **dan** `sudah`, mengirim `boleh_koreksi`.
+- `templates/siswa/detail.php` - kartu rekonsiliasi diberi `id="rekonsiliasi"` dan `scroll-mt-24`.
+- `PRD.md` - keputusan no. 28.
+- `docs/AUDIT.md` - UX-6 dan bagian ini.
+
+Tidak ada perubahan skema basis data.
+
+Pemeriksaan yang dijalankan:
+
+- `php -l` pada keempat berkas PHP yang disentuh: 0 galat.
+- Rute diakses lewat HTTP sebagai Kepala UKS dan Petugas UKS: `/siswa`, `/siswa?verifikasi=belum`, `/siswa?verifikasi=sudah`, `/siswa?verifikasi=`, `/siswa/{id}`, `/dashboard` - semua 200, 0 peringatan PHP di badan respons.
+- Antrean (Kepala UKS): kolom `Ditambahkan` ada, kolom `NISN` dan `Status` tidak ada, penanda "Belum terverifikasi" tidak diulang, CTA **Verifikasi** menuju `/siswa/{id}#rekonsiliasi`, "Bersihkan" tetap menuju `/siswa?verifikasi=belum`.
+- Antrean (Petugas UKS): tidak ada tombol menuju `#rekonsiliasi`, CTA **Lihat**, catatan "Hanya Kepala UKS yang dapat menandai siswa terverifikasi" muncul.
+- Scope "Sudah" dan "Semua": kolom `NISN` + `Status` muncul kembali, CTA **Riwayat**, tanpa bilah progres. Scope kosong tetap "Daftar Siswa" dengan empat kartu global dan saringan Status bawaan `aktif`.
+- Siklus rekonsiliasi penuh diuji dengan satu siswa uji sementara: NISN tidak sah (`abc`) menampilkan pesan galat dan **tidak** mengubah data; NISN sah (`0099887766`) menyimpan, mengosongkan antrean, dan menaikkan progres ke 100%; siswa lalu muncul di scope "Sudah" lengkap dengan NISN-nya. Siswa uji dihapus setelah pengujian, basis data kembali 52 siswa / 0 belum / 52 sudah.
+
+Catatan jujur: halaman ini dinilai dari HTML yang diretur server dan dari data nyata, bukan dari tangkapan layar. Anda perlu membuka sendiri `http://localhost:8000/verifikasi` untuk menilai proporsi visualnya. Karena antrean di basis data Anda memang kosong, yang tampil adalah keadaan kosong; untuk melihat tabel antrean yang terisi, masuk sebagai `petugas`, tambah satu siswa, lalu buka Verifikasi sebagai `kepala`.
+
+---
+
+## 11. Susulan: panel dashboard diganti "Keluhan Terbanyak" (UX-7)
+
+Menindaklanjuti pengaduan bahwa panel "Sedang Ditangani Hari Ini" tidak bisa dipahami. Rinciannya di UX-7; keputusannya di PRD no. 29.
+
+Berkas yang disentuh:
+
+- `src/Dashboard.php` - `sedangDitangani()` dan kunci `sedang_ditangani` dihapus; diganti `keluhanTerbanyak($bulan)` yang memanggil `Laporan::rekapKategori()` pada rentang bulan berjalan, memisahkan baris `TANPA_KATEGORI`, dan memotong ke 5. Panjang sederhana.
+- `src/Laporan.php` - konstanta `TANPA_KATEGORI` (`'Belum dikategorikan'`) dipindahkan ke publik dan dipakai lewat parameter `?` di kueri `rekapKategori()`, bukan string lepas di dalam SQL.
+- `templates/laporan/index.php` - pembanding string `=== 'Belum dikategorikan'` diganti `=== Laporan::TANPA_KATEGORI`. Ini penyatuan duplikasi, bukan perubahan perilaku.
+- `templates/dashboard/index.php` - blok panel diganti. Persentase dihitung dari total kunjungan terkategori, dan **lebar bar = persentase itu**.
+- `PRD.md` - keputusan no. 29. `docs/AUDIT.md` - UX-7 dan bagian ini.
+
+Tidak ada perubahan skema basis data.
+
+**Kenapa panel lama benar-benar bermasalah.** `layanan.status` adalah hasil sekali catat, dan tidak ada aksi "selesai" atau "pulang". Jadi panel itu tidak pernah bisa menjadi papan keadaan: daftarnya hilang karena tanggal berganti, bukan karena siswa pulang.
+
+**Kenapa memakai `Laporan::rekapKategori()`, bukan kueri baru.** Agar angka dashboard dan angka halaman Laporan berasal dari satu tempat. Uji di bawah membuktikan keduanya identik.
+
+Pemeriksaan yang dijalankan:
+
+- `php -l` pada empat berkas PHP yang disentuh: 0 galat.
+- 14 asersi langsung pada `Dashboard::all()` dan `Laporan::rekapKategori()` di CLI, **semua lulus**:
+  - kunci `sedang_ditangani` hilang, kunci `keluhan` ada;
+  - maksimal 5 baris, urut menurun, tanpa "Belum dikategorikan" di dalam peringkat;
+  - label tepat "Oktober 2026" (bulan berjalan, dihitung lewat `periode_bulanan()`);
+  - **baris panel === top-5 rekap Laporan**, **total === jumlah kunjungan terkategori**, **belum === jumlah baris "Belum dikategorikan"**;
+  - konstanta `TANPA_KATEGORI` tidak berubah dari `'Belum dikategorikan'`.
+- Uji cabang yang hari ini tidak tercakup data (karena 0 kunjungan tanpa kategori): satu `layanan.kategori_keluhan_id` dikosongkan sementara. Panel lalu melaporkan `belum = 1`, total turun tepat 1, label tidak masuk peringkat, dan rekap Laporan ikut menampilkan "Belum dikategorikan = 1". Setelah dikembalikan, seluruh hasil panel **pulih identik dengan hasil sebelum pengujian**. Data asli tidak berubah.
+- HTML `/dashboard`: judul panel baru ada, "Sedang Ditangani" dan kalimat lamanya hilang, `dari 13 kunjungan terkategori`, persentase `23%` dan `8%` muncul, lebar bar `23%`/`8%` dan **bukan** `100%` (karena bar = bagian dari total, bukan ternormalisasi maksimum), tautan "Lihat semua periode" ke `/laporan`.
+- Kartu KPI dan tabel "Layanan Terbaru" tetap utuh.
+- Unduhan masih berfungsi: `/laporan/excel` 200 `application/vnd.ms-excel`, `/laporan/csv` 200 `application/zip`.
+- Sapuan 11 rute: semua 200, **0 kesalahan PHP**.
+
+Catatan jujur: panel ini juga dinilai dari HTML, bukan tangkapan layar. Buka `http://localhost:8000/dashboard` untuk menilai jarak dan tingginya. Angkanya saat ini banyak seri (3, 3, 3, 3, 1 dari 13 kunjungan) karena semua data memang Oktober - itu data, bukan cacat.
+
