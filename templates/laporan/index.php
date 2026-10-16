@@ -232,7 +232,7 @@ if ($mode === 'tahunan') {
                             <?php
                             $total = (int) $k['total'];
                             $lebar = $maksKategori > 0 ? (int) round($total / $maksKategori * 100) : 0;
-                            $tanpaKategori = $k['kategori'] === 'Belum dikategorikan';
+                            $tanpaKategori = $k['kategori'] === Laporan::TANPA_KATEGORI;
                             ?>
                             <tr class="transition-colors hover:bg-muted/50">
                                 <td class="whitespace-nowrap px-space-xl py-space-md font-medium <?= $tanpaKategori ? 'text-muted-foreground italic' : 'text-foreground' ?>">

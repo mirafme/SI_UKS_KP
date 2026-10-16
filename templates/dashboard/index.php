@@ -7,7 +7,7 @@ $kpi          = $ringkasan['kpi'];
 $series       = $ringkasan['series'];
 $seriesTotal  = (int) $ringkasan['seriesTotal'];
 $peak         = $ringkasan['peak'];
-$ditangani    = $ringkasan['sedang_ditangani'];
+$keluhan      = $ringkasan['keluhan'];
 $recent       = $ringkasan['recent'];
 $totalLayanan = (int) $ringkasan['totalLayanan'];
 
@@ -185,31 +185,54 @@ $kartu = [
 
             <div class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card">
                 <div class="border-b border-border pb-space-md">
-                    <h2 class="text-headline-sm text-foreground">Sedang Ditangani Hari Ini</h2>
-                    <p class="mt-0.5 text-label-sm text-muted-foreground">Siswa dengan status Di UKS atau Di kamar. Yang dirujuk sudah selesai di UKS.</p>
+                    <h2 class="text-headline-sm text-foreground">Keluhan Terbanyak</h2>
+                    <p class="mt-0.5 text-label-sm text-muted-foreground">
+                        <?= e($keluhan['label']) ?>
+                        <span aria-hidden="true">&middot;</span>
+                        dari <?= (int) $keluhan['total'] ?> kunjungan terkategori
+                    </p>
                 </div>
 
-                <div class="flex flex-col divide-y divide-border">
-                    <?php if ($ditangani === []): ?>
-                        <p class="py-space-lg text-center text-body-md text-muted-foreground">Tidak ada siswa yang sedang ditangani.</p>
-                    <?php else: ?>
-                        <?php foreach ($ditangani as $item): ?>
-                            <div class="flex items-center justify-between gap-space-sm rounded-md px-space-xs py-space-md transition-colors hover:bg-muted/50">
-                                <div class="flex min-w-0 flex-col gap-0.5">
-                                    <span class="truncate text-label-lg text-foreground"><?= e((string) $item['nama']) ?></span>
-                                    <div class="flex flex-wrap items-center gap-space-xs">
-                                        <span class="text-label-sm text-muted-foreground">Kelas <?= e((string) $item['kelas']) ?></span>
-                                        <?php if ((int) $item['terverifikasi'] !== 1): ?>
-                                            <?= verify_chip() ?>
-                                        <?php endif; ?>
-                                    </div>
+                <?php if ($keluhan['baris'] === []): ?>
+                    <p class="py-space-lg text-center text-body-md text-muted-foreground">
+                        Belum ada kunjungan terkategori bulan ini.
+                    </p>
+                <?php else: ?>
+                    <div class="mt-space-lg flex flex-col gap-space-md">
+                        <?php foreach ($keluhan['baris'] as $k): ?>
+                            <?php
+                            $persen = (int) $keluhan['total'] > 0
+                                ? (int) round((int) $k['total'] / (int) $keluhan['total'] * 100)
+                                : 0;
+                            ?>
+                            <div class="flex flex-col gap-space-2xs">
+                                <div class="flex items-baseline justify-between gap-space-sm">
+                                    <span class="truncate text-label-lg text-foreground"><?= e((string) $k['kategori']) ?></span>
+                                    <span class="shrink-0 text-label-md text-muted-foreground">
+                                        <span class="font-mono text-code-sm text-foreground"><?= (int) $k['total'] ?></span>
+                                        <span aria-hidden="true">&middot;</span>
+                                        <?= $persen ?>%
+                                    </span>
                                 </div>
-                                <div class="shrink-0">
-                                    <?= status_chip((string) $item['status']) ?>
+                                <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                    <div class="h-full rounded-full bg-primary" style="width: <?= $persen ?>%"></div>
                                 </div>
                             </div>
                         <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <div class="mt-space-lg flex flex-col gap-space-2xs border-t border-border pt-space-md text-label-sm text-muted-foreground">
+                    <?php if ((int) $keluhan['belum'] > 0): ?>
+                        <span>
+                            <?= (int) $keluhan['belum'] ?> kunjungan belum dikategorikan, tidak ikut diperingkat.
+                        </span>
                     <?php endif; ?>
+                    <a href="<?= e(base_url('laporan')) ?>"
+                       class="inline-flex items-center gap-1 font-semibold text-primary transition-colors hover:text-primary-hover">
+                        Lihat semua periode
+                        <?= icon('chevron-right', 'size-3.5') ?>
+                    </a>
                 </div>
             </div>
         </div>

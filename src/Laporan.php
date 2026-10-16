@@ -27,6 +27,14 @@ final class Laporan
     private const KOLOM_MIN = 2;
 
     /**
+     * Sebutan untuk kunjungan yang belum punya kategori keluhan.
+     *
+     * Konstanta, bukan teks lepas, supaya rekap di halaman Laporan dan panel
+     * Dashboard tidak pernah memakai istilah yang berbeda untuk hal yang sama.
+     */
+    public const TANPA_KATEGORI = 'Belum dikategorikan';
+
+    /**
      * Rincian lengkap satu periode (dipakai tabel rinci dan berkas unduhan).
      *
      * @return array{
@@ -133,7 +141,7 @@ final class Laporan
     public static function rekapKategori(string $awal, string $akhir): array
     {
         $stmt = Database::pdo()->prepare(
-            'SELECT COALESCE(k.nama, \'Belum dikategorikan\') AS kategori,
+            'SELECT COALESCE(k.nama, ?) AS kategori,
                     COUNT(*) AS total
                FROM layanan l
           LEFT JOIN kategori_keluhan k ON k.id = l.kategori_keluhan_id
@@ -141,7 +149,7 @@ final class Laporan
               GROUP BY kategori
               ORDER BY total DESC, kategori ASC'
         );
-        $stmt->execute([$awal, $akhir]);
+        $stmt->execute([self::TANPA_KATEGORI, $awal, $akhir]);
 
         $hasil = [];
 

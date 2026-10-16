@@ -32,6 +32,11 @@ final class Dashboard
 
         $series = self::series($start, $today);
 
+        // Panel "Keluhan Terbanyak" memakai bulan berjalan penuh, bukan jendela
+        // 14 hari - pertanyaan "keluhan apa yang sedang banyak" lebih masuk akal
+        // diukur bulanan daripada harian.
+        $bulan = periode_bulanan((int) date('Y'), (int) date('n'));
+
         return [
             'today'          => $today,
             'windowStart'    => $start,
@@ -40,7 +45,7 @@ final class Dashboard
             'series'         => $series,
             'seriesTotal'    => array_sum(array_column($series, 'value')),
             'peak'           => self::peak($series),
-            'sedang_ditangani' => self::sedangDitangani($today, 6),
+            'keluhan'        => self::keluhanTerbanyak($bulan),
             'recent'         => self::recent(5),
             'totalLayanan'   => self::totalLayanan(),
         ];
@@ -150,32 +155,41 @@ final class Dashboard
     }
 
     /**
-     * Siswa yang masih ditangani pada hari ini.
+     * Lima kategori keluhan terbanyak pada satu bulan.
      *
-     * Hanya status "Di UKS" dan "Di kamar" - siswa yang sudah dirujuk
-     * dianggap selesai ditangani di UKS. Panel ini sengaja berbeda maksud
-     * dari tabel "Aktivitas Terbaru" (log lintas tanggal), supaya tidak
-     * menampilkan daftar yang sama dua kali di satu layar.
+     * Memanggil ulang Laporan::rekapKategori() dengan sengaja, supaya angka
+     * panel ini SELALU sama dengan rekap kategori di halaman Laporan: satu
+     * sumber angka, bukan dua kueri yang berbeda untuk hal yang sama.
      *
-     * @return list<array<string,mixed>>
+     * Kunjungan yang belum dikategorikan dipisahkan di sini, karena itu masalah
+     * mutu pencatatan - bukan jenis keluhan - sehingga tidak pantas masuk
+     * peringkat. Jumlahnya tetap dilaporkan di catatan kaki, supaya akuntansi
+     * angkanya tetap tertutup.
+     *
+     * @param array{awal:string,akhir:string,label:string} $bulan
+     * @return array{label:string,baris:list<array{kategori:string,total:int}>,total:int,belum:int}
      */
-    private static function sedangDitangani(string $today, int $limit): array
+    private static function keluhanTerbanyak(array $bulan): array
     {
-        $limit = max(1, min(50, $limit));
+        $baris = [];
+        $belum = 0;
 
-        $stmt = Database::pdo()->prepare(
-            'SELECT l.id, l.status, s.nama, s.kelas, s.terverifikasi
-               FROM layanan l
-               JOIN siswa s ON s.id = l.siswa_id
-              WHERE l.void = 0
-                AND l.tanggal_layanan = ?
-                AND l.status IN (?, ?)
-              ORDER BY l.created_at DESC, l.id DESC
-              LIMIT ' . $limit
-        );
-        $stmt->execute([$today, 'di_uks', 'di_kamar']);
+        foreach (Laporan::rekapKategori($bulan['awal'], $bulan['akhir']) as $rekap) {
+            if ($rekap['kategori'] === Laporan::TANPA_KATEGORI) {
+                $belum = $rekap['total'];
+                continue;
+            }
 
-        return $stmt->fetchAll();
+            $baris[] = $rekap;
+        }
+
+        return [
+            'label' => (string) $bulan['label'],
+            'baris' => array_slice($baris, 0, 5),
+            // Pembagil persentase: hanya kunjungan yang sudah terkategori.
+            'total' => array_sum(array_column($baris, 'total')),
+            'belum' => $belum,
+        ];
     }
 
     /**
