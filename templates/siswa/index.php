@@ -131,7 +131,7 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
         ?>
         <a
             href="<?= e(base_url('siswa/baru')) ?>"
-            class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] px-space-lg text-label-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background <?= $kelasTombolTambah ?>"
+            class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] px-space-lg text-label-lg font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background <?= $kelasTombolTambah ?>"
         >
             <?= icon('plus', 'size-[18px]') ?>
             Tambah siswa
@@ -196,14 +196,19 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
             $kartu = [
                 ['label' => 'Total siswa',  'nilai' => (int) $ringkasan['total']],
                 ['label' => 'Aktif',        'nilai' => (int) $ringkasan['aktif']],
-                ['label' => 'Belum terverifikasi', 'nilai' => (int) $ringkasan['belum']],
+                ['label' => 'Belum terverifikasi', 'nilai' => (int) $ringkasan['belum'], 'danger' => (int) $ringkasan['belum'] > 0],
                 ['label' => 'Nonaktif',     'nilai' => (int) $ringkasan['nonaktif']],
             ];
             ?>
             <?php foreach ($kartu as $k): ?>
-                <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card">
-                    <p class="text-label-sm uppercase tracking-wide text-muted-foreground"><?= e($k['label']) ?></p>
-                    <p class="mt-space-2xs text-headline-lg tracking-tight text-foreground"><?= (int) $k['nilai'] ?></p>
+                <?php
+                $danger = $k['danger'] ?? false;
+                $card = 'rounded-2xl border bg-card p-space-lg shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft';
+                $card .= $danger ? ' border-belum-dot/40 ring-1 ring-belum-dot/30' : ' border-border';
+                ?>
+                <div class="<?= $card ?>">
+                    <p class="text-label-sm uppercase tracking-wide <?= $danger ? 'text-foreground' : 'text-muted-foreground' ?>"><?= e($k['label']) ?></p>
+                    <p class="mt-space-2xs text-headline-lg tracking-tight <?= $danger ? 'text-belum-fg' : 'text-foreground' ?>"><?= (int) $k['nilai'] ?></p>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -310,14 +315,14 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
             <div class="mt-space-lg flex flex-wrap items-center gap-space-sm">
                 <button
                     type="submit"
-                    class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                    class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover active:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                 >
                     <?= icon('search', 'size-[18px]') ?>
                     Cari
                 </button>
                 <a
                     href="<?= e($tautanBersih) ?>"
-                    class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-muted active:bg-accent <?= $gayaTautanUtama ?>"
+                    class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-muted active:bg-accent <?= $gayaTautanUtama ?>"
                 >
                     Bersihkan
                 </a>
@@ -358,7 +363,7 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
                     </thead>
                     <tbody class="divide-y divide-border text-body-md">
                         <?php foreach ($baris as $s): ?>
-                            <tr class="transition-colors hover:bg-muted/50">
+                            <tr class="transition-colors duration-200 hover:bg-muted/50">
                                 <td class="px-space-xl py-space-md">
                                     <div class="flex flex-wrap items-center gap-space-xs">
                                         <a

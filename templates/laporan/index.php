@@ -75,14 +75,14 @@ if ($mode === 'tahunan') {
                 <div class="flex flex-wrap items-center gap-space-sm">
                     <a
                         href="<?= e($tautanExcel) ?>"
-                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
                     >
                         <?= icon('download', 'size-[18px]') ?>
                         Excel <?= e($labelMode) ?>
                     </a>
                     <a
                         href="<?= e($tautanCsv) ?>"
-                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-muted"
+                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-muted"
                     >
                         <?= icon('download', 'size-[18px]') ?>
                         CSV analitik
@@ -101,7 +101,7 @@ if ($mode === 'tahunan') {
                     <?php $aktif = $kunci === $mode; ?>
                     <a
                         href="<?= e($tautanMode[$kunci]) ?>"
-                        class="inline-flex h-9 items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors <?= $aktif ? 'bg-card text-primary shadow-card' : 'text-muted-foreground hover:text-foreground' ?>"
+                        class="inline-flex h-9 items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors duration-200 <?= $aktif ? 'bg-card text-primary shadow-card' : 'text-muted-foreground hover:text-foreground' ?>"
                         <?= $aktif ? 'aria-current="true"' : '' ?>
                     ><?= e($label) ?></a>
                 <?php endforeach; ?>
@@ -124,7 +124,7 @@ if ($mode === 'tahunan') {
                             class="h-[42px] rounded-[10px] border border-input bg-card pl-10 pr-space-md text-body-md text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary"
                         >
                     </div>
-                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-accent">
+                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-accent">
                         Tampilkan
                     </button>
                 </div>
@@ -175,7 +175,7 @@ if ($mode === 'tahunan') {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-accent">
+                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-accent">
                         Tampilkan
                     </button>
                 </div>
@@ -193,7 +193,7 @@ if ($mode === 'tahunan') {
     <!-- Ringkasan -->
     <div class="grid grid-cols-2 gap-space-md sm:grid-cols-4">
         <?php foreach ($kartuRingkas as $kartu): ?>
-            <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card">
+            <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
                 <p class="text-label-sm uppercase tracking-wide text-muted-foreground"><?= e($kartu['label']) ?></p>
                 <p class="mt-space-2xs text-headline-lg tracking-tight text-foreground"><?= (int) $kartu['nilai'] ?></p>
             </div>
@@ -234,7 +234,7 @@ if ($mode === 'tahunan') {
                             $lebar = $maksKategori > 0 ? (int) round($total / $maksKategori * 100) : 0;
                             $tanpaKategori = $k['kategori'] === Laporan::TANPA_KATEGORI;
                             ?>
-                            <tr class="transition-colors hover:bg-muted/50">
+                            <tr class="transition-colors duration-200 hover:bg-muted/50">
                                 <td class="whitespace-nowrap px-space-xl py-space-md font-medium <?= $tanpaKategori ? 'text-muted-foreground italic' : 'text-foreground' ?>">
                                     <?= e($k['kategori']) ?>
                                 </td>
@@ -287,7 +287,7 @@ if ($mode === 'tahunan') {
                             $total = (int) $b['total'];
                             $lebar = $maksBulan > 0 ? (int) round($total / $maksBulan * 100) : 0;
                             ?>
-                            <tr class="transition-colors hover:bg-muted/50">
+                            <tr class="transition-colors duration-200 hover:bg-muted/50">
                                 <td class="whitespace-nowrap px-space-xl py-space-md font-medium text-foreground"><?= e((string) $b['bulan']) ?></td>
                                 <td class="px-space-md py-space-md">
                                     <div class="h-2 w-full min-w-[80px] overflow-hidden rounded-full bg-muted">
