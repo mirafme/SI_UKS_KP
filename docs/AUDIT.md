@@ -21,7 +21,7 @@ Sumbu penilaian, sesuai urutan prioritas yang diminta:
 |---|---|---|
 | Kesiapan analis data | 9 / 10 | Struktur datanya benar (satu baris = satu kunjungan, void disaring, desimal koma, BOM UTF-8). Tiga penghalang utama sudah dibuka: kunci `siswa_id`, `status` sebagai kode, dan kelas yang dibekukan per baris. Sisa angkanya ditentukan oleh seberapa lengkap daftar obat/tindakan nanti. |
 | Keamanan | 7,5 / 10 | CSRF, escaping, dan prepared statement sudah rapi. Dua lubang nyata (galat PHP tampil ke layar, dan risiko berkas sensitif terbuka bila DocumentRoot salah arah) sudah ditutup. Sisa risikonya kelemahan kata sandi bawaan. |
-| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. Susulan UX-6 membuat halaman Verifikasi bisa dipakai bekerja, dan UX-7 menghapus panel dashboard yang bermakna keliru. Nilainya belum dinaikkan karena proporsi visualnya perlu Anda nilai sendiri di peramban. |
+| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. Susulan UX-6 membuat halaman Verifikasi bisa dipakai bekerja, dan UX-7 menghapus panel dashboard yang bermakna keliru. Bagian 14 merapikan rail sidebar (warna tooltip, ikon yang jatuh ke `minus`, dan aksesibilitas label); nilainya belum dinaikkan karena proporsi visualnya tetap perlu Anda nilai sendiri di peramban. |
 | Struktur kode | 7 / 10 | Disiplin tinggi untuk aplikasi tanpa framework. Titik lemahnya satu berkas `index.php` yang memuat semua rute. |
 
 Tidak ada temuan **Kritis**. Dua temuan **Tinggi** (KE-1, KE-2) sudah diperbaiki pada audit ini. Pemeriksaan susulan menemukan satu **Tinggi** lagi (UX-6) dan satu **Sedang** (UX-7); keduanya sudah diperbaiki juga - lihat bagian 10 dan 11.
@@ -513,5 +513,45 @@ Pemeriksaan yang dijalankan:
 - `data` → `git check-ignore` mengonfirmasi `DATA/BERSIH.xlsx` dan `config/config.local.php` diabaikan; berkas siswa tetap ada di disk.
 - `tools/perbarui.ps1` lolos pemeriksaan parser PowerShell; berhenti dengan pesan jelas bila ada perubahan lokal yang belum di-commit.
 - `php -l` pada `config/config.local.php.example`: 0 galat.
+
+---
+
+## 14. Susulan: rail navigasi sidebar (lipat, tooltip, aksesibilitas)
+
+Merapikan pekerjaan sidebar yang sebelumnya setengah jalan. Keputusannya di PRD no. 32. Tidak ada perubahan rute, hak akses, atau skema basis data.
+
+**Tiga cacat yang diperbaiki.**
+
+1. **Tombol lipat menghilang saat rail.** Tombol ada di dalam `.sidebar-text`, dan CSS rail menyembunyikan seluruh `.sidebar-text`; akibatnya cara membuka kembali tidak terlihat. Logo dan tombol lipat kini dipisah: logo menjadi tautan Dashboard, tombol lipat tetap tampil di samping logo (rail) atau di ujung kanan header (terbuka).
+2. **Warna tooltip dan menu aktif tidak sah.** `hsl(var(--muted))`, `hsl(var(--primary))`, `hsl(var(--border))`, `hsl(var(--card))`, dan `hsl(var(--foreground))` dipakai padahal token proyek berupa HEX dan bernama `--color-*`. Peramban membuang deklarasi itu, sehingga tooltip tampil tanpa latar dan menu aktif tanpa penanda. Semua diganti `var(--color-...)`; shadow memakai token `var(--shadow-soft)`.
+3. **Ikon `panel-left-close`/`panel-left-open` tidak ada.** `Icons::render()` diam-diam jatuh ke ikon `minus`, jadi tombol lipat tampil sebagai garis datar - termasuk pada tombol lama di topbar. Pemindaian semua pemanggilan `icon()` juga menemukan `menu` (tombol navigasi mobile) dalam keadaan yang sama. Ketiga path Lucide ditambahkan ke `src/Icons.php`.
+
+**Perbaikan lain.**
+
+- Label menu saat rail memakai pola `sr-only`, bukan `display:none`, sehingga nama tautan tetap terbaca pembaca layar.
+- `title` dihapus dari menu/tombol (sumber tooltip ganda); tooltip memakai `data-tooltip` dan muncul juga pada `:focus-visible`.
+- Status lipat dibaca dari `localStorage` di script kecil setelah `<body>` dibuka, sebelum sidebar dirender, sehingga tidak ada animasi 276px → 80px setiap pindah halaman.
+- Akses `localStorage` dibungkus `try/catch`; bila diblokir, sidebar tetap terbuka dan halaman tidak gagal.
+- Tombol keluar di rail dinaikkan ke 40px; ikon tombol lipat disamakan ke `size-5`.
+
+Berkas yang disentuh:
+
+- `templates/partials/sidebar.php` - header dipisah menjadi tautan Dashboard + tombol `#sidebar-toggle`; `title` dihapus; focus ring tombol keluar.
+- `templates/layout_app.php` - blok CSS rail ditulis ulang (warna token, tooltip tunggal, label `sr-only`), script pra-render, dan sinkronisasi label/ikon tombol lewat `#sidebar-toggle-icon`.
+- `templates/partials/topbar.php` - tombol lipat desktop dihapus (sudah dipindah ke sidebar).
+- `src/Icons.php` - path `panel-left-close`, `panel-left-open`, dan `menu`.
+- `PRD.md` - keputusan no. 32. `docs/AUDIT.md` - bagian ini.
+
+Pemeriksaan yang dijalankan:
+
+- `php -l` pada `layout_app.php`, `sidebar.php`, `topbar.php`, dan `Icons.php`: 0 galat.
+- Rute sebagai Kepala UKS: `/dashboard`, `/siswa`, `/layanan/baru`, `/laporan` semuanya 200, 0 peringatan PHP. `/siswa?verifikasi=belum` 200; `/verifikasi` tetap 302 sesuai rancangan.
+- HTML `/dashboard`: 0 kemunculan `hsl(var(--`; 6 kemunculan `var(--color-`; tidak ada lagi `title="Dashboard"`/`title="Keluar"`; `id="sidebar-toggle"` ada; 10 `data-tooltip`; dua rujukan `uks-sidebar-collapsed` (script awal + script akhir).
+- Pemindaian seluruh pemanggilan `icon()` (21 nama) terhadap `Icons::PATHS`: 0 nama tanpa path. Sebelum perbaikan, `menu`, `panel-left-close`, dan `panel-left-open` jatuh ke `minus`.
+- Tombol lipat diuji lewat DOM: kelas `sidebar-collapsed` bertambah, `aria-label` dan `data-tooltip` berubah menjadi "Buka navigasi".
+- Tangkapan layar Chrome headless pada 1440px: keadaan terbuka, rail, dan tooltip rail diperiksa. Tooltip tampil dengan latar, border, dan shadow; menu aktif rail punya latar + garis penanda; logo dan tombol lipat sama-sama terlihat.
+- Data tidak berubah: 52 siswa, 13 layanan, 2 obat, 2 tindakan, 11 kategori keluhan.
+
+Catatan jujur: tampilan mobile tidak dinilai dari tangkapan layar karena Chrome headless memaksa lebar viewport minimum (485px) saat diminta 390px; yang diperiksa hanya bahwa perubahan CSS rail dibatasi `@media (min-width: 1024px)`. Navigasi mobile tetap memakai tombol menu di topbar dan tidak tersentuh perubahan ini.
 
 

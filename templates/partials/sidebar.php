@@ -12,14 +12,34 @@ $peranPengguna = Auth::roleLabel($user['role'] ?? null);
     aria-label="Navigasi utama"
 >
     <div class="flex flex-col">
-        <div class="flex h-16 shrink-0 items-center gap-space-md border-b border-border px-space-xl">
-            <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <?= icon('medical', 'size-[22px]') ?>
-            </div>
-            <div class="sidebar-text flex min-w-0 flex-col">
-                <span class="truncate text-headline-sm tracking-tight text-primary"><?= e((string) config('app_name')) ?></span>
-                <span class="truncate text-label-sm uppercase tracking-wide text-muted-foreground"><?= e((string) config('school_name')) ?></span>
-            </div>
+        <div class="sidebar-header flex h-16 shrink-0 items-center justify-between gap-space-sm border-b border-border px-space-md">
+            <a
+                href="<?= e(base_url('dashboard')) ?>"
+                class="flex min-w-0 items-center gap-space-md rounded-md px-space-sm py-space-xs transition-colors duration-200 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                aria-label="Ke Dashboard"
+                data-tooltip="Dashboard"
+            >
+                <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                    <?= icon('medical', 'size-[22px]') ?>
+                </div>
+                <div class="sidebar-text flex min-w-0 flex-col">
+                    <span class="truncate text-headline-sm tracking-tight text-primary"><?= e((string) config('app_name')) ?></span>
+                    <span class="truncate text-label-sm uppercase tracking-wide text-muted-foreground"><?= e((string) config('school_name')) ?></span>
+                </div>
+            </a>
+            <button
+                type="button"
+                id="sidebar-toggle"
+                class="hidden size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:inline-flex"
+                aria-label="Tutup navigasi"
+                aria-expanded="true"
+                aria-controls="app-sidebar"
+                data-tooltip="Tutup navigasi"
+            >
+                <span id="sidebar-toggle-icon" class="flex items-center justify-center">
+                    <?= icon('panel-left-close', 'size-5') ?>
+                </span>
+            </button>
         </div>
 
         <nav class="flex flex-col gap-space-2xs px-space-lg py-space-lg">
@@ -31,7 +51,6 @@ $peranPengguna = Auth::roleLabel($user['role'] ?? null);
                     <span
                         class="flex cursor-not-allowed items-center gap-space-md rounded-md px-space-md py-space-sm text-muted-foreground/50"
                         aria-disabled="true"
-                        title="Belum tersedia"
                         data-tooltip="<?= e($item['label']) ?>"
                     >
                         <?= icon($item['icon'], 'size-5 shrink-0') ?>
@@ -70,8 +89,7 @@ $peranPengguna = Auth::roleLabel($user['role'] ?? null);
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <button
                     type="submit"
-                    class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-destructive"
-                    title="Keluar"
+                    class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     data-tooltip="Keluar"
                 >
                     <?= icon('logout', 'size-[18px]') ?>

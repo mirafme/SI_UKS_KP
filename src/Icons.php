@@ -47,6 +47,9 @@ final class Icons
         'chevron-left'     => '<path d="m15 18-6-6 6-6"/>',
         'thermometer'      => '<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0Z"/>',
         'clock'            => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        'menu'             => '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+        'panel-left-close' => '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+        'panel-left-open'  => '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
     ];
 
     /**

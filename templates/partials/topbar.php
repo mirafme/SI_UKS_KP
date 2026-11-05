@@ -18,16 +18,6 @@ $peranPengguna = Auth::roleLabel($user['role'] ?? null);
         >
             <?= icon('menu', 'size-5') ?>
         </button>
-        <button
-            type="button"
-            id="desktop-sidebar-toggle"
-            class="hidden size-9 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:inline-flex"
-            aria-label="Tutup navigasi"
-            aria-expanded="true"
-            aria-controls="app-sidebar"
-        >
-            <?= icon('panel-left-close', 'size-5') ?>
-        </button>
         <form class="flex-1 lg:max-w-xl" method="get" action="<?= e(base_url('siswa')) ?>" role="search">
         <div class="relative flex items-center">
             <span class="pointer-events-none absolute left-space-md text-muted-foreground">
