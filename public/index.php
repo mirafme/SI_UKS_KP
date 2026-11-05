@@ -78,11 +78,150 @@ if ($path === '/logout') {
 }
 
 // ---------------------------------------------------------------------
+// Master obat, tindakan, dan kategori keluhan
+//
+// Pengelolaan adalah wewenang Kepala UKS. Petugas UKS tetap boleh membuka
+// daftarnya (hanya baca) karena entri yang sama dipakai saat mencatat
+// layanan; penambahan cepat tetap lewat form Catat Layanan.
+// ---------------------------------------------------------------------
+if (in_array($path, ['/master', '/master/tambah', '/master/ubah', '/master/status'], true)) {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    $kepala = Auth::isKepala();
+
+    // Jenis datang dari form (POST) atau tautan (GET); nilai asing jatuh ke
+    // obat supaya halaman tidak pernah menebak tabel dari masukan pengguna.
+    $jenisMasuk = (string) ($_POST['jenis'] ?? $_GET['jenis'] ?? 'obat');
+    $jenis      = Master::jenisValid($jenisMasuk) ? $jenisMasuk : 'obat';
+
+    $tautanMaster = '/master?jenis=' . urlencode($jenis);
+
+    /** Menampilkan halaman master, dipakai GET dan saat validasi gagal. */
+    $tampilkanMaster = static function (array $galat = [], ?array $nilai = null, ?int $ubahId = null) use ($jenis, $kepala): void {
+        $ubah = $ubahId !== null ? Master::cari($jenis, $ubahId) : null;
+
+        if ($ubahId !== null && $ubah === null) {
+            $galat['umum'] = 'Data yang ingin diubah tidak ditemukan.';
+        }
+
+        if ($nilai === null) {
+            $nilai = $ubah === null
+                ? ['nama' => '', 'dosis' => '']
+                : [
+                    'nama'  => (string) $ubah['nama'],
+                    'dosis' => (string) ($ubah['dosis'] ?? ''),
+                ];
+        }
+
+        render_app('master/index', [
+            'title'     => 'Master ' . Master::label($jenis) . ' | ' . config('app_name'),
+            'user'      => Auth::user(),
+            'active'    => 'master',
+            'jenis'     => $jenis,
+            'daftar'    => Master::daftar($jenis),
+            'ringkasan' => Master::ringkasan($jenis),
+            'kepala'    => $kepala,
+            'galat'     => $galat,
+            'nilai'     => $nilai,
+            'ubah'      => $ubah,
+        ]);
+    };
+
+    // --- Daftar master (semua pengguna yang sudah masuk) ---
+    if ($path === '/master' && $method === 'GET') {
+        $ubahId = isset($_GET['ubah']) ? (int) $_GET['ubah'] : null;
+        $tampilkanMaster([], null, $ubahId);
+        exit;
+    }
+
+    if ($method === 'POST') {
+        // Dijaga di server, bukan hanya dengan menyembunyikan form.
+        if (!$kepala) {
+            flash('Hanya Kepala UKS yang dapat mengelola master.');
+            redirect($tautanMaster);
+        }
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect($tautanMaster);
+        }
+
+        /** Menaruh pesan validasi pada field yang paling tepat. */
+        $galatDari = static function (string $pesan): array {
+            if (str_starts_with($pesan, 'Dosis')) {
+                return ['dosis' => $pesan];
+            }
+
+            if (str_starts_with($pesan, 'Nama')) {
+                return ['nama' => $pesan];
+            }
+
+            return ['umum' => $pesan];
+        };
+
+        // --- Tambah ---
+        if ($path === '/master/tambah') {
+            $nilai = [
+                'nama'  => (string) ($_POST['nama'] ?? ''),
+                'dosis' => (string) ($_POST['dosis'] ?? ''),
+            ];
+
+            try {
+                Master::tambah($jenis, $nilai['nama'], $nilai['dosis']);
+                flash(Master::label($jenis) . ' "' . trim($nilai['nama']) . '" ditambahkan.');
+                redirect($tautanMaster);
+            } catch (InvalidArgumentException $e) {
+                $tampilkanMaster($galatDari($e->getMessage()), $nilai);
+                exit;
+            }
+        }
+
+        // --- Ubah nama/dosis ---
+        if ($path === '/master/ubah') {
+            $id    = (int) ($_POST['id'] ?? 0);
+            $nilai = [
+                'nama'  => (string) ($_POST['nama'] ?? ''),
+                'dosis' => (string) ($_POST['dosis'] ?? ''),
+            ];
+
+            try {
+                Master::ubah($jenis, $id, $nilai['nama'], $nilai['dosis']);
+                flash(Master::label($jenis) . ' "' . trim($nilai['nama']) . '" diperbarui.');
+                redirect($tautanMaster);
+            } catch (InvalidArgumentException $e) {
+                $tampilkanMaster($galatDari($e->getMessage()), $nilai, $id > 0 ? $id : null);
+                exit;
+            }
+        }
+
+        // --- Aktif/nonaktif ---
+        if ($path === '/master/status') {
+            $id    = (int) ($_POST['id'] ?? 0);
+            $aktif = (string) ($_POST['aktif'] ?? '') === '1';
+
+            try {
+                $baris = Master::cari($jenis, $id);
+                Master::setAktif($jenis, $id, $aktif);
+
+                $nama = $baris !== null ? (string) $baris['nama'] : 'Data';
+                flash(Master::label($jenis) . ' "' . $nama . '" ' . ($aktif ? 'diaktifkan kembali.' : 'dinonaktifkan.'));
+            } catch (InvalidArgumentException $e) {
+                flash($e->getMessage());
+            }
+
+            redirect($tautanMaster);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
 // Modul yang belum dibangun: ditampilkan di dalam kerangka aplikasi
 // supaya menu sidebar tetap berfungsi (bukan halaman 404).
 // ---------------------------------------------------------------------
 $modulBelumSiap = [
-    'master'     => ['/master',       'Master Obat & Tindakan', 'Pengelolaan daftar obat dan tindakan akan tersedia di sini.'],
     'akun'       => ['/akun',         'Kelola Akun',            'Pengelolaan akun dan reset kata sandi akan tersedia di sini.'],
 ];
 

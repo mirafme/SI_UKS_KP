@@ -20,6 +20,7 @@ require BASE_PATH . '/src/Laporan.php';
 require BASE_PATH . '/src/Ekspor.php';
 require BASE_PATH . '/src/Siswa.php';
 require BASE_PATH . '/src/Layanan.php';
+require BASE_PATH . '/src/Master.php';
 
 date_default_timezone_set((string) config('timezone', 'Asia/Jakarta'));
 

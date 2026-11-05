@@ -174,15 +174,20 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
 
        Saat rail, label menu disembunyikan **secara visual** tetapi tetap ada di pohon aksesibilitas (pola `sr-only`), sehingga tautan tidak kehilangan nama bagi pembaca layar. Tooltip rail memakai `data-tooltip` dan **bukan** atribut `title`, supaya tidak muncul dua tooltip sekaligus. Tiga cacat teknis yang diperbaiki bersamaan: (a) warna tooltip dan penanda menu aktif memakai `hsl(var(--...))` padahal token proyek berupa HEX (`--color-...`), sehingga seluruh deklarasi itu tidak sah dan tooltip tampil tanpa latar; (b) ikon `panel-left-close`/`panel-left-open` (dan `menu` pada topbar mobile) belum ada di `Icons::PATHS` sehingga jatuh ke ikon `minus` dan tampil sebagai garis datar; (c) pengguna peramban yang memblokir `localStorage` tidak boleh membuat halaman gagal - aksesnya dibungkus `try/catch`. Batasnya: perilaku ini hanya berlaku pada layar ≥1024px; navigasi mobile tetap memakai tombol menu di topbar. Tidak ada perubahan hak akses, rute, atau skema basis data.
 
+   33. **Master tidak pernah dihapus, hanya dinonaktifkan; pengelolaannya milik Kepala UKS, sedangkan Petugas UKS tetap bisa melihat.** Catatan layanan lama menunjuk ke baris master lewat `kategori_keluhan_id`, `layanan_obat`, dan `layanan_tindakan`. Menghapus baris akan memutus riwayat atau memaksa penghapusan data lama, jadi satu-satunya tindakan yang disediakan adalah **nonaktifkan** dan **aktifkan kembali** (`aktif = 0/1`). Baris nonaktif tidak muncul di pilihan form layanan tetapi tetap tampil di tabel Master dengan penanda status, supaya Kepala UKS bisa menemukannya lagi.
+
+       Modul dibuka lewat `/master` dengan tiga jenis: Obat, Tindakan, dan Kategori Keluhan. Rute mutasinya `/master/tambah`, `/master/ubah`, dan `/master/status`; semuanya memeriksa peran **di server** dan CSRF, lalu memakai pola PRG (`flash()` + `redirect()`). Petugas UKS boleh membuka `/master` dalam mode **hanya baca** - bukan disembunyikan - karena daftar ini adalah rujukan yang sama yang mereka pakai saat mencatat layanan; form dan tombol aksi tidak dirender untuk mereka, dan POST mereka tetap ditolak. Jalur tambah cepat di form Catat Layanan **tidak berubah**: bila nama yang diketik sudah ada tetapi nonaktif, tambah cepat mengaktifkannya kembali, bukan membuat baris kembar.
+
+       Nama master unik tanpa membedakan huruf besar/kecil. Sebelum menyimpan, aplikasi memeriksa nama lebih dulu dan menolak duplikat dengan pesan Indonesia yang menyebutkan bila baris itu sedang nonaktif (agar pengguna tahu harus mengaktifkannya, bukan menambah baris baru). Nama dibatasi 120 karakter; dosis hanya untuk obat, opsional, maksimal 100 karakter. Mengubah nama tidak membuat baris baru, sehingga riwayat lama tetap terhubung. Perubahan dipilih lewat tautan `?jenis=...&ubah=ID#form-master` dan dirender sebagai satu form di atas tabel - tanpa modal atau JavaScript - supaya tetap sederhana dan bisa dipakai tanpa skrip tambahan. Data modul ditangani `src/Master.php`; tidak ada perubahan skema basis data.
+
 - **OPEN / TO-CONFIRM:**
   1. Daftar lengkap obat & tindakan yang sering dipakai (baru terisi 2 contoh).
   2. Berkas daftar resmi kelas 8 & 9.
   3. Ganti kata sandi bawaan (`uks12345`) sebelum pemakaian nyata; idealnya ada kewajiban ganti sandi saat masuk pertama. Lihat `docs/AUDIT.md` butir KE-4.
-  4. Modul **Master** (obat, tindakan, kategori keluhan) - berisi modul bernilai analitik tertinggi berikutnya, karena daftar yang hanya berisi 2 obat/2 tindakan membuat analisis obat & tindakan tidak bermakna. Lihat DA-8.
-  5. Pembatas percobaan masuk yang sebenarnya (tabel + kunci sementara) hanya perlu bila aplikasi kelak diakses dari luar jaringan sekolah. Lihat KE-3.
-  6. Pemecahan `public/index.php` menjadi pengendali per modul, dan penambahan rangkaian uji di `tests/`. Lihat ST-1 dan ST-3.
+  4. Pembatas percobaan masuk yang sebenarnya (tabel + kunci sementara) hanya perlu bila aplikasi kelak diakses dari luar jaringan sekolah. Lihat KE-3.
+  5. Pemecahan `public/index.php` menjadi pengendali per modul, dan penambahan rangkaian uji di `tests/`. Lihat ST-1 dan ST-3.
 
-Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29).
+Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29), rail sidebar (keputusan 32), dan modul Master (keputusan 33).
 - **STAKEHOLDER CONFIRMATION:**
   1. ~~Kebutuhan rekap bulanan untuk kepala sekolah.~~ Sudah tercakup: laporan punya pemilih periode Harian / Bulanan / Tahunan.
   2. Kebijakan privasi sekolah atas data kesehatan siswa.

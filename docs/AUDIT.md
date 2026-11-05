@@ -21,7 +21,7 @@ Sumbu penilaian, sesuai urutan prioritas yang diminta:
 |---|---|---|
 | Kesiapan analis data | 9 / 10 | Struktur datanya benar (satu baris = satu kunjungan, void disaring, desimal koma, BOM UTF-8). Tiga penghalang utama sudah dibuka: kunci `siswa_id`, `status` sebagai kode, dan kelas yang dibekukan per baris. Sisa angkanya ditentukan oleh seberapa lengkap daftar obat/tindakan nanti. |
 | Keamanan | 7,5 / 10 | CSRF, escaping, dan prepared statement sudah rapi. Dua lubang nyata (galat PHP tampil ke layar, dan risiko berkas sensitif terbuka bila DocumentRoot salah arah) sudah ditutup. Sisa risikonya kelemahan kata sandi bawaan. |
-| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. Susulan UX-6 membuat halaman Verifikasi bisa dipakai bekerja, dan UX-7 menghapus panel dashboard yang bermakna keliru. Bagian 14 merapikan rail sidebar (warna tooltip, ikon yang jatuh ke `minus`, dan aksesibilitas label); nilainya belum dinaikkan karena proporsi visualnya tetap perlu Anda nilai sendiri di peramban. |
+| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. Susulan UX-6 membuat halaman Verifikasi bisa dipakai bekerja, dan UX-7 menghapus panel dashboard yang bermakna keliru. Bagian 14 merapikan rail sidebar (warna tooltip, ikon yang jatuh ke `minus`, dan aksesibilitas label); bagian 15 menambah modul Master dengan pola tabel, form, dan status yang sama. Nilainya belum dinaikkan karena proporsi visualnya tetap perlu Anda nilai sendiri di peramban. |
 | Struktur kode | 7 / 10 | Disiplin tinggi untuk aplikasi tanpa framework. Titik lemahnya satu berkas `index.php` yang memuat semua rute. |
 
 Tidak ada temuan **Kritis**. Dua temuan **Tinggi** (KE-1, KE-2) sudah diperbaiki pada audit ini. Pemeriksaan susulan menemukan satu **Tinggi** lagi (UX-6) dan satu **Sedang** (UX-7); keduanya sudah diperbaiki juga - lihat bagian 10 dan 11.
@@ -97,13 +97,13 @@ Kenapa bukan tabel riwayat kelas: untuk kebutuhan sekarang manfaatnya sama, teta
 
 Banyak laporan UKS sekolah lazim memecah angka per jenis kelamin. Kolomnya ada di daftar resmi tetapi belum diimpor. Tambahkan hanya bila memang dibutuhkan; jangan menambah kolom karena sekadar bisa.
 
-### DA-8 (Sedang) - Master obat, tindakan, dan kategori masih sangat sedikit
+### DA-8 (Sedang) - Isi master obat, tindakan, dan kategori masih sedikit
 
 **Bukti.** Basis data sekarang berisi `obat = 2`, `tindakan = 2`, `kategori_keluhan = 11`.
 
 **Dampak.** Analisis "obat apa yang paling sering dipakai" tidak bermakna dengan dua jenis obat. Data analitik hanya sekaya daftar pilihannya.
 
-**Rekomendasi.** Modul **Master** (masih `siap => false`) adalah pekerjaan bernilai analitik tertinggi berikutnya, di atas Kelola Akun. Isi daftarnya bersama Kepala UKS sebelum data nyata menumpuk.
+**Tindak lanjut.** Modul **Master** sudah dibangun (bagian 15): Kepala UKS kini dapat menambah, mengubah, menonaktifkan, dan mengaktifkan kembali entri lewat `/master`. Temuan ini tetap terbuka karena isi daftarnya belum berubah; pekerjaan berikutnya adalah mengisi daftar yang sebenarnya bersama Kepala UKS sebelum data nyata menumpuk.
 
 ---
 
@@ -351,13 +351,13 @@ Bukan temuan, melainkan keputusan yang sudah diambil dan tetap dihormati audit i
 
 | Prioritas | Pekerjaan | Alasan |
 |---|---|---|
-| 1 | Modul Master (obat, tindakan, kategori) | Tanpa daftar yang lengkap, analisis obat/tindakan tidak bermakna. Sudah menjadi pekerjaan berikutnya. |
+| 1 | Isi daftar master (obat, tindakan, kategori) | Modulnya sudah ada (bagian 15); nilainya baru muncul setelah daftar diisi bersama Kepala UKS. |
 | 2 | Ganti kata sandi + wajib ganti saat masuk pertama | Risiko nyata terbesar yang tersisa. |
 | 3 | Isi daftar resmi kelas 8 & 9 | Melengkapi cakupan data. |
 | 4 | ST-1 pecah `index.php`; ST-3 rangkaian uji | Kesehatan jangka panjang. |
 | 5 | Pembatas percobaan masuk berbasis tabel | Hanya perlu bila kelak diakses dari luar jaringan sekolah. |
 
-Sudah selesai pada audit ini: DA-1, DA-2, DA-3, DA-4, DA-6, KE-1, KE-2, KE-3 (sebagian), KE-5 (sebagian), UX-1, UX-2, UX-3. Ditambah pada susulan: UX-6, UX-7.
+Sudah selesai pada audit ini: DA-1, DA-2, DA-3, DA-4, DA-6, KE-1, KE-2, KE-3 (sebagian), KE-5 (sebagian), UX-1, UX-2, UX-3. Ditambah pada susulan: UX-6, UX-7, rail sidebar (bagian 14), dan modul Master (bagian 15).
 
 ---
 
@@ -554,4 +554,45 @@ Pemeriksaan yang dijalankan:
 
 Catatan jujur: tampilan mobile tidak dinilai dari tangkapan layar karena Chrome headless memaksa lebar viewport minimum (485px) saat diminta 390px; yang diperiksa hanya bahwa perubahan CSS rail dibatasi `@media (min-width: 1024px)`. Navigasi mobile tetap memakai tombol menu di topbar dan tidak tersentuh perubahan ini.
 
+---
+
+## 15. Susulan: modul Master (obat, tindakan, kategori keluhan)
+
+Menutup prioritas pertama rencana perbaikan dan membuka jalan untuk DA-8. Keputusannya di PRD no. 33. Tidak ada perubahan skema basis data.
+
+**Yang dibangun.**
+
+- `src/Master.php` (baru) - daftar, ringkasan, pencarian per id, tambah, ubah, dan aktif/nonaktif untuk tiga jenis master. Nama tabel berasal dari daftar putih; seluruh kueri memakai prepared statement.
+- `templates/master/index.php` (baru) - pemilih jenis (Obat / Tindakan / Kategori Keluhan), tiga kartu ringkasan (total/aktif/nonaktif), satu form tambah atau ubah, dan tabel yang tetap menampilkan baris nonaktif.
+- `/master` (GET) untuk semua pengguna yang sudah masuk. `/master/tambah`, `/master/ubah`, dan `/master/status` (POST) hanya untuk Kepala UKS; peran diperiksa di server, bukan hanya dengan menyembunyikan form. Semua POST memakai CSRF dan pola PRG (`flash()` + `redirect()`).
+- Tautan Ubah memakai `?jenis=...&ubah=ID#form-master`, sehingga satu form dipakai ulang tanpa modal atau JavaScript. Tautan Batal kembali ke daftar jenis yang sama.
+- Menu **Master Obat, Tindakan & Kategori** di sidebar diaktifkan (`siap => true`); `master` dihapus dari daftar modul "belum siap".
+
+**Aturan yang dijaga.**
+
+- Tidak ada hapus permanen. Hanya `aktif = 1/0`; baris nonaktif tetap tampil di tabel dan tidak muncul di pilihan form layanan.
+- Nama unik tanpa membedakan huruf besar/kecil. Duplikat ditolak dengan pesan Indonesia; bila baris yang bentrok sedang nonaktif, pesannya menyebutkan agar baris itu diaktifkan kembali, bukan ditambah baru.
+- Nama dirapikan (spasi berlebih dibuang) dan dibatasi 120 karakter; dosis hanya untuk obat, opsional, maksimal 100 karakter.
+- Petugas UKS membuka `/master` dalam mode hanya baca. Form dan tombol aksi tidak dirender, tetapi POST mereka tetap ditolak di server dengan pesan yang jelas.
+- Tambah cepat di form Catat Layanan tidak berubah. Bila nama sudah ada tetapi nonaktif, tambah cepat mengaktifkannya kembali - diuji langsung lewat `/layanan/cepat`.
+
+**Berkas yang disentuh:**
+
+- `src/Master.php` - baru.
+- `templates/master/index.php` - baru.
+- `public/index.php` - rute master sebelum blok modul belum siap; `master` dikeluarkan dari daftar placeholder.
+- `src/bootstrap.php` - memuat `Master.php`.
+- `src/helpers.php` - menu master menjadi `siap => true`.
+- `PRD.md` - keputusan no. 33 dan penegasan bahwa isi daftar masih menjadi pekerjaan terbuka (butir OPEN no. 1).
+- `docs/AUDIT.md` - bagian ini, pembaruan DA-8, rencana prioritas, dan ringkasan eksekutif.
+
+**Pemeriksaan yang dijalankan:**
+
+- `php -l` pada berkas yang disentuh: 0 galat.
+- Rute `/master` untuk Kepala UKS dan Petugas UKS: 200, 0 peringatan PHP. Varian `?jenis=tindakan`, `?jenis=kategori`, dan `?jenis=obat&ubah=1` juga 200; jenis asing jatuh ke Obat.
+- 24 pemeriksaan alur otomatis lulus, mencakup: tambah (nama & dosis dirapikan), duplikat beda kapital ditolak, ubah nama + kosongkan dosis, nonaktifkan, baris nonaktif hilang dari form layanan, aktifkan kembali, Petugas tidak melihat form/aksi, POST Petugas ditolak tanpa menambah baris, tambah cepat mengaktifkan kembali obat nonaktif, serta data uji dibersihkan setelahnya.
+- Tangkapan layar Chrome headless 1440px: daftar Obat sebagai Kepala UKS, form Ubah yang terisi, tampilan hanya-baca Petugas, dan daftar Kategori Keluhan. Form, chip status, tabel, dan catatan peran tampil sesuai token desain yang ada.
+- Data kembali seperti semula setelah pengujian: 52 siswa, 13 layanan, 2 obat (keduanya aktif), 2 tindakan, 11 kategori keluhan.
+
+Catatan jujur: modul ini menyediakan **alat** pengelolaan, bukan isi daftarnya. DA-8 tetap terbuka sampai Kepala UKS mengisi obat dan tindakan yang sebenarnya; angka analitik belum berubah karena datanya belum berubah.
 

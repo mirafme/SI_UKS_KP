@@ -179,7 +179,7 @@ function nav_items(): array
         ['key' => 'layanan',    'label' => 'Catat Layanan',          'path' => 'layanan/baru',  'icon' => 'pen',       'siap' => true],
         ['key' => 'verifikasi', 'label' => 'Verifikasi',             'path' => 'verifikasi',    'icon' => 'verified',  'siap' => true],
         ['key' => 'laporan',    'label' => 'Laporan',                'path' => 'laporan',       'icon' => 'report',    'siap' => true],
-        ['key' => 'master',     'label' => 'Master Obat, Tindakan & Kategori', 'path' => 'master', 'icon' => 'pill', 'siap' => false],
+        ['key' => 'master',     'label' => 'Master Obat, Tindakan & Kategori', 'path' => 'master', 'icon' => 'pill', 'siap' => true],
         ['key' => 'akun',       'label' => 'Kelola Akun',            'path' => 'akun',          'icon' => 'key',       'siap' => false],
     ];
 }
