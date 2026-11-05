@@ -39,6 +39,12 @@ if ($path === '/login' && $method === 'POST') {
     }
 
     if ($errors === [] && Auth::attempt($username, $password)) {
+        $status = Auth::status();
+
+        if (($status['harus_ganti_sandi'] ?? false) === true) {
+            redirect('/akun?wajib=1');
+        }
+
         redirect('/dashboard');
     }
 
@@ -75,6 +81,32 @@ if ($path === '/logout') {
     Auth::logout();
     flash('Anda telah keluar dari sistem.');
     redirect('/');
+}
+
+// ---------------------------------------------------------------------
+// Penjaga sesi
+//
+// Sesi hanya menyimpan identitas; keadaan akun dibaca dari basis data.
+// Akun yang dinonaktifkan langsung dikeluarkan. Akun yang wajib mengganti
+// sandi hanya boleh membuka halaman Akun, form ganti sandi, dan keluar,
+// supaya kata sandi bawaan tidak bisa dipakai untuk modul lain.
+// ---------------------------------------------------------------------
+if (Auth::check()) {
+    $statusSesi = Auth::status();
+
+    if ($statusSesi === null || $statusSesi['aktif'] !== true) {
+        Auth::logout();
+        flash('Akun Anda sudah tidak aktif. Silakan hubungi Kepala UKS.');
+        redirect('/');
+    }
+
+    if ($statusSesi['harus_ganti_sandi'] === true) {
+        $izinWajibGanti = ['/akun', '/akun/sandi', '/logout'];
+
+        if (!in_array($path, $izinWajibGanti, true)) {
+            redirect('/akun?wajib=1');
+        }
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -218,34 +250,203 @@ if (in_array($path, ['/master', '/master/tambah', '/master/ubah', '/master/statu
 }
 
 // ---------------------------------------------------------------------
-// Modul yang belum dibangun: ditampilkan di dalam kerangka aplikasi
-// supaya menu sidebar tetap berfungsi (bukan halaman 404).
+// Akun & kata sandi
+//
+// Petugas UKS hanya mengurus sandinya sendiri. Kepala UKS juga dapat
+// membuat akun, mereset sandi, serta mengaktifkan/menonaktifkan akun.
+// Akun tidak pernah dihapus.
 // ---------------------------------------------------------------------
-$modulBelumSiap = [
-    'akun'       => ['/akun',         'Kelola Akun',            'Pengelolaan akun dan reset kata sandi akan tersedia di sini.'],
-];
-
-$petaModul = [];
-foreach ($modulBelumSiap as $key => [$rute, $judul, $catatan]) {
-    $petaModul[$rute] = ['key' => $key, 'judul' => $judul, 'catatan' => $catatan];
-}
-
-if (isset($petaModul[$path])) {
+if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/akun/status'], true)) {
     if (!Auth::check()) {
         flash('Silakan masuk terlebih dahulu.');
         redirect('/');
     }
 
-    $modul = $petaModul[$path];
+    $kepala = Auth::isKepala();
 
-    render_app('segera', [
-        'title'   => $modul['judul'] . ' | ' . config('app_name'),
-        'user'    => Auth::user(),
-        'active'  => $modul['key'],
-        'judul'   => $modul['judul'],
-        'catatan' => $modul['catatan'],
-    ]);
-    exit;
+    /** Menaruh pesan galat pada field form akun. */
+    $petakanGalatAkun = static function (string $pesan): string {
+        if (str_starts_with($pesan, 'Nama pengguna')) {
+            return 'username';
+        }
+
+        if (str_starts_with($pesan, 'Peran')) {
+            return 'role';
+        }
+
+        if (str_starts_with($pesan, 'Nama')) {
+            return 'nama';
+        }
+
+        if (str_starts_with($pesan, 'Ulangi')) {
+            return 'sandi_ulangi';
+        }
+
+        if (str_starts_with($pesan, 'Kata sandi')) {
+            return 'sandi';
+        }
+
+        return 'umum';
+    };
+
+    /** Menaruh pesan galat pada field form ganti sandi sendiri. */
+    $petakanGalatSandi = static function (string $pesan): string {
+        if (str_starts_with($pesan, 'Kata sandi saat ini')) {
+            return 'sandi_lama';
+        }
+
+        if (str_starts_with($pesan, 'Ulangi')) {
+            return 'sandi_ulangi';
+        }
+
+        if (str_starts_with($pesan, 'Kata sandi baru')) {
+            return 'sandi_baru';
+        }
+
+        return 'umum';
+    };
+
+    /** Menampilkan halaman akun, dipakai GET dan saat validasi gagal. */
+    $tampilkanAkun = static function (
+        array $galatSandi = [],
+        array $galatTambah = [],
+        ?array $nilaiTambah = null,
+        ?int $resetId = null,
+        array $galatReset = []
+    ) use ($kepala): void {
+        $status = Auth::status();
+        $reset  = ($kepala && $resetId !== null) ? Akun::cari($resetId) : null;
+
+        if ($nilaiTambah === null) {
+            $nilaiTambah = ['nama' => '', 'username' => '', 'role' => 'petugas_uks'];
+        }
+
+        render_app('akun/index', [
+            'title'       => ($kepala ? 'Kelola Akun' : 'Akun Saya') . ' | ' . config('app_name'),
+            'user'        => Auth::user(),
+            'active'      => 'akun',
+            'kepala'      => $kepala,
+            'wajib_ganti' => (bool) ($status['harus_ganti_sandi'] ?? false),
+            'daftar'      => $kepala ? Akun::daftar() : [],
+            'ringkasan'   => $kepala ? Akun::ringkasan() : null,
+            'galat_sandi' => $galatSandi,
+            'galat_tambah' => $galatTambah,
+            'nilai_tambah' => $nilaiTambah,
+            'reset'       => $reset,
+            'galat_reset' => $galatReset,
+        ]);
+        exit;
+    };
+
+    // --- Halaman akun ---
+    if ($path === '/akun' && $method === 'GET') {
+        $resetId = isset($_GET['reset']) ? (int) $_GET['reset'] : null;
+        $resetId = ($resetId !== null && $resetId > 0) ? $resetId : null;
+
+        if ($resetId !== null && ($kepala === false || Akun::cari($resetId) === null)) {
+            flash('Akun yang ingin direset tidak ditemukan.');
+            redirect('/akun');
+        }
+
+        $tampilkanAkun([], [], null, $resetId);
+    }
+
+    if ($method === 'POST') {
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/akun');
+        }
+
+        // --- Ganti sandi sendiri (semua peran) ---
+        if ($path === '/akun/sandi') {
+            $id   = (int) (Auth::user()['id'] ?? 0);
+            $lama = (string) ($_POST['sandi_lama'] ?? '');
+            $baru = (string) ($_POST['sandi_baru'] ?? '');
+            $ulang = (string) ($_POST['sandi_ulangi'] ?? '');
+
+            try {
+                Akun::ubahSandiSendiri($id, $lama, $baru, $ulang);
+                flash('Kata sandi berhasil diganti.');
+                redirect('/akun');
+            } catch (InvalidArgumentException $e) {
+                $pesan = $e->getMessage();
+                $tampilkanAkun([$petakanGalatSandi($pesan) => $pesan]);
+            }
+        }
+
+        // Perubahan data akun hanya untuk Kepala UKS, dijaga di server.
+        if (in_array($path, ['/akun/tambah', '/akun/reset', '/akun/status'], true) && !$kepala) {
+            flash('Hanya Kepala UKS yang dapat mengelola akun.');
+            redirect('/akun');
+        }
+
+        // --- Tambah akun ---
+        if ($path === '/akun/tambah') {
+            $nilai = [
+                'nama'     => (string) ($_POST['nama'] ?? ''),
+                'username' => (string) ($_POST['username'] ?? ''),
+                'role'     => (string) ($_POST['role'] ?? 'petugas_uks'),
+            ];
+
+            try {
+                Akun::tambah(
+                    $nilai['nama'],
+                    $nilai['username'],
+                    $nilai['role'],
+                    (string) ($_POST['sandi'] ?? ''),
+                    (string) ($_POST['sandi_ulangi'] ?? '')
+                );
+
+                flash('Akun "' . trim($nilai['username']) . '" dibuat. Pemiliknya wajib mengganti kata sandi saat pertama masuk.');
+                redirect('/akun');
+            } catch (InvalidArgumentException $e) {
+                $pesan = $e->getMessage();
+                $tampilkanAkun([], [$petakanGalatAkun($pesan) => $pesan], $nilai);
+            }
+        }
+
+        // --- Reset sandi akun lain ---
+        if ($path === '/akun/reset') {
+            $id     = (int) ($_POST['id'] ?? 0);
+            $target = Akun::cari($id);
+
+            try {
+                Akun::resetSandi($id, (string) ($_POST['sandi'] ?? ''), (string) ($_POST['sandi_ulangi'] ?? ''));
+
+                $namaAkun = $target !== null ? (string) $target['username'] : 'akun';
+                flash('Kata sandi akun "' . $namaAkun . '" direset. Pemiliknya wajib mengganti saat masuk.');
+                redirect('/akun');
+            } catch (InvalidArgumentException $e) {
+                $pesan = $e->getMessage();
+
+                if ($id <= 0 || $target === null) {
+                    flash($pesan);
+                    redirect('/akun');
+                }
+
+                $field = $petakanGalatAkun($pesan);
+                $tampilkanAkun([], [], null, $id, [$field => $pesan]);
+            }
+        }
+
+        // --- Aktifkan / nonaktifkan akun ---
+        if ($path === '/akun/status') {
+            $id    = (int) ($_POST['id'] ?? 0);
+            $aktif = (string) ($_POST['aktif'] ?? '') === '1';
+
+            try {
+                $target = Akun::cari($id);
+                Akun::setAktif($id, $aktif, (int) (Auth::user()['id'] ?? 0));
+
+                $namaAkun = $target !== null ? (string) $target['username'] : 'Akun';
+                flash('Akun "' . $namaAkun . '" ' . ($aktif ? 'diaktifkan kembali.' : 'dinonaktifkan.'));
+            } catch (InvalidArgumentException $e) {
+                flash($e->getMessage());
+            }
+
+            redirect('/akun');
+        }
+    }
 }
 
 // ---------------------------------------------------------------------

@@ -59,7 +59,7 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 ## 6. Kebutuhan fungsional
 
 - **FR-01** Autentikasi: login/logout, session, auto-logout idle 30 menit.
-- **FR-02** Manajemen akun oleh Kepala UKS: buat, reset password, nonaktifkan.
+- **FR-02** Manajemen akun oleh Kepala UKS: buat, reset password, nonaktifkan/aktifkan. Setiap pengguna dapat mengganti kata sandinya sendiri. Akun baru dan akun yang direset **wajib mengganti sandi saat masuk berikutnya**.
 - **FR-03** Master siswa: tambah, edit (Kepala UKS), impor data awal terkontrol, UNIQUE NISN.
 - **FR-04** Pencarian siswa (nama/NISN); default menampilkan status `aktif`.
 - **FR-05** Quick-add siswa (nama + kelas; NISN boleh NULL; flag belum terverifikasi).
@@ -110,7 +110,7 @@ Detail lengkap: lihat `docs/ERD.md`.
 
 ## 10. Layar
 
-Login · Dashboard · Daftar & Cari Siswa · Detail Siswa + Riwayat · Pilih Siswa &rarr; Form Catat Layanan (tambah-cepat siswa/obat/tindakan/kategori) · Perbaiki Catatan Layanan (+ void) · Verifikasi · Laporan (harian/bulanan/tahunan) · Master Obat/Tindakan/Kategori Keluhan · Kelola Akun.
+Login · Dashboard · Daftar & Cari Siswa · Detail Siswa + Riwayat · Pilih Siswa &rarr; Form Catat Layanan (tambah-cepat siswa/obat/tindakan/kategori) · Perbaiki Catatan Layanan (+ void) · Verifikasi · Laporan (harian/bulanan/tahunan) · Master Obat/Tindakan/Kategori Keluhan · Kelola Akun (Kepala UKS) / Akun Saya (Petugas UKS).
 
 ## 11. Risiko & kasus khusus
 
@@ -180,14 +180,20 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
 
        Nama master unik tanpa membedakan huruf besar/kecil. Sebelum menyimpan, aplikasi memeriksa nama lebih dulu dan menolak duplikat dengan pesan Indonesia yang menyebutkan bila baris itu sedang nonaktif (agar pengguna tahu harus mengaktifkannya, bukan menambah baris baru). Nama dibatasi 120 karakter; dosis hanya untuk obat, opsional, maksimal 100 karakter. Mengubah nama tidak membuat baris baru, sehingga riwayat lama tetap terhubung. Perubahan dipilih lewat tautan `?jenis=...&ubah=ID#form-master` dan dirender sebagai satu form di atas tabel - tanpa modal atau JavaScript - supaya tetap sederhana dan bisa dipakai tanpa skrip tambahan. Data modul ditangani `src/Master.php`; tidak ada perubahan skema basis data.
 
+   34. **Kata sandi wajib diganti saat masuk pertama; akun tidak pernah dihapus.** Kolom baru `pengguna.harus_ganti_sandi` (`TINYINT(1) NOT NULL DEFAULT 1`) menjadi penanda. Akun baru dan akun yang direset Kepala UKS selalu mendapat nilai `1`, lalu aplikasi mengubahnya menjadi `0` setelah pemiliknya mengganti sandi sendiri. Basis data yang sudah terisi diperbarui lewat `sql/migrasi/001-wajib-ganti-sandi.sql`; migrasi ini **wajib dijalankan sebelum rilis dipakai**, karena seluruh akun lama ikut ditandai wajib ganti - memang disengaja, sebab semuanya masih memakai sandi bawaan.
+
+       Login membaca status akun dari basis data, bukan hanya dari sesi. Selama `harus_ganti_sandi = 1`, pengguna hanya boleh membuka `/akun`, `/akun/sandi`, dan `/logout`; alamat lain dialihkan ke `/akun?wajib=1` dengan pesan. Penjaga yang sama mengeluarkan sesi yang akunnya dinonaktifkan, sehingga penonaktifan oleh Kepala UKS berlaku pada permintaan berikutnya tanpa menunggu pengguna keluar-masuk. Keputusan ini menutup KE-4: sandi bawaan di repo hanya cukup untuk masuk pertama, tidak untuk memakai modul lain.
+
+       Aturan sandi baru: 8-72 karakter, harus diulang dan cocok, tidak sama dengan sandi saat ini, tidak sama dengan nama pengguna, dan tidak boleh memakai sandi bawaan `uks12345`. Pengguna mengganti sandinya sendiri dengan memasukkan sandi lama; Kepala UKS tidak perlu tahu sandi lama saat mereset akun lain. Halaman `/akun` menampilkan form ganti sandi untuk semua peran, sedangkan ringkasan, form tambah akun, reset, dan tabel akun hanya dirender untuk Kepala UKS. Rute mutasi `/akun/tambah`, `/akun/reset`, dan `/akun/status` memeriksa peran **di server** dan CSRF; POST Petugas UKS ditolak. Akun tidak pernah dihapus - hanya `aktif = 0/1` - dan akun sendiri tidak dapat dinonaktifkan supaya Kepala UKS tidak mengunci dirinya keluar. Sandi disimpan dengan `password_hash()`; tidak ada sandi teks asli di basis data.
+
 - **OPEN / TO-CONFIRM:**
   1. Daftar lengkap obat & tindakan yang sering dipakai (baru terisi 2 contoh).
   2. Berkas daftar resmi kelas 8 & 9.
-  3. Ganti kata sandi bawaan (`uks12345`) sebelum pemakaian nyata; idealnya ada kewajiban ganti sandi saat masuk pertama. Lihat `docs/AUDIT.md` butir KE-4.
+  3. Sandi bawaan `uks12345` masih menjadi kredensial masuk pertama di `sql/seed.sql`, tetapi sekarang **wajib diganti saat masuk pertama** (keputusan 34). Saat serah terima, pastikan ketiga akun sudah melewati langkah itu. Lihat `docs/AUDIT.md` butir KE-4.
   4. Pembatas percobaan masuk yang sebenarnya (tabel + kunci sementara) hanya perlu bila aplikasi kelak diakses dari luar jaringan sekolah. Lihat KE-3.
   5. Pemecahan `public/index.php` menjadi pengendali per modul, dan penambahan rangkaian uji di `tests/`. Lihat ST-1 dan ST-3.
 
-Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29), rail sidebar (keputusan 32), dan modul Master (keputusan 33).
+Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29), rail sidebar (keputusan 32), modul Master (keputusan 33), dan modul Akun + wajib ganti sandi (keputusan 34).
 - **STAKEHOLDER CONFIRMATION:**
   1. ~~Kebutuhan rekap bulanan untuk kepala sekolah.~~ Sudah tercakup: laporan punya pemilih periode Harian / Bulanan / Tahunan.
   2. Kebijakan privasi sekolah atas data kesehatan siswa.

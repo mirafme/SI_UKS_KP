@@ -180,7 +180,7 @@ function nav_items(): array
         ['key' => 'verifikasi', 'label' => 'Verifikasi',             'path' => 'verifikasi',    'icon' => 'verified',  'siap' => true],
         ['key' => 'laporan',    'label' => 'Laporan',                'path' => 'laporan',       'icon' => 'report',    'siap' => true],
         ['key' => 'master',     'label' => 'Master Obat, Tindakan & Kategori', 'path' => 'master', 'icon' => 'pill', 'siap' => true],
-        ['key' => 'akun',       'label' => 'Kelola Akun',            'path' => 'akun',          'icon' => 'key',       'siap' => false],
+        ['key' => 'akun',       'label' => Auth::isKepala() ? 'Kelola Akun' : 'Akun Saya', 'path' => 'akun', 'icon' => 'key', 'siap' => true],
     ];
 }
 

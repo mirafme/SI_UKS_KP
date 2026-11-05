@@ -21,6 +21,7 @@ require BASE_PATH . '/src/Ekspor.php';
 require BASE_PATH . '/src/Siswa.php';
 require BASE_PATH . '/src/Layanan.php';
 require BASE_PATH . '/src/Master.php';
+require BASE_PATH . '/src/Akun.php';
 
 date_default_timezone_set((string) config('timezone', 'Asia/Jakarta'));
 

@@ -39,6 +39,7 @@ CREATE TABLE `pengguna` (
   `password_hash` VARCHAR(255) NOT NULL,
   `role`          ENUM('kepala_uks','petugas_uks') NOT NULL DEFAULT 'petugas_uks',
   `aktif`         TINYINT(1)   NOT NULL DEFAULT 1,
+  `harus_ganti_sandi` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

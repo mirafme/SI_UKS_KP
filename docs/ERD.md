@@ -41,6 +41,7 @@ erDiagram
         varchar  password_hash
         enum     role "kepala_uks | petugas_uks"
         tinyint  aktif
+        tinyint  harus_ganti_sandi "wajib ganti sandi saat masuk"
         datetime created_at
         datetime updated_at
     }
@@ -122,6 +123,7 @@ Table pengguna {
   password_hash varchar
   role          varchar  [note: 'kepala_uks | petugas_uks']
   aktif         tinyint  [default: 1]
+  harus_ganti_sandi tinyint [default: 1, note: '1 = wajib ganti sandi saat masuk']
   created_at    datetime
   updated_at    datetime
 }

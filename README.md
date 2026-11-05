@@ -75,8 +75,15 @@ masalah di komputer pengembang.
 | Helmi | `admin` | Kepala UKS (admin) | `uks12345` |
 | Petugas UKS | `petugas` | Petugas UKS | `uks12345` |
 
-> Ganti kata sandi bawaan setelah aplikasi dipakai. Sandi `uks12345` ada di dalam
-> repo ini, jadi siapa pun yang pernah membacanya mengetahuinya.
+> Sandi `uks12345` ada di dalam repo ini, jadi hanya dipakai untuk **masuk
+> pertama**. Aplikasi akan meminta kata sandi diganti sebelum modul lain bisa
+> dibuka. Jangan menonaktifkan atau mengganti akun lewat basis data setelah
+> pemakaian nyata; gunakan halaman **Kelola Akun**.
+
+Setelah sandi diganti, Kepala UKS dapat menambah akun, mereset sandi, serta
+mengaktifkan/menonaktifkan akun lewat menu **Kelola Akun**. Petugas UKS hanya
+melihat menu **Akun Saya** untuk mengganti sandinya sendiri. Akun tidak pernah
+dihapus, dan akun yang sedang dipakai tidak dapat menonaktifkan dirinya sendiri.
 
 ## Deploy ke komputer UKS
 
@@ -98,10 +105,12 @@ config/config.local.php  Override lokal per komputer (tidak di-commit)
 src/bootstrap.php        Titik awal bersama (sesi, kelas inti, runtime)
 src/helpers.php          Helper: config(), e(), view(), render(), csrf, flash
 src/Database.php         Koneksi PDO
-src/Auth.php             Login, peran, keluar otomatis 30 menit
+src/Auth.php             Login, peran, status akun, keluar otomatis 30 menit
+src/Akun.php             Data & aturan akun (ganti sandi, reset, aktif/nonaktif)
 templates/layout.php     Kerangka HTML utama
 templates/partials/      Bagian yang dipakai ulang (head + token desain)
 templates/auth/login.php Halaman Login
+templates/akun/          Kelola Akun / Akun Saya
 templates/dashboard/     Dashboard (sementara)
 templates/errors/404.php Halaman tidak ditemukan
 public/index.php         Front controller + routing + CSRF

@@ -61,8 +61,7 @@ kredensial khusus komputer ini.
 "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\seed.sql
 ```
 
-`seed.sql` membuat akun awal (kata sandi awal `uks12345` - **segera ganti**)
-beserta contoh master obat, tindakan, dan kategori keluhan.
+`seed.sql` membuat akun awal (kata sandi awal `uks12345`) beserta contoh master obat, tindakan, dan kategori keluhan. Saat pertama masuk, aplikasi **mewajibkan kata sandi diganti** sebelum modul lain bisa dibuka.
 
 ### 5. Impor daftar siswa
 
@@ -120,6 +119,18 @@ Setelah menarik pembaruan, buka aplikasi di peramban dan pastikan halaman
 Dashboard tampil normal. Bila ada perubahan skema pada rilis itu, jalankan
 migrasinya (bagian D).
 
+**Rilis modul Akun (pertama kali).** Rilis ini menambah kolom
+`pengguna.harus_ganti_sandi`. Sebelum aplikasi dibuka, cadangkan basis data lalu
+jalankan **hanya** berkas migrasi itu:
+
+```sh
+"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\001-wajib-ganti-sandi.sql
+```
+
+Setelah migrasi, semua akun lama ditandai wajib ganti sandi. Saat masuk
+berikutnya, setiap pengguna hanya bisa membuka halaman **Akun** sampai kata
+sandinya diganti. Ini disengaja karena sandi `uks12345` tertulis di repo.
+
 ---
 
 ## C. Mencadangkan data (lakukan berkala)
@@ -147,8 +158,12 @@ terisi. Untuk mengubah struktur setelah aplikasi dipakai:
 3. Jalankan **hanya berkas itu**:
 
    ```sh
-   "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\001-deskripsi.sql
+   "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\001-wajib-ganti-sandi.sql
    ```
+
+   Ganti nama berkas pada contoh di atas dengan migrasi yang sedang dipakai.
+   Berkas migrasi bersifat idempoten bila ditulis dengan `IF NOT EXISTS`, tetapi
+   tetap jalankan **hanya** berkas yang baru - bukan seluruh folder.
 
 ---
 

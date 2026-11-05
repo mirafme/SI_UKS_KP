@@ -20,8 +20,8 @@ Sumbu penilaian, sesuai urutan prioritas yang diminta:
 | Sumbu | Nilai | Ringkas |
 |---|---|---|
 | Kesiapan analis data | 9 / 10 | Struktur datanya benar (satu baris = satu kunjungan, void disaring, desimal koma, BOM UTF-8). Tiga penghalang utama sudah dibuka: kunci `siswa_id`, `status` sebagai kode, dan kelas yang dibekukan per baris. Sisa angkanya ditentukan oleh seberapa lengkap daftar obat/tindakan nanti. |
-| Keamanan | 7,5 / 10 | CSRF, escaping, dan prepared statement sudah rapi. Dua lubang nyata (galat PHP tampil ke layar, dan risiko berkas sensitif terbuka bila DocumentRoot salah arah) sudah ditutup. Sisa risikonya kelemahan kata sandi bawaan. |
-| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. Susulan UX-6 membuat halaman Verifikasi bisa dipakai bekerja, dan UX-7 menghapus panel dashboard yang bermakna keliru. Bagian 14 merapikan rail sidebar (warna tooltip, ikon yang jatuh ke `minus`, dan aksesibilitas label); bagian 15 menambah modul Master dengan pola tabel, form, dan status yang sama. Nilainya belum dinaikkan karena proporsi visualnya tetap perlu Anda nilai sendiri di peramban. |
+| Keamanan | 8,5 / 10 | CSRF, escaping, prepared statement, dan pembatasan peran sudah rapi. Dua lubang nyata (galat PHP tampil ke layar, dan risiko berkas sensitif terbuka bila DocumentRoot salah arah) sudah ditutup. Kata sandi bawaan kini **wajib diganti saat masuk pertama**, dan akun yang belum mengganti sandi tidak bisa membuka modul lain (bagian 16). Sisa pekerjaannya operasional: pastikan ketiga akun benar-benar melewati langkah itu saat serah terima. |
+| UI/UX | 8 / 10 | Konsisten, aksesibel, dan hemat. Sekarang bersih setelah satu cacat tampilan (tombol yang masih terkunci padahal modulnya sudah jadi) diperbaiki. Susulan UX-6 membuat halaman Verifikasi bisa dipakai bekerja, dan UX-7 menghapus panel dashboard yang bermakna keliru. Bagian 14 merapikan rail sidebar (warna tooltip, ikon yang jatuh ke `minus`, dan aksesibilitas label); bagian 15 menambah modul Master, dan bagian 16 modul Akun, dengan pola tabel, form, dan status yang sama. Nilainya belum dinaikkan karena proporsi visualnya tetap perlu Anda nilai sendiri di peramban. |
 | Struktur kode | 7 / 10 | Disiplin tinggi untuk aplikasi tanpa framework. Titik lemahnya satu berkas `index.php` yang memuat semua rute. |
 
 Tidak ada temuan **Kritis**. Dua temuan **Tinggi** (KE-1, KE-2) sudah diperbaiki pada audit ini. Pemeriksaan susulan menemukan satu **Tinggi** lagi (UX-6) dan satu **Sedang** (UX-7); keduanya sudah diperbaiki juga - lihat bagian 10 dan 11.
@@ -161,17 +161,17 @@ Ini kebocoran data pribadi anak, bukan sekadar kebocoran teknis.
 
 **Belum dikerjakan.** Pembatas sejati (gagal 5 kali, kunci 15 menit) butuh tabel `percobaan_login`. Untuk aplikasi jaringan lokal dengan 3 akun, penundaan + log sudah memadai. Bila kelak diakses dari luar, ini wajib.
 
-### KE-4 (Sedang) - Belum diperbaiki: kata sandi bawaan lemah dan tidak dipaksa ganti
+### KE-4 (Sedang) - Sudah diperbaiki: kata sandi bawaan lemah dan tidak dipaksa ganti
 
 **Bukti.** Ketiga akun memakai sandi `uks12345`. Panjangnya 8 karakter sehingga lolos aturan minimal, tetapi mudah ditebak dan namanya ada di `sql/seed.sql` yang ikut masuk repo.
 
 **Dampak.** Siapa pun yang pernah membaca repo ini tahu sandi semua akun.
 
-**Rekomendasi (wajib sebelum serah terima).**
+**Perbaikan.** Kolom `pengguna.harus_ganti_sandi` (`TINYINT(1) NOT NULL DEFAULT 1`) ditambahkan lewat `sql/migrasi/001-wajib-ganti-sandi.sql`. Login mengalihkan akun bertanda itu ke `/akun?wajib=1`, dan penjaga sesi yang membaca status dari basis data hanya mengizinkan `/akun`, `/akun/sandi`, dan `/logout` sampai sandi diganti. Akun baru dan akun yang direset selalu mendapat tanda ini.
 
-1. Ganti ketiga kata sandi sebelum aplikasi dipakai sungguhan.
-2. Idealnya tambahkan "wajib ganti sandi saat masuk pertama" pada modul Kelola Akun.
-3. `sql/seed.sql` sebaiknya tidak memuat hash sandi asli, cukup penanda tempat.
+Halaman `/akun` menyediakan ganti sandi sendiri untuk semua peran, serta pengelolaan akun untuk Kepala UKS: tambah, reset sandi, aktifkan/nonaktifkan. Akun tidak pernah dihapus, dan akun sendiri tidak dapat dinonaktifkan. Rute mutasi memeriksa peran di server dan CSRF. Sandi baru wajib 8-72 karakter, diulang dan cocok, tidak sama dengan sandi lama, tidak sama dengan nama pengguna, dan tidak boleh memakai `uks12345`. Petugas UKS yang mencoba POST ke rute pengelolaan ditolak tanpa menambah baris.
+
+**Sisa (operasional).** Hash sandi bawaan masih ada di `sql/seed.sql` sebagai kredensial masuk pertama; menghapusnya akan membuat akun awal tidak bisa dipakai. Yang berubah: sandi itu **tidak lagi cukup** untuk membuka modul lain. Saat serah terima, pastikan ketiga akun sudah melewati layar ganti sandi. Bila kelak ingin lebih ketat, hash di seed dapat diganti dengan hasil `password_hash()` acak dan sandi awal disampaikan lisan - belum diambil karena menambah satu langkah pemasangan.
 
 ### KE-5 (Sedang) - Belum diperbaiki: header keamanan tidak menyeluruh
 
@@ -352,12 +352,13 @@ Bukan temuan, melainkan keputusan yang sudah diambil dan tetap dihormati audit i
 | Prioritas | Pekerjaan | Alasan |
 |---|---|---|
 | 1 | Isi daftar master (obat, tindakan, kategori) | Modulnya sudah ada (bagian 15); nilainya baru muncul setelah daftar diisi bersama Kepala UKS. |
-| 2 | Ganti kata sandi + wajib ganti saat masuk pertama | Risiko nyata terbesar yang tersisa. |
-| 3 | Isi daftar resmi kelas 8 & 9 | Melengkapi cakupan data. |
-| 4 | ST-1 pecah `index.php`; ST-3 rangkaian uji | Kesehatan jangka panjang. |
-| 5 | Pembatas percobaan masuk berbasis tabel | Hanya perlu bila kelak diakses dari luar jaringan sekolah. |
+| 2 | Isi daftar resmi kelas 8 & 9 | Melengkapi cakupan data. |
+| 3 | ST-1 pecah `index.php`; ST-3 rangkaian uji | Kesehatan jangka panjang. |
+| 4 | Pembatas percobaan masuk berbasis tabel | Hanya perlu bila kelak diakses dari luar jaringan sekolah. |
 
-Sudah selesai pada audit ini: DA-1, DA-2, DA-3, DA-4, DA-6, KE-1, KE-2, KE-3 (sebagian), KE-5 (sebagian), UX-1, UX-2, UX-3. Ditambah pada susulan: UX-6, UX-7, rail sidebar (bagian 14), dan modul Master (bagian 15).
+Prioritas 2 yang lama - ganti kata sandi + wajib ganti saat masuk pertama - sudah selesai pada bagian 16.
+
+Sudah selesai pada audit ini: DA-1, DA-2, DA-3, DA-4, DA-6, KE-1, KE-2, KE-3 (sebagian), KE-4, KE-5 (sebagian), UX-1, UX-2, UX-3. Ditambah pada susulan: UX-6, UX-7, rail sidebar (bagian 14), modul Master (bagian 15), dan modul Akun + wajib ganti sandi (bagian 16).
 
 ---
 
@@ -595,4 +596,50 @@ Menutup prioritas pertama rencana perbaikan dan membuka jalan untuk DA-8. Keputu
 - Data kembali seperti semula setelah pengujian: 52 siswa, 13 layanan, 2 obat (keduanya aktif), 2 tindakan, 11 kategori keluhan.
 
 Catatan jujur: modul ini menyediakan **alat** pengelolaan, bukan isi daftarnya. DA-8 tetap terbuka sampai Kepala UKS mengisi obat dan tindakan yang sebenarnya; angka analitik belum berubah karena datanya belum berubah.
+
+---
+
+## 16. Susulan: modul Akun dan wajib ganti sandi
+
+Menutup prioritas kedua rencana perbaikan dan butir **KE-4**. Keputusannya di PRD no. 34. Ini perubahan skema pertama setelah basis data terisi, jadi `sql/migrasi/001-wajib-ganti-sandi.sql` **wajib dijalankan sebelum rilis dipakai**; menjalankan ulang `sql/schema.sql` tetap dilarang.
+
+**Yang dibangun.**
+
+- `src/Akun.php` (baru) - daftar, ringkasan, cari, ganti sandi sendiri, reset oleh Kepala UKS, tambah akun, dan aktif/nonaktif. Seluruh kueri memakai prepared statement; sandi disimpan dengan `password_hash()`.
+- `templates/akun/index.php` (baru) - banner wajib ganti, form ganti sandi sendiri, empat kartu ringkasan, form tambah akun, form reset untuk akun terpilih, dan tabel akun dengan chip status + status sandi.
+- `/akun` (GET) untuk semua pengguna yang sudah masuk. `/akun/sandi` (POST) untuk semua peran. `/akun/tambah`, `/akun/reset`, dan `/akun/status` (POST) hanya untuk Kepala UKS, diperiksa di server dan dilindungi CSRF.
+- Login sekarang mengalihkan akun `harus_ganti_sandi = 1` ke `/akun?wajib=1`. Penjaga sesi baru membaca `aktif` dan `harus_ganti_sandi` dari basis data pada tiap permintaan: akun nonaktif langsung dikeluarkan, akun yang wajib ganti sandi hanya boleh membuka `/akun`, `/akun/sandi`, dan `/logout`.
+- Menu sidebar menjadi **Kelola Akun** untuk Kepala UKS dan **Akun Saya** untuk Petugas UKS; `akun` dihapus dari daftar modul "belum siap".
+- `sql/migrasi/001-wajib-ganti-sandi.sql` menambah kolom `pengguna.harus_ganti_sandi` dengan `DEFAULT 1`, sehingga akun lama langsung ditandai wajib ganti.
+
+**Aturan yang dijaga.**
+
+- Akun tidak pernah dihapus; hanya `aktif = 1/0`. Akun sendiri tidak dapat dinonaktifkan.
+- Akun baru dan akun yang direset selalu `harus_ganti_sandi = 1`; sandi baru dari form sendiri mengisi `0`.
+- Sandi baru 8-72 karakter, harus cocok dengan ulangannya, tidak sama dengan sandi saat ini, tidak sama dengan nama pengguna, dan tidak boleh memakai `uks12345`.
+- Petugas UKS hanya melihat form ganti sandi sendiri. Form pengelolaan tidak dirender untuk mereka, dan POST mereka ke rute pengelolaan tetap ditolak dengan pesan.
+- Penonaktifan berlaku pada permintaan berikutnya karena status dibaca dari basis data, bukan dari sesi.
+
+**Berkas yang disentuh:**
+
+- `src/Akun.php` - baru.
+- `templates/akun/index.php` - baru.
+- `src/Auth.php` - `status()` membaca `aktif` + `harus_ganti_sandi`.
+- `src/bootstrap.php` - memuat `Akun.php`.
+- `public/index.php` - penjaga sesi, rute akun, pengalihan login, penghapusan placeholder modul belum siap.
+- `src/helpers.php` - menu akun aktif dan label dinamis per peran.
+- `sql/schema.sql` - kolom `pengguna.harus_ganti_sandi`.
+- `sql/migrasi/001-wajib-ganti-sandi.sql` - baru.
+- `PRD.md`, `docs/deploy.md`, `README.md`, `docs/ERD.md` - keputusan, langkah migrasi, akun awal, dan kolom baru.
+- `docs/AUDIT.md` - bagian ini, pembaruan KE-4, rencana prioritas, dan ringkasan eksekutif.
+
+**Pemeriksaan yang dijalankan:**
+
+- `php -l` pada `public/index.php`, `src/Akun.php`, `src/Auth.php`, `src/helpers.php`, dan `templates/akun/index.php`: 0 galat.
+- Basis data dicadangkan ke berkas dump sebelum migrasi. Migrasi dijalankan pada MariaDB 10.4.32; kolom `harus_ganti_sandi` muncul dengan default `1`, dan ketiga akun lama bernilai `1`.
+- 32 pemeriksaan alur otomatis lulus, mencakup: login dipaksa ke halaman akun, dashboard diblokir selama wajib ganti, sandi lama salah ditolak, sandi lama tidak boleh dipakai lagi, ganti sandi berhasil lalu dashboard terbuka, tambah akun, duplikat nama pengguna beda kapital ditolak, reset sandi menandai wajib ganti, nonaktifkan/aktifkan, akun sendiri tidak bisa dinonaktifkan, Petugas hanya melihat form sendiri, POST Petugas ke rute pengelolaan ditolak tanpa menambah baris, dan akun yang dinonaktifkan langsung dikeluarkan dari sesi.
+- Tangkapan layar Chrome headless 1440px: halaman wajib ganti sandi, form ganti sandi sebagai Petugas UKS, dan halaman Kelola Akun sebagai Kepala UKS (ringkasan, form tambah, tabel, serta form reset terpilih).
+- Data kembali seperti semula setelah pengujian: 52 siswa, 13 layanan, 2 obat, 2 tindakan, 11 kategori. Akun uji dihapus dan ketiga akun seed dikembalikan ke hash + `harus_ganti_sandi = 1`.
+
+Catatan jujur: yang ditutup adalah **mekanismenya**, bukan seluruh risikonya. Sandi `uks12345` masih tertulis di `sql/seed.sql` sebagai kredensial masuk pertama. Pemasangan baru tetap harus melewati layar ganti sandi sebelum modul lain bisa dipakai, dan serah terima harus memastikan ketiga akun sudah melakukannya. Penjaga sesi juga belum menggantikan pemecahan rute (ST-1): `Auth::check()` masih ada di tiap blok rute, meskipun pemeriksaan status akun kini terpusat.
 
