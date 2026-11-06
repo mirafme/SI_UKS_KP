@@ -23,6 +23,86 @@
     var kelasInput = form.dataset.kelas || '';
     var counter = 1000;
 
+    function pesanField(field, teks) {
+        var pesan = form.querySelector('[data-galat-pesan="' + field + '"]');
+
+        if (!pesan) {
+            return;
+        }
+
+        pesan.textContent = teks;
+        pesan.hidden = teks === '';
+    }
+
+    function adaPilihan(pilihan) {
+        var ada = false;
+
+        Array.prototype.forEach.call(pilihan, function (select) {
+            if (select.value !== '') {
+                ada = true;
+            }
+        });
+
+        return ada;
+    }
+
+    function tindakanObatDipilih() {
+        var pilihanTindakan = form.querySelectorAll('.pilih-tindakan');
+        var dipilih = false;
+
+        Array.prototype.forEach.call(pilihanTindakan, function (select) {
+            var opsi = select.options[select.selectedIndex];
+
+            if (opsi && opsi.text.trim().toLowerCase() === 'obat') {
+                dipilih = true;
+            }
+        });
+
+        return dipilih;
+    }
+
+    function syncPersyaratanPilihan() {
+        var daftarTindakan = form.querySelectorAll('.pilih-tindakan');
+        var daftarObat = form.querySelectorAll('.pilih-obat');
+        var adaTindakan = adaPilihan(daftarTindakan);
+        var perluObat = tindakanObatDipilih();
+        var adaObat = adaPilihan(daftarObat);
+
+        Array.prototype.forEach.call(daftarTindakan, function (select, indeks) {
+            select.required = !adaTindakan && indeks === 0;
+        });
+
+        Array.prototype.forEach.call(daftarObat, function (select, indeks) {
+            select.required = perluObat && !adaObat && indeks === 0;
+        });
+
+        var tandaWajibObat = form.querySelector('[data-obat-wajib-mark]');
+        if (tandaWajibObat) {
+            tandaWajibObat.hidden = !perluObat;
+        }
+    }
+
+    function validasiSuhu() {
+        var suhu = form.querySelector('#suhu');
+
+        if (!suhu) {
+            return;
+        }
+
+        var nilai = suhu.value.trim();
+        var galat = '';
+
+        if (nilai !== '' && !/^[0-9]+(?:\.[0-9]+)?$/.test(nilai)) {
+            galat = 'Suhu tubuh harus berupa angka dengan titik desimal, contoh 36.5.';
+        } else if (nilai !== '' && (Number(nilai) < 34 || Number(nilai) > 42)) {
+            galat = 'Suhu tubuh harus antara 34.0 sampai 42.0 °C.';
+        }
+
+        suhu.setCustomValidity(galat);
+
+        return galat;
+    }
+
     var KELAS = {
         tindakan: 'pilih-tindakan',
         obat: 'pilih-obat',
@@ -93,6 +173,8 @@
         if (select) {
             select.focus();
         }
+
+        syncPersyaratanPilihan();
     }
 
     function kosongkanBaris(baris) {
@@ -194,6 +276,7 @@
 
                 sisipkanPilihan(jenis, hasil.isi);
                 pilihTerakhir(jenis, hasil.isi.id);
+                syncPersyaratanPilihan();
 
                 if (namaEl) {
                     namaEl.value = '';
@@ -226,6 +309,7 @@
                 kosongkanBaris(baris);
             }
 
+            syncPersyaratanPilihan();
             return;
         }
 
@@ -244,6 +328,81 @@
         }
     });
 
+    form.addEventListener('change', function (event) {
+        var elemen = event.target;
+        var field = elemen.getAttribute('data-galat-field');
+
+        var galatSuhu = validasiSuhu();
+        syncPersyaratanPilihan();
+
+        if (field === 'suhu' && galatSuhu !== '') {
+            pesanField('suhu', galatSuhu);
+        }
+
+        if (field && elemen.checkValidity()) {
+            pesanField(field, '');
+        }
+
+        if (field === 'tindakan' && adaPilihan(form.querySelectorAll('.pilih-tindakan'))) {
+            pesanField('tindakan', '');
+        }
+
+        if (field === 'obat' && adaPilihan(form.querySelectorAll('.pilih-obat'))) {
+            pesanField('obat', '');
+        }
+    });
+
+    form.addEventListener('input', function (event) {
+        var field = event.target.getAttribute('data-galat-field');
+
+        var galatSuhu = validasiSuhu();
+
+        if (field === 'suhu' && galatSuhu !== '') {
+            pesanField('suhu', galatSuhu);
+            return;
+        }
+
+        if (field && event.target.checkValidity()) {
+            pesanField(field, '');
+        }
+    });
+
+    form.addEventListener('invalid', function (event) {
+        var elemen = event.target;
+        var field = elemen.getAttribute('data-galat-field');
+
+        if (!field) {
+            return;
+        }
+
+        var teks = elemen.getAttribute('data-pesan-wajib') || 'Field ini wajib diisi.';
+
+        if (field === 'suhu') {
+            var nilai = elemen.value.trim();
+
+            if (nilai === '') {
+                teks = 'Suhu tubuh wajib diisi.';
+            } else if (!/^[0-9]+(?:\.[0-9]+)?$/.test(nilai)) {
+                teks = 'Suhu tubuh harus berupa angka dengan titik desimal, contoh 36.5.';
+            } else if (Number(nilai) < 34 || Number(nilai) > 42) {
+                teks = 'Suhu tubuh harus antara 34.0 sampai 42.0 °C.';
+            }
+        }
+
+        pesanField(field, teks);
+    }, true);
+
+    form.addEventListener('submit', function (event) {
+        validasiSuhu();
+        syncPersyaratanPilihan();
+
+        var siswa = form.querySelector('input[name="siswa_id"]');
+        if (siswa && siswa.value.trim() === '') {
+            pesanField('siswa_id', 'Siswa wajib dipilih.');
+            event.preventDefault();
+        }
+    });
+
     /* Tekan Enter di isian tambah-cepat tidak mengirim seluruh form. */
     form.addEventListener('keydown', function (event) {
         if (event.key === 'Enter' && event.target.matches('[data-cepat-nama], [data-cepat-dosis]')) {
@@ -251,4 +410,7 @@
             tambahCepat(event.target.getAttribute('data-cepat-nama') || event.target.getAttribute('data-cepat-dosis'));
         }
     });
+
+    validasiSuhu();
+    syncPersyaratanPilihan();
 })();

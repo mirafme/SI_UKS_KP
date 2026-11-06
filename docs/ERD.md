@@ -12,7 +12,7 @@ Nama tabel dan kolom di sini **harus sama** dengan `sql/schema.sql`.
 | `pengguna` → `layanan` (`dicatat_oleh`) | 1 : N | Petugas yang mencatat layanan |
 | `pengguna` → `layanan` (`diubah_oleh`) | 1 : N | Petugas yang terakhir mengubah catatan |
 | `pengguna` → `layanan` (`void_oleh`) | 1 : N | Kepala UKS yang membatalkan catatan |
-| `kategori_keluhan` → `layanan` | 1 : N | Keluhan utama tiap kunjungan (boleh `NULL`) |
+| `kategori_keluhan` → `layanan` | 1 : N | Kategori wajib untuk catatan baru/perbaikan; data lama boleh `NULL` |
 | `layanan` ↔ `tindakan` | N : N | Lewat tabel `layanan_tindakan` |
 | `layanan` ↔ `obat` | N : N | Lewat tabel `layanan_obat` (menyimpan `dosis`) |
 
@@ -63,8 +63,8 @@ erDiagram
         date     tanggal_layanan "kapan layanan terjadi"
         varchar  kelas_saat_itu "salinan kelas saat dicatat, dibekukan"
         text     keluhan "NULL, teks asli"
-        int      kategori_keluhan_id FK "NULL, keluhan utama"
-        decimal  suhu "NULL, derajat Celsius"
+        int      kategori_keluhan_id FK "wajib pada catatan baru/perbaikan; NULL untuk data lama"
+        decimal  suhu "wajib 34.0–42.0 pada catatan baru/perbaikan; NULL untuk data lama"
         enum     status "di_uks | di_kamar | dirujuk"
         text     keterangan_tindak_lanjut "NULL"
         int      dicatat_oleh FK
@@ -145,8 +145,8 @@ Table layanan {
   tanggal_layanan           date     [note: 'kapan layanan terjadi, terpisah dari created_at']
   kelas_saat_itu            varchar  [null, note: 'salinan kelas siswa saat layanan dicatat; dibekukan agar rekap per kelas tidak berubah setelah kenaikan kelas']
   keluhan                   text     [null, note: 'teks asli apa adanya']
-  kategori_keluhan_id       int      [ref: > kategori_keluhan.id, null, note: 'keluhan utama, satu per kunjungan']
-  suhu                      decimal  [null, note: 'derajat Celsius']
+  kategori_keluhan_id       int      [ref: > kategori_keluhan.id, null, note: 'wajib pada catatan baru/perbaikan; nullable untuk data lama']
+  suhu                      decimal  [null, note: '34.0–42.0 °C wajib pada catatan baru/perbaikan; nullable untuk data lama']
   status                    varchar  [note: 'di_uks | di_kamar | dirujuk', default: 'di_uks']
   keterangan_tindak_lanjut  text     [null]
   dicatat_oleh              int      [ref: > pengguna.id]
@@ -214,8 +214,8 @@ Cara paling otentik untuk laporan KP (diagram dibuat dari database yang benar-be
 ## 6. Catatan
 
 - Tabel `_seed_demo` **bukan** bagian skema produk. Itu tabel pembukuan yang dibuat `tools/seed-demo.php` untuk menandai data contoh, dan dibuang sebelum aplikasi dipakai untuk data sungguhan.
-- `suhu` pada `layanan` opsional (boleh `NULL` bila tidak diukur).
-- `kategori_keluhan_id` pada `layanan` opsional (boleh `NULL` untuk kunjungan tanpa keluhan, mis. hanya ganti perban). Kategori yang tidak dipakai lagi **dinonaktifkan** lewat kolom `aktif`, tidak dihapus, karena `ON DELETE RESTRICT`.
+- `suhu` dan `kategori_keluhan_id` diwajibkan aplikasi untuk catatan baru/perbaikan. Kolom tetap nullable untuk mempertahankan data lama yang belum lengkap; constraint database belum dipasang.
+- Kategori yang tidak dipakai lagi **dinonaktifkan** lewat kolom `aktif`, tidak dihapus, karena `ON DELETE RESTRICT`.
 - `kelas_saat_itu` pada `layanan` adalah salinan kelas siswa **pada saat layanan dicatat**, sengaja diduplikasi dari `siswa.kelas`. Tanpanya, rekap "kunjungan per kelas" akan menampilkan kelas terkini dan jadi salah begitu ada kenaikan kelas. Baris lama diisi ulang satu kali lewat migrasi; baris baru diisi otomatis saat menyimpan dan **tidak pernah** diubah saat catatan diperbaiki, karena nilainya harus tetap menggambarkan keadaan saat layanan terjadi.
 
 ## 7. Rekomendasi

@@ -20,9 +20,9 @@ final class Layanan
     /** Status tindak lanjut yang sah. */
     public const STATUS = ['di_uks', 'di_kamar', 'dirujuk'];
 
-    /** Batas suhu tubuh yang masuk akal (derajat Celsius). */
-    public const SUHU_MIN = 30.0;
-    public const SUHU_MAX = 45.0;
+    /** Rentang suhu tubuh yang diterima (derajat Celsius). */
+    public const SUHU_MIN = 34.0;
+    public const SUHU_MAX = 42.0;
 
     /** Jenis master yang boleh ditambah-cepat dari form. */
     public const JENIS_CEPAT = ['obat', 'tindakan', 'kategori'];
@@ -216,19 +216,24 @@ final class Layanan
      *
      * @param array<string,mixed> $input
      *
-     * @return array{siswa_id:?int,tanggal_layanan:?string,keluhan:string,kategori_keluhan_id:?int,suhu:?float,status:string,keterangan:string,tindakan:list<int>,obat:array<int,?string>}
+     * @return array{siswa_id:?int,tanggal_layanan:?string,keluhan:string,kategori_keluhan_id:?int,suhu:?float,suhu_input:string,status:string,keterangan:string,tindakan:list<int>,obat:array<int,?string>}
      */
     public static function rapikan(array $input): array
     {
-        $siswaId = (int) ($input['siswa_id'] ?? 0);
+        $siswaId = self::idPositif($input['siswa_id'] ?? null);
 
-        $suhuMentah = str_replace(',', '.', trim((string) ($input['suhu'] ?? '')));
+        $suhuMentah = trim((string) ($input['suhu'] ?? ''));
+        $suhuValid  = preg_match('/\A\d+(?:\.\d+)?\z/', $suhuMentah) === 1;
 
         $tindakan = [];
         foreach ((array) ($input['tindakan'] ?? []) as $nilai) {
-            $id = (int) $nilai;
+            if ($nilai === null || $nilai === '') {
+                continue;
+            }
 
-            if ($id > 0 && !in_array($id, $tindakan, true)) {
+            $id = self::idPositif($nilai) ?? 0;
+
+            if (!in_array($id, $tindakan, true)) {
                 $tindakan[] = $id;
             }
         }
@@ -238,26 +243,27 @@ final class Layanan
         // dulu - tabel penghubung hanya boleh punya satu baris per obat.
         $obat = [];
         foreach ((array) ($input['obat'] ?? []) as $baris => $nilai) {
-            $id = (int) $nilai;
-
-            if ($id <= 0) {
+            if ($nilai === null || $nilai === '') {
                 continue;
             }
+
+            $id = self::idPositif($nilai) ?? 0;
 
             $dosis       = trim((string) (($input['dosis'] ?? [])[$baris] ?? ''));
             $dosis       = $dosis === '' ? null : $dosis;
             $obat[$id]   = $obat[$id] ?? $dosis;
         }
 
-        $kategoriId = (int) ($input['kategori_keluhan_id'] ?? 0);
+        $kategoriId = self::idPositif($input['kategori_keluhan_id'] ?? null);
 
         return [
-            'siswa_id'            => $siswaId > 0 ? $siswaId : null,
-            'tanggal_layanan'     => tanggal_valid((string) ($input['tanggal_layanan'] ?? '')),
+            'siswa_id'            => $siswaId,
+            'tanggal_layanan'     => tanggal_valid(trim((string) ($input['tanggal_layanan'] ?? ''))),
             'keluhan'             => trim((string) ($input['keluhan'] ?? '')),
-            'kategori_keluhan_id' => $kategoriId > 0 ? $kategoriId : null,
-            'suhu'                => $suhuMentah === '' ? null : (float) $suhuMentah,
-            'status'              => (string) ($input['status'] ?? 'di_uks'),
+            'kategori_keluhan_id' => $kategoriId,
+            'suhu'                => $suhuValid ? (float) $suhuMentah : null,
+            'suhu_input'          => $suhuMentah,
+            'status'              => trim((string) ($input['status'] ?? '')),
             'keterangan'          => trim((string) ($input['keterangan'] ?? '')),
             'tindakan'            => $tindakan,
             'obat'                => $obat,
@@ -267,8 +273,8 @@ final class Layanan
     /**
      * Memeriksa masukan layanan.
      *
-     * Field wajib: siswa, tanggal, dan MINIMAL SATU isi di antara keluhan,
-     * tindakan, atau obat. Suhu dan keterangan boleh kosong (FR-06).
+     * Field wajib: siswa, tanggal, suhu, kategori, status, dan minimal satu
+     * tindakan. Keluhan dan keterangan tetap opsional.
      *
      * @param array<string,mixed> $bersih hasil rapikan()
      * @param bool $periksaSiswa false saat mengubah catatan, karena siswanya
@@ -292,18 +298,28 @@ final class Layanan
             $galat['tanggal_layanan'] = 'Tanggal layanan tidak boleh di masa depan.';
         }
 
-        if (!in_array($bersih['status'], self::STATUS, true)) {
+        if ($bersih['status'] === '') {
+            $galat['status'] = 'Status wajib dipilih.';
+        } elseif (!in_array($bersih['status'], self::STATUS, true)) {
             $galat['status'] = 'Status tindak lanjut tidak dikenal.';
         }
 
-        // Minimal satu isi (FR-06).
-        if ($bersih['keluhan'] === '' && $bersih['tindakan'] === [] && $bersih['obat'] === []) {
-            $galat['isi'] = 'Isi minimal satu di antara keluhan, tindakan, atau obat.';
+        if ($bersih['suhu_input'] === '') {
+            $galat['suhu'] = 'Suhu tubuh wajib diisi.';
+        } elseif (preg_match('/\A\d+(?:\.\d+)?\z/', $bersih['suhu_input']) !== 1) {
+            $galat['suhu'] = 'Suhu tubuh harus berupa angka dengan titik desimal, contoh 36.5.';
+        } elseif ($bersih['suhu'] < self::SUHU_MIN || $bersih['suhu'] > self::SUHU_MAX) {
+            $galat['suhu'] = 'Suhu tubuh harus antara 34.0 sampai 42.0 °C.';
         }
 
-        if ($bersih['suhu'] !== null
-            && ($bersih['suhu'] < self::SUHU_MIN || $bersih['suhu'] > self::SUHU_MAX)) {
-            $galat['suhu'] = 'Suhu ditulis dalam derajat Celsius antara 30,0 sampai 45,0.';
+        if ($bersih['kategori_keluhan_id'] === null) {
+            $galat['kategori_keluhan_id'] = 'Kategori keluhan wajib dipilih.';
+        } else {
+            $kategori = self::masterById('kategori', (int) $bersih['kategori_keluhan_id']);
+
+            if ($kategori === null || (int) $kategori['aktif'] !== 1) {
+                $galat['kategori_keluhan_id'] = 'Kategori keluhan tidak tersedia. Pilih dari daftar aktif.';
+            }
         }
 
         if (mb_strlen($bersih['keluhan']) > 1000) {
@@ -314,25 +330,33 @@ final class Layanan
             $galat['keterangan'] = 'Keterangan terlalu panjang (maksimal 1000 karakter).';
         }
 
-        if ($bersih['kategori_keluhan_id'] !== null
-            && self::masterById('kategori', (int) $bersih['kategori_keluhan_id']) === null) {
-            $galat['kategori_keluhan_id'] = 'Kategori keluhan yang dipilih tidak ditemukan.';
+        if ($bersih['tindakan'] === []) {
+            $galat['tindakan'] = 'Tindakan wajib dipilih minimal satu.';
         }
 
+        $obatDipilihSebagaiTindakan = false;
         foreach ($bersih['tindakan'] as $id) {
-            if (self::masterById('tindakan', $id) === null) {
-                $galat['tindakan'] = 'Ada tindakan yang tidak ada di daftar master.';
+            $tindakan = self::masterById('tindakan', $id);
 
-                break;
+            if ($tindakan === null || (int) $tindakan['aktif'] !== 1) {
+                $galat['tindakan'] = 'Ada tindakan yang tidak tersedia. Pilih dari daftar aktif.';
+            } elseif (mb_strtolower(trim((string) $tindakan['nama'])) === 'obat') {
+                $obatDipilihSebagaiTindakan = true;
             }
         }
 
         foreach (array_keys($bersih['obat']) as $id) {
-            if (self::masterById('obat', (int) $id) === null) {
-                $galat['obat'] = 'Ada obat yang tidak ada di daftar master.';
+            $obat = self::masterById('obat', (int) $id);
+
+            if ($obat === null || (int) $obat['aktif'] !== 1) {
+                $galat['obat'] = 'Ada obat yang tidak tersedia. Pilih dari daftar aktif.';
 
                 break;
             }
+        }
+
+        if ($obatDipilihSebagaiTindakan && $bersih['obat'] === []) {
+            $galat['obat'] = 'Obat wajib dipilih jika tindakan Obat dipilih.';
         }
 
         return $galat;
@@ -583,5 +607,22 @@ final class Layanan
         }
 
         return $jenis === 'kategori' ? 'kategori_keluhan' : $jenis;
+    }
+
+    private static function idPositif(mixed $nilai): ?int
+    {
+        if (!is_int($nilai) && !is_string($nilai)) {
+            return null;
+        }
+
+        $teks = trim((string) $nilai);
+
+        if (preg_match('/\A\d+\z/', $teks) !== 1) {
+            return null;
+        }
+
+        $id = (int) $teks;
+
+        return $id > 0 ? $id : null;
     }
 }

@@ -63,7 +63,7 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 - **FR-03** Master siswa: tambah, edit (Kepala UKS), impor data awal terkontrol, UNIQUE NISN.
 - **FR-04** Pencarian siswa (nama/NISN); default menampilkan status `aktif`.
 - **FR-05** Quick-add siswa (nama + kelas; NISN boleh NULL; flag belum terverifikasi).
-- **FR-06** Catat layanan: keluhan (teks bebas), **kategori keluhan** (satu pilihan dari master = keluhan utama, opsional), suhu tubuh (°C, angka, opsional), tindakan (multi, master), obat (multi, master, dosis opsional), status (default `di_uks`), keterangan tindak lanjut. Field wajib = siswa + tanggal layanan (bawaannya hari ini, tidak boleh di masa depan) + minimal satu isi di antara keluhan, tindakan, atau obat. Dijalankan dua langkah: pilih siswa dulu, baru isi catatannya.
+- **FR-06** Catat layanan: siswa, tanggal layanan (bawaan hari ini, tidak boleh di masa depan), suhu tubuh (angka desimal titik, 34.0–42.0 °C), kategori keluhan (satu pilihan dari master, termasuk "Lain-lain"), status, dan minimal satu tindakan wajib diisi. Tindakan boleh lebih dari satu. Jika tindakan "Obat" dipilih, obat wajib dipilih; dosis tetap opsional. Keluhan (teks bebas) dan keterangan tindak lanjut opsional; nilai yang hanya berisi spasi dinormalisasi menjadi kosong. Validasi diterapkan di form dan server. Dijalankan dua langkah: pilih siswa dulu, baru isi catatannya.
 - **FR-07** Edit layanan: pembuat (hari layanan sama); Kepala UKS untuk lainnya; termasuk ubah status.
 - **FR-08** Void layanan + alasan (Kepala UKS); tanpa hard delete.
 - **FR-09** Riwayat layanan siswa (halaman detail, urut kronologis).
@@ -102,9 +102,9 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 
 `pengguna` (role) · `siswa` (nisn UNIQUE nullable, kelas, status, terverifikasi) · `layanan` (tanggal_layanan, keluhan, kategori_keluhan_id, suhu, status, keterangan_tindak_lanjut, dicatat_oleh, diubah_oleh, void, alasan_void, void_oleh, void_pada) · `tindakan` + `layanan_tindakan` · `obat` + `layanan_obat` (dosis) · `kategori_keluhan`. Semua foreign key `ON DELETE RESTRICT`.
 
-`suhu` = suhu tubuh dalam derajat Celsius (`DECIMAL(4,1)`), opsional/boleh `NULL` bila tidak diukur.
+`suhu` = suhu tubuh dalam derajat Celsius (`DECIMAL(4,1)`), wajib untuk simpan baru/perbaikan dan divalidasi 34.0–42.0. Kolom tetap nullable untuk mempertahankan data lama yang belum lengkap; constraint NOT NULL hanya boleh dipasang setelah data lama dilengkapi.
 
-`kategori_keluhan_id` = keluhan utama tiap kunjungan (`INT UNSIGNED`, opsional/boleh `NULL`). **Tunggal**, bukan relasi banyak-ke-banyak: satu kunjungan punya satu keluhan utama, supaya saat direkap tidak terhitung dua kali. Teks asli keluhan tetap disimpan di `layanan.keluhan`; kategori hanya menambah kunci pengelompokan.
+`kategori_keluhan_id` = kategori utama tiap kunjungan (`INT UNSIGNED`), wajib untuk simpan baru/perbaikan. Kolom tetap nullable untuk mempertahankan data lama yang belum lengkap. **Tunggal**, bukan relasi banyak-ke-banyak: satu kunjungan punya satu kategori supaya saat direkap tidak terhitung dua kali. Teks asli keluhan tetap disimpan di `layanan.keluhan`; kategori hanya menambah kunci pengelompokan.
 
 Detail lengkap: lihat `docs/ERD.md`.
 
@@ -135,7 +135,7 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
   3. Data awal obat & tindakan: 2 contoh per master, sisanya menyusul.
   4. Akun: **Rama** (Kepala UKS), **Helmi** (Kepala UKS / admin), **Petugas UKS**.
   5. Jalur impor daftar resmi: membaca `.xlsx` langsung (`tools/import-siswa.php`), idempoten.
-  6. Field **suhu** (`DECIMAL(4,1)`, °C) ditambahkan ke `layanan` mengikuti format laporan manual lama (Nama, Suhu, Gejala, Obat). Opsional, boleh kosong.
+  6. Field **suhu** (`DECIMAL(4,1)`, °C) ditambahkan ke `layanan` mengikuti format laporan manual lama (Nama, Suhu, Gejala, Obat). Awalnya opsional; aturan aplikasi saat ini mewajibkan suhu pada simpan baru/perbaikan.
   7. Laporan memakai kolom format lama + identitas/tindakan, **tanpa NISN**: Tanggal, Nama, Kelas, Suhu, Keluhan, Obat 1..n, Tindakan 1..n, Status, Keterangan.
   8. Nama kolom di database tetap `keluhan` (tidak diganti menjadi `gejala`).
   9. Warna suhu pada tampilan: `< 37,5` normal · `37,5 - 37,9` kuning · `>= 38,0` merah tebal. Nilai demam ditebalkan agar tetap terbaca pada cetakan hitam-putih.

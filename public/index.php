@@ -755,7 +755,7 @@ if (str_starts_with($path, '/layanan')) {
         'keluhan'             => '',
         'kategori_keluhan_id' => null,
         'suhu'                => '',
-        'status'              => 'di_uks',
+        'status'              => '',
         'keterangan'          => '',
         'tindakan'            => [],
         'obat'                => [],
@@ -773,7 +773,7 @@ if (str_starts_with($path, '/layanan')) {
             'tanggal_layanan'     => (string) ($bersih['tanggal_layanan'] ?? date('Y-m-d')),
             'keluhan'             => (string) $bersih['keluhan'],
             'kategori_keluhan_id' => $bersih['kategori_keluhan_id'],
-            'suhu'                => $bersih['suhu'] === null ? '' : format_suhu($bersih['suhu'], ''),
+            'suhu'                => (string) $bersih['suhu_input'],
             'status'              => (string) $bersih['status'],
             'keterangan'          => (string) $bersih['keterangan'],
             'tindakan'            => $bersih['tindakan'],
@@ -787,7 +787,7 @@ if (str_starts_with($path, '/layanan')) {
             'tanggal_layanan'     => (string) $l['tanggal_layanan'],
             'keluhan'             => (string) ($l['keluhan'] ?? ''),
             'kategori_keluhan_id' => $l['kategori_keluhan_id'] !== null ? (int) $l['kategori_keluhan_id'] : null,
-            'suhu'                => $l['suhu'] === null ? '' : format_suhu($l['suhu'], ''),
+            'suhu'                => $l['suhu'] === null ? '' : str_replace(',', '.', format_suhu($l['suhu'], '')),
             'status'              => (string) $l['status'],
             'keterangan'          => (string) ($l['keterangan_tindak_lanjut'] ?? ''),
             'tindakan'            => array_map(static fn (array $t): int => (int) $t['tindakan_id'], $tindakan),
@@ -928,7 +928,7 @@ if (str_starts_with($path, '/layanan')) {
         $siswa = $bersih['siswa_id'] !== null ? Siswa::detail((int) $bersih['siswa_id']) : null;
 
         if ($siswa === null) {
-            flash('Siswa tidak ditemukan. Silakan pilih siswa lain.');
+            flash($galat['siswa_id'] ?? 'Siswa tidak ditemukan. Silakan pilih siswa lain.');
             redirect('/layanan/baru');
         }
 

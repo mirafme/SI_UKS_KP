@@ -64,7 +64,9 @@ final class DemoSeed
 
         return self::bangunEntri(
             $ref['siswa'],
-            array_map('strval', array_keys($ref['kategori']))
+            array_map('strval', array_keys($ref['kategori'])),
+            array_map('strval', array_keys($ref['tindakan'])),
+            array_map('strval', array_keys($ref['obat']))
         );
     }
 
@@ -162,7 +164,9 @@ final class DemoSeed
             $ref = self::siapkanAcuan($pdo);
             $entri = self::bangunEntri(
                 $ref['siswa'],
-                array_map('strval', array_keys($ref['kategori']))
+                array_map('strval', array_keys($ref['kategori'])),
+                array_map('strval', array_keys($ref['tindakan'])),
+                array_map('strval', array_keys($ref['obat']))
             );
 
             $insLayanan = $pdo->prepare(
@@ -360,10 +364,16 @@ final class DemoSeed
      *
      * @param array<string,array{id:int,kelas:string}> $siswa
      * @param list<string> $kategoriTersedia
+     * @param list<string> $tindakanTersedia
+     * @param list<string> $obatTersedia
      * @return list<array<string,mixed>>
      */
-    private static function bangunEntri(array $siswa, array $kategoriTersedia): array
-    {
+    private static function bangunEntri(
+        array $siswa,
+        array $kategoriTersedia,
+        array $tindakanTersedia,
+        array $obatTersedia
+    ): array {
         if ($siswa === []) {
             return [];
         }
@@ -432,7 +442,14 @@ final class DemoSeed
                     ? $nisnSering[self::acakInt(0, count($nisnSering) - 1)]
                     : $daftarNisn[self::acakInt(0, count($daftarNisn) - 1)];
 
-                $entri[] = self::buatEntri($nisn, $offset, $musimHujan, $profil);
+                $entri[] = self::buatEntri(
+                    $nisn,
+                    $offset,
+                    $musimHujan,
+                    $profil,
+                    $tindakanTersedia,
+                    $obatTersedia
+                );
             }
         }
 
@@ -449,7 +466,9 @@ final class DemoSeed
         string $nisn,
         int $hariLalu,
         bool $musimHujan,
-        array $profil
+        array $profil,
+        array $tindakanTersedia,
+        array $obatTersedia
     ): array {
         $bobot = [];
         foreach ($profil as $p) {
@@ -478,7 +497,7 @@ final class DemoSeed
         $tindakan = [];
         $obat     = [];
 
-        // Sekitar 15% kunjungan cukup dicatat keluhannya, tanpa tindakan/obat.
+        // Sebagian kunjungan memilih sebagian tindakan/obat yang disarankan.
         if (self::acak() >= 0.15) {
             foreach ((array) $p['tindakan'] as $nama) {
                 if (self::acak() < 0.82) {
@@ -492,14 +511,43 @@ final class DemoSeed
             }
         }
 
-        $kategori = (string) $p['kategori'];
+        $tindakan = array_values(array_unique(array_filter(
+            $tindakan,
+            static fn (string $nama): bool => in_array($nama, $tindakanTersedia, true)
+        )));
+        $obat = array_values(array_unique(array_filter(
+            $obat,
+            static fn (string $nama): bool => in_array($nama, $obatTersedia, true)
+        )));
 
-        // Sekitar 4% kunjungan belum diberi kategori - sengaja, supaya bagian
-        // mutu data di halaman Analitik punya contoh nyata.
-        $tanpaKategori = self::acak() < 0.04;
-        if ($tanpaKategori) {
-            $kategori = null;
+        if ($tindakan === []) {
+            $tindakanLain = array_values(array_filter(
+                $tindakanTersedia,
+                static fn (string $nama): bool => mb_strtolower($nama) !== 'obat'
+            ));
+
+            if ($tindakanLain !== []) {
+                $tindakan[] = $tindakanLain[0];
+            } elseif ($obatTersedia !== []) {
+                $tindakanObat = array_values(array_filter(
+                    $tindakanTersedia,
+                    static fn (string $nama): bool => mb_strtolower($nama) === 'obat'
+                ));
+                $tindakan[] = $tindakanObat[0];
+                $obat[] = $obatTersedia[0];
+            }
         }
+
+        $obatSebagaiTindakan = array_filter(
+            $tindakan,
+            static fn (string $nama): bool => mb_strtolower($nama) === 'obat'
+        ) !== [];
+
+        if ($obatSebagaiTindakan && $obat === [] && $obatTersedia !== []) {
+            $obat[] = $obatTersedia[0];
+        }
+
+        $kategori = (string) $p['kategori'];
 
         $void = self::acak() < 0.02;
 
@@ -541,67 +589,67 @@ final class DemoSeed
         $profil = [
             [
                 'kategori' => 'Demam', 'bobot' => 14,
-                'suhu' => [37.8, 39.6, 0.10], 'status' => ['di_kamar' => 45, 'dirujuk' => 20, 'di_uks' => 35],
+                'suhu' => [37.8, 39.6], 'status' => ['di_kamar' => 45, 'dirujuk' => 20, 'di_uks' => 35],
                 'keluhan' => ['Demam sejak pagi', 'Badan panas dan lemas', 'Demam disertai menggigil', 'Panas naik turun sejak semalam'],
                 'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
             ],
             [
                 'kategori' => 'Batuk / pilek', 'bobot' => 16,
-                'suhu' => [36.4, 37.7, 0.45], 'status' => ['di_uks' => 78, 'di_kamar' => 18, 'dirujuk' => 4],
+                'suhu' => [36.4, 37.7], 'status' => ['di_uks' => 78, 'di_kamar' => 18, 'dirujuk' => 4],
                 'keluhan' => ['Batuk berdahak sejak dua hari', 'Pilek dan bersin-bersin', 'Batuk kering saat malam', 'Tenggorokan gatal dan pilek'],
                 'tindakan' => [], 'obat' => ['Paracetamol'],
             ],
             [
                 'kategori' => 'Sakit kepala / pusing', 'bobot' => 12,
-                'suhu' => [36.4, 37.8, 0.35], 'status' => ['di_uks' => 82, 'di_kamar' => 15, 'dirujuk' => 3],
+                'suhu' => [36.4, 37.8], 'status' => ['di_uks' => 82, 'di_kamar' => 15, 'dirujuk' => 3],
                 'keluhan' => ['Pusing setelah upacara', 'Sakit kepala sejak bangun', 'Kepala terasa berat', 'Pusing saat belajar'],
                 'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
             ],
             [
                 'kategori' => 'Nyeri perut / mual', 'bobot' => 14,
-                'suhu' => [36.4, 37.6, 0.40], 'status' => ['di_uks' => 76, 'di_kamar' => 20, 'dirujuk' => 4],
+                'suhu' => [36.4, 37.6], 'status' => ['di_uks' => 76, 'di_kamar' => 20, 'dirujuk' => 4],
                 'keluhan' => ['Mual setelah makan', 'Nyeri perut bagian atas', 'Perut kembung dan mual', 'Sakit perut sejak pagi'],
                 'tindakan' => [], 'obat' => ['Antasida'],
             ],
             [
                 'kategori' => 'Luka / lecet / benturan', 'bobot' => 12,
-                'suhu' => [36.3, 37.2, 0.55], 'status' => ['di_uks' => 74, 'di_kamar' => 21, 'dirujuk' => 5],
+                'suhu' => [36.3, 37.2], 'status' => ['di_uks' => 74, 'di_kamar' => 21, 'dirujuk' => 5],
                 'keluhan' => ['Terjatuh saat olahraga, lutut lecet', 'Tersandung di tangga, siku lecet', 'Luka kecil saat bermain', 'Benturan saat kegiatan luar'],
                 'tindakan' => ['P3K luka ringan'], 'obat' => [],
             ],
             [
                 'kategori' => 'Terkilir / nyeri otot', 'bobot' => 8,
-                'suhu' => [36.3, 37.0, 0.60], 'status' => ['di_uks' => 42, 'di_kamar' => 53, 'dirujuk' => 5],
+                'suhu' => [36.3, 37.0], 'status' => ['di_uks' => 42, 'di_kamar' => 53, 'dirujuk' => 5],
                 'keluhan' => ['Terkilir saat olahraga', 'Nyeri otot setelah kegiatan fisik', 'Pergelangan kaki terkilir', 'Punggung pegal setelah membersihkan'],
                 'tindakan' => ['Kompres'], 'obat' => [],
             ],
             [
                 'kategori' => 'Lemas / pingsan', 'bobot' => 5,
-                'suhu' => [36.2, 37.4, 0.40], 'status' => ['di_uks' => 30, 'di_kamar' => 50, 'dirujuk' => 20],
+                'suhu' => [36.2, 37.4], 'status' => ['di_uks' => 30, 'di_kamar' => 50, 'dirujuk' => 20],
                 'keluhan' => ['Lemas setelah kegiatan pagi', 'Hampir pingsan saat upacara', 'Badan lemas dan tidak bertenaga', 'Pusing lalu lemas'],
                 'tindakan' => ['Kompres'], 'obat' => [],
             ],
             [
                 'kategori' => 'Sesak napas', 'bobot' => 3,
-                'suhu' => [36.5, 37.8, 0.30], 'status' => ['di_uks' => 10, 'di_kamar' => 30, 'dirujuk' => 60],
+                'suhu' => [36.5, 37.8], 'status' => ['di_uks' => 10, 'di_kamar' => 30, 'dirujuk' => 60],
                 'keluhan' => ['Sesak napas saat olahraga', 'Napas pendek dan dada sesak', 'Mengi sejak malam', 'Sulit bernapas saat kegiatan luar'],
                 'tindakan' => [], 'obat' => [],
             ],
             [
                 'kategori' => 'Alergi / gatal', 'bobot' => 6,
-                'suhu' => [36.4, 37.4, 0.50], 'status' => ['di_uks' => 86, 'di_kamar' => 11, 'dirujuk' => 3],
+                'suhu' => [36.4, 37.4], 'status' => ['di_uks' => 86, 'di_kamar' => 11, 'dirujuk' => 3],
                 'keluhan' => ['Gatal dan ruam di lengan', 'Alergi setelah makan', 'Kulit gatal sejak malam', 'Bentol merah di leher'],
                 'tindakan' => [], 'obat' => [],
             ],
             [
                 'kategori' => 'Sakit gigi / mulut', 'bobot' => 4,
-                'suhu' => [36.5, 38.0, 0.35], 'status' => ['di_uks' => 74, 'di_kamar' => 18, 'dirujuk' => 8],
+                'suhu' => [36.5, 38.0], 'status' => ['di_uks' => 74, 'di_kamar' => 18, 'dirujuk' => 8],
                 'keluhan' => ['Sakit gigi sejak semalam', 'Gusi bengkak dan nyeri', 'Sariawan menyulitkan makan', 'Nyeri rahang saat mengunyah'],
                 'tindakan' => [], 'obat' => ['Paracetamol'],
             ],
             [
                 'kategori' => 'Lain-lain', 'bobot' => 6,
-                'suhu' => [36.3, 37.8, 0.50], 'status' => ['di_uks' => 68, 'di_kamar' => 22, 'dirujuk' => 10],
+                'suhu' => [36.3, 37.8], 'status' => ['di_uks' => 68, 'di_kamar' => 22, 'dirujuk' => 10],
                 'keluhan' => ['Keluhan ringan, perlu istirahat', 'Tidak enak badan sejak pagi', 'Mata perih dan berair', 'Keluhan lain saat kegiatan'],
                 'tindakan' => [], 'obat' => [],
             ],
@@ -628,21 +676,14 @@ final class DemoSeed
         return count($bobot) - 1;
     }
 
-    /**
-     * @param array{0:float,1:float,2:float} $aturan [min, max, peluang kosong]
-     */
-    private static function pilihSuhu(string $kategori): ?float
+    private static function pilihSuhu(string $kategori): float
     {
         foreach (self::profilKategori() as $p) {
             if ($p['kategori'] !== $kategori) {
                 continue;
             }
 
-            [$min, $max, $kosong] = $p['suhu'];
-
-            if (self::acak() < $kosong) {
-                return null;
-            }
+            [$min, $max] = $p['suhu'];
 
             return round($min + self::acak() * ($max - $min), 1);
         }

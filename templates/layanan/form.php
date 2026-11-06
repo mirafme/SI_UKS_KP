@@ -30,15 +30,28 @@ $layananId = $layananId ?? 0;
 
 /** Menampilkan pesan galat satu field. */
 $pesan = static function (array $galat, string $field): string {
-    return isset($galat[$field])
-        ? '<p class="mt-space-2xs text-label-md text-destructive">' . e($galat[$field]) . '</p>'
-        : '';
+    $teks = (string) ($galat[$field] ?? '');
+
+    return '<p id="galat-' . e($field) . '" data-galat-pesan="' . e($field)
+        . '" role="alert" aria-live="polite" class="mt-space-2xs text-label-md text-destructive"'
+        . ($teks === '' ? ' hidden' : '') . '>' . e($teks) . '</p>';
 };
 
 // Baris obat yang akan digambar di server. Bila kosong, sediakan satu baris
 // kosong supaya form tetap bisa dipakai tanpa JavaScript.
 $barisObat = $nilai['obat'] !== [] ? $nilai['obat'] : [['id' => null, 'dosis' => '']];
 $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
+$tindakanObatTerpilih = false;
+foreach ($barisTindakan as $tindakanId) {
+    foreach ($tindakanMaster as $t) {
+        if ((int) $t['id'] === (int) $tindakanId && mb_strtolower(trim((string) $t['nama'])) === 'obat') {
+            $tindakanObatTerpilih = true;
+            break 2;
+        }
+    }
+}
+$obatTerpilih = array_filter($barisObat, static fn (array $row): bool => (int) ($row['id'] ?? 0) > 0) !== [];
+$obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
 ?>
 
 <form method="post" action="<?= e($aksi) ?>" class="flex flex-col gap-space-xl" data-form-layanan data-kelas="<?= e($inp) ?>">
@@ -56,7 +69,9 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
                     <?= icon('users', 'size-5') ?>
                 </span>
                 <div>
-                    <p class="text-label-sm uppercase tracking-wide text-muted-foreground">Siswa</p>
+                    <p class="text-label-sm uppercase tracking-wide text-muted-foreground">
+                        Siswa <span class="text-destructive" aria-hidden="true">*</span>
+                    </p>
                     <p class="text-headline-sm text-foreground"><?= e((string) $siswa['nama']) ?></p>
                     <p class="text-body-sm text-muted-foreground">
                         Kelas <?= e((string) $siswa['kelas']) ?>
@@ -65,6 +80,7 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
                             ? 'NISN <span class="font-mono text-code-sm">' . e((string) $siswa['nisn']) . '</span>'
                             : 'NISN belum ada' ?>
                     </p>
+                    <?= $pesan($galat, 'siswa_id') ?>
                 </div>
             </div>
 
@@ -84,8 +100,12 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
 
         <div class="mt-space-lg grid gap-space-lg sm:grid-cols-2">
             <div>
-                <label for="tanggal_layanan" class="text-label-sm font-medium text-muted-foreground">Tanggal layanan</label>
+                <label for="tanggal_layanan" class="text-label-sm font-medium text-muted-foreground">
+                    Tanggal layanan <span class="text-destructive" aria-hidden="true">*</span>
+                </label>
                 <input id="tanggal_layanan" name="tanggal_layanan" type="date" required
+                    data-galat-field="tanggal_layanan" data-pesan-wajib="Tanggal layanan wajib diisi."
+                    aria-describedby="galat-tanggal_layanan"
                     max="<?= e(date('Y-m-d')) ?>"
                     value="<?= e((string) $nilai['tanggal_layanan']) ?>"
                     class="<?= e($inp) ?> mt-space-2xs">
@@ -100,16 +120,6 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
     <!-- ============================ Pemeriksaan ============================ -->
     <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
         <h2 class="text-headline-sm text-foreground">Keluhan &amp; pemeriksaan</h2>
-        <p class="mt-space-2xs text-body-sm text-muted-foreground">
-            Isi minimal satu di antara keluhan, tindakan, atau obat.
-        </p>
-
-        <?php if (isset($galat['isi'])): ?>
-            <p class="mt-space-md rounded-[10px] border border-destructive/40 bg-rujuk-bg px-space-md py-space-sm text-label-md text-destructive">
-                <?= e($galat['isi']) ?>
-            </p>
-        <?php endif; ?>
-
         <div class="mt-space-lg flex flex-col gap-space-lg">
             <div>
                 <label for="keluhan" class="text-label-sm font-medium text-muted-foreground">Keluhan</label>
@@ -121,10 +131,15 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
 
             <div class="grid gap-space-lg sm:grid-cols-2">
                 <div>
-                    <label for="kategori_keluhan_id" class="text-label-sm font-medium text-muted-foreground">Kategori keluhan</label>
+                    <label for="kategori_keluhan_id" class="text-label-sm font-medium text-muted-foreground">
+                        Kategori keluhan <span class="text-destructive" aria-hidden="true">*</span>
+                    </label>
                     <div class="mt-space-2xs flex items-center gap-space-sm">
-                        <select id="kategori_keluhan_id" name="kategori_keluhan_id" class="<?= e($inp) ?> pilih-kategori">
-                            <option value="">Belum ditentukan</option>
+                        <select id="kategori_keluhan_id" name="kategori_keluhan_id" required
+                            data-galat-field="kategori_keluhan_id" data-pesan-wajib="Kategori keluhan wajib dipilih."
+                            aria-describedby="galat-kategori_keluhan_id"
+                            class="<?= e($inp) ?> pilih-kategori">
+                            <option value="" <?= $nilai['kategori_keluhan_id'] === null ? 'selected' : '' ?>>Pilih kategori</option>
                             <?php foreach ($kategoriMaster as $k): ?>
                                 <option value="<?= (int) $k['id'] ?>" <?= (int) $nilai['kategori_keluhan_id'] === (int) $k['id'] ? 'selected' : '' ?>>
                                     <?= e((string) $k['nama']) ?>
@@ -153,18 +168,20 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
                 </div>
 
                 <div>
-                    <label for="suhu" class="text-label-sm font-medium text-muted-foreground">Suhu tubuh (opsional)</label>
+                    <label for="suhu" class="text-label-sm font-medium text-muted-foreground">
+                        Suhu tubuh <span class="text-destructive" aria-hidden="true">*</span>
+                    </label>
                     <div class="mt-space-2xs flex items-center gap-space-sm">
-                        <input id="suhu" name="suhu" type="text" inputmode="decimal" autocomplete="off"
+                        <input id="suhu" name="suhu" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]+)?" required
+                            data-galat-field="suhu" data-pesan-wajib="Suhu tubuh wajib diisi."
+                            aria-describedby="galat-suhu"
                             value="<?= e((string) $nilai['suhu']) ?>"
-                            placeholder="Contoh: 36,7"
+                            placeholder="Contoh: 36.5"
                             class="<?= e($inp) ?> font-mono">
                         <span class="shrink-0 text-body-md text-muted-foreground">&deg;C</span>
                     </div>
                     <?= $pesan($galat, 'suhu') ?>
-                    <p class="mt-space-2xs text-label-md text-muted-foreground">
-                        Boleh dikosongkan bila tidak diukur.
-                    </p>
+                    <p class="mt-space-2xs text-label-md text-muted-foreground">Masukkan angka 34.0 sampai 42.0.</p>
                 </div>
             </div>
         </div>
@@ -174,8 +191,10 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
     <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
         <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="text-headline-sm text-foreground">Tindakan</h2>
-                <p class="text-body-sm text-muted-foreground">Boleh lebih dari satu. Tidak ada juga tidak apa-apa.</p>
+                <h2 class="text-headline-sm text-foreground">
+                    Tindakan <span class="text-destructive" aria-hidden="true">*</span>
+                </h2>
+                <p class="text-body-sm text-muted-foreground">Pilih minimal satu tindakan. Boleh lebih dari satu.</p>
             </div>
             <button type="button" data-tambah="tindakan"
                 class="inline-flex h-[38px] items-center gap-space-xs self-start rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
@@ -183,8 +202,6 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
                 Tambah baris
             </button>
         </div>
-
-        <?= $pesan($galat, 'tindakan') ?>
 
         <!-- Sumber daftar pilihan untuk baris yang dibuat JavaScript. -->
         <select class="hidden" data-sumber="tindakan" aria-hidden="true" tabindex="-1">
@@ -195,9 +212,13 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
         </select>
 
         <div id="wadah-tindakan" class="mt-space-md flex flex-col gap-space-sm">
-            <?php foreach ($barisTindakan as $tindakanId): ?>
+            <?php foreach ($barisTindakan as $indeks => $tindakanId): ?>
                 <div class="flex items-center gap-space-sm">
-                    <select name="tindakan[<?= (int) ($tindakanId ?? 0) ?>]" class="<?= e($inp) ?> pilih-tindakan">
+                    <select name="tindakan[<?= (int) ($tindakanId ?? 0) ?>]"
+                        <?= $nilai['tindakan'] === [] && $indeks === 0 ? 'required' : '' ?>
+                        data-galat-field="tindakan" data-pesan-wajib="Tindakan wajib dipilih minimal satu."
+                        aria-describedby="galat-tindakan"
+                        class="<?= e($inp) ?> pilih-tindakan">
                         <option value="">Belum dipilih</option>
                         <?php foreach ($tindakanMaster as $t): ?>
                             <option value="<?= (int) $t['id'] ?>" <?= (int) $tindakanId === (int) $t['id'] ? 'selected' : '' ?>>
@@ -213,6 +234,7 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
                 </div>
             <?php endforeach; ?>
         </div>
+        <?= $pesan($galat, 'tindakan') ?>
 
         <?php if ($tindakanMaster === []): ?>
             <p class="mt-space-md text-label-md text-muted-foreground">
@@ -240,8 +262,10 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
     <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
         <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="text-headline-sm text-foreground">Obat</h2>
-                <p class="text-body-sm text-muted-foreground">Dosis boleh dikosongkan bila sudah tertulis di nama obat.</p>
+                <h2 class="text-headline-sm text-foreground">
+                    Obat <span data-obat-wajib-mark class="text-destructive" aria-hidden="true" <?= $obatWajib ? '' : 'hidden' ?>>*</span>
+                </h2>
+                <p class="text-body-sm text-muted-foreground">Pilih obat jika tindakan Obat dipilih. Dosis tetap opsional.</p>
             </div>
             <button type="button" data-tambah="obat"
                 class="inline-flex h-[38px] items-center gap-space-xs self-start rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
@@ -249,8 +273,6 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
                 Tambah baris
             </button>
         </div>
-
-        <?= $pesan($galat, 'obat') ?>
 
         <select class="hidden" data-sumber="obat" aria-hidden="true" tabindex="-1">
             <option value="">Belum dipilih</option>
@@ -262,7 +284,11 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
         <div id="wadah-obat" class="mt-space-md flex flex-col gap-space-sm">
             <?php foreach ($barisObat as $n => $row): ?>
                 <div class="grid grid-cols-1 gap-space-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_42px]">
-                    <select name="obat[<?= (int) ($row['id'] ?? $n) ?>]" class="<?= e($inp) ?> pilih-obat">
+                    <select name="obat[<?= (int) ($row['id'] ?? $n) ?>]"
+                        <?= $obatWajib && $n === array_key_first($barisObat) ? 'required' : '' ?>
+                        data-galat-field="obat" data-pesan-wajib="Obat wajib dipilih jika tindakan Obat dipilih."
+                        aria-describedby="galat-obat"
+                        class="<?= e($inp) ?> pilih-obat">
                         <option value="">Belum dipilih</option>
                         <?php foreach ($obatMaster as $o): ?>
                             <option value="<?= (int) $o['id'] ?>" <?= (int) $row['id'] === (int) $o['id'] ? 'selected' : '' ?>>
@@ -282,6 +308,7 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
                 </div>
             <?php endforeach; ?>
         </div>
+        <?= $pesan($galat, 'obat') ?>
 
         <?php if ($obatMaster === []): ?>
             <p class="mt-space-md text-label-md text-muted-foreground">
@@ -313,11 +340,17 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
         <h2 class="text-headline-sm text-foreground">Tindak lanjut</h2>
 
         <fieldset class="mt-space-lg">
-            <legend class="text-label-sm font-medium text-muted-foreground">Status</legend>
+            <legend class="text-label-sm font-medium text-muted-foreground">
+                Status <span class="text-destructive" aria-hidden="true">*</span>
+            </legend>
             <div class="mt-space-2xs grid gap-space-sm sm:grid-cols-3">
-                <?php foreach (Layanan::STATUS as $st): ?>
+                <?php foreach (Layanan::STATUS as $indeks => $st): ?>
                     <label class="flex cursor-pointer items-center gap-space-sm rounded-[10px] border border-input bg-card px-space-md py-space-sm text-body-md text-foreground transition-colors hover:bg-muted/60 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:font-semibold">
-                        <input type="radio" name="status" value="<?= e($st) ?>" <?= $nilai['status'] === $st ? 'checked' : '' ?>
+                        <input type="radio" name="status" value="<?= e($st) ?>"
+                            <?= $indeks === 0 ? 'required' : '' ?>
+                            data-galat-field="status" data-pesan-wajib="Status wajib dipilih."
+                            aria-describedby="galat-status"
+                            <?= $nilai['status'] === $st ? 'checked' : '' ?>
                             class="size-4 accent-[#264541]">
                         <?= e(status_label($st)) ?>
                     </label>
@@ -376,4 +409,3 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
 <?php endif; ?>
 
 <script src="<?= e(asset('js/layanan.js') . '?v=' . config('app_version')) ?>"></script>
-
