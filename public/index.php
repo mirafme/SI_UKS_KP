@@ -1069,6 +1069,9 @@ if ($path === '/laporan') {
         'rekap'       => $rekap,
         'kategori'    => $kategori,
         'rinci'       => $rinci,
+        'teks_whatsapp' => $periode['mode'] === 'harian'
+            ? LaporanWhatsApp::susun($periode['nilai'], $rinci['layanan'], $rinci['obat'], $rinci['tindakan'])
+            : null,
         'tahun'       => Laporan::tahunTersedia(),
         'boleh_unduh' => Auth::isKepala(),
     ]);

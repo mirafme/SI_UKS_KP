@@ -6,11 +6,13 @@
 /** @var array<string,mixed>|null $rinci */
 /** @var bool $boleh_unduh */
 /** @var list<string> $tahun */
+/** @var string|null $teks_whatsapp */
 $boleh_unduh = $boleh_unduh ?? Auth::isKepala();
 $rekap       = $rekap ?? [];
 $kategori    = $kategori ?? [];
 $rinci       = $rinci ?? null;
 $tahun       = $tahun ?? [];
+$teks_whatsapp = $teks_whatsapp ?? null;
 
 $mode  = (string) $periode['mode'];
 $nilai = (string) $periode['nilai'];
@@ -91,6 +93,53 @@ if ($mode === 'tahunan') {
             </div>
         <?php endif; ?>
     </div>
+
+    <?php if ($mode === 'harian' && $teks_whatsapp !== null): ?>
+        <?php
+        $tautanWhatsApp = 'https://wa.me/?text=' . rawurlencode($teks_whatsapp);
+        $bolehBukaWhatsApp = strlen($tautanWhatsApp) <= 2000;
+        ?>
+        <section class="rounded-2xl border border-border bg-card p-space-lg shadow-card" aria-labelledby="judul-whatsapp">
+            <div class="flex flex-col gap-space-md sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 id="judul-whatsapp" class="text-headline-sm text-foreground">Salin laporan harian untuk WhatsApp</h2>
+                    <p class="mt-1 text-body-sm text-muted-foreground">Pratinjau ini hanya memuat nama, kelas, suhu, keluhan, obat, dan tindakan.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-space-sm">
+                    <button
+                        id="salin-laporan-whatsapp"
+                        type="button"
+                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+                        aria-controls="pratinjau-laporan-whatsapp"
+                    >
+                        <?= icon('clipboard', 'size-[18px]') ?>
+                        Salin untuk WhatsApp
+                    </button>
+                    <?php if ($bolehBukaWhatsApp): ?>
+                        <a
+                            href="<?= e($tautanWhatsApp) ?>"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-muted"
+                        >Buka WhatsApp</a>
+                    <?php endif; ?>
+                    <span id="status-salin-whatsapp" class="text-label-sm text-muted-foreground" role="status" aria-live="polite"></span>
+                </div>
+            </div>
+            <?php if (!$bolehBukaWhatsApp): ?>
+                <p class="mt-space-sm text-body-sm text-muted-foreground">Teks terlalu panjang untuk dibuka melalui tautan WhatsApp. Gunakan tombol salin.</p>
+            <?php endif; ?>
+            <label for="pratinjau-laporan-whatsapp" class="mt-space-md block text-label-sm font-medium text-muted-foreground">Pratinjau teks</label>
+            <textarea
+                id="pratinjau-laporan-whatsapp"
+                class="mt-space-2xs min-h-56 w-full rounded-[10px] border border-input bg-muted/40 p-space-md font-mono text-body-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                rows="12"
+                readonly
+                spellcheck="false"
+            ><?= e($teks_whatsapp) ?></textarea>
+        </section>
+        <script src="<?= e(asset('js/laporan-whatsapp.js')) ?>" defer></script>
+    <?php endif; ?>
 
     <!-- Pemilih periode -->
     <div class="flex flex-col gap-space-lg rounded-2xl border border-border bg-card p-space-lg shadow-card md:flex-row md:items-end md:justify-between">

@@ -241,7 +241,7 @@ final class Laporan
     private static function layanan(string $awal, string $akhir): array
     {
         $stmt = Database::pdo()->prepare(
-            'SELECT l.id, l.tanggal_layanan, l.keluhan, l.suhu, l.status,
+            'SELECT l.id, l.tanggal_layanan, l.created_at, l.keluhan, l.suhu, l.status,
                     l.keterangan_tindak_lanjut,
                     s.id AS siswa_id, s.nisn, s.nama, s.terverifikasi,
                     COALESCE(l.kelas_saat_itu, s.kelas) AS kelas,

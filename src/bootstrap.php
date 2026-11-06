@@ -18,6 +18,7 @@ require BASE_PATH . '/src/Chart.php';
 require BASE_PATH . '/src/Dashboard.php';
 require BASE_PATH . '/src/Analitik.php';
 require BASE_PATH . '/src/Laporan.php';
+require BASE_PATH . '/src/LaporanWhatsApp.php';
 require BASE_PATH . '/src/Ekspor.php';
 require BASE_PATH . '/src/Siswa.php';
 require BASE_PATH . '/src/Layanan.php';
