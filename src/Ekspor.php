@@ -206,10 +206,10 @@ final class Ekspor
             '   status           : KODE status (lihat daftar kode di bawah).',
             '',
             '2) layanan-obat-<periode>.csv - satu baris per pemberian obat.',
-            '   id_layanan, obat, dosis.',
+            '   id_layanan, tanggal_layanan, obat, dosis.',
             '',
             '3) layanan-tindakan-<periode>.csv - satu baris per tindakan.',
-            '   id_layanan, tindakan.',
+            '   id_layanan, tanggal_layanan, tindakan.',
             '',
             '4) pembatalan-<periode>.csv - satu baris per layanan yang DIBATALKAN.',
             '   Berkas lain hanya memuat layanan yang sah, jadi berkas inilah',
@@ -275,12 +275,13 @@ final class Ekspor
      */
     public static function csvObat(array $data): string
     {
-        $kolom = ['id_layanan', 'obat', 'dosis'];
+        $kolom = ['id_layanan', 'tanggal_layanan', 'obat', 'dosis'];
         $baris = [];
 
         foreach ($data['obat'] as $o) {
             $baris[] = [
                 self::formatIdLayanan($o['layanan_id']),
+                self::tanggalLayanan($o['tanggal_layanan'] ?? null, $o['layanan_id']),
                 (string) $o['nama'],
                 (string) ($o['dosis'] ?? ''),
             ];
@@ -294,12 +295,13 @@ final class Ekspor
      */
     public static function csvTindakan(array $data): string
     {
-        $kolom = ['id_layanan', 'tindakan'];
+        $kolom = ['id_layanan', 'tanggal_layanan', 'tindakan'];
         $baris = [];
 
         foreach ($data['tindakan'] as $t) {
             $baris[] = [
                 self::formatIdLayanan($t['layanan_id']),
+                self::tanggalLayanan($t['tanggal_layanan'] ?? null, $t['layanan_id']),
                 (string) $t['nama'],
             ];
         }
@@ -396,6 +398,19 @@ final class Ekspor
     private static function formatSiswaId(mixed $id): string
     {
         return 'S' . str_pad((string) (int) $id, 3, '0', STR_PAD_LEFT);
+    }
+
+    private static function tanggalLayanan(mixed $tanggal, mixed $idLayanan): string
+    {
+        if (!is_string($tanggal)
+            || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $tanggal) !== 1
+            || !checkdate((int) substr($tanggal, 5, 2), (int) substr($tanggal, 8, 2), (int) substr($tanggal, 0, 4))) {
+            throw new RuntimeException(
+                'Tanggal layanan kosong atau tidak valid pada relasi layanan ID ' . (string) $idLayanan . '.'
+            );
+        }
+
+        return $tanggal;
     }
 
     /** Teks kosong ditulis '-' khusus untuk lembar Excel. */
