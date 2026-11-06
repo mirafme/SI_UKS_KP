@@ -229,9 +229,8 @@ final class Laporan
     /**
      * Satu baris per kunjungan pada rentang tersebut.
      *
-     * Urutan: tanggal, lalu kelas, lalu nama - supaya berkas setahun tetap
-     * enak dibaca dan sejalan dengan lembar manual lama (dikelompokkan per
-     * kelas di dalam satu hari).
+     * Urutan: tanggal terbaru lebih dulu, lalu kelas dan nama di hari yang
+     * sama agar kunjungan terbaru mudah ditemukan.
      *
      * Kelas diambil dari `kelas_saat_itu` (kelas ketika layanan dicatat) dan
      * hanya jatuh ke `siswa.kelas` untuk baris lama yang belum punya salinan.
@@ -251,7 +250,7 @@ final class Laporan
                JOIN siswa s ON s.id = l.siswa_id
           LEFT JOIN kategori_keluhan k ON k.id = l.kategori_keluhan_id
               WHERE l.void = 0 AND l.tanggal_layanan BETWEEN ? AND ?
-              ORDER BY l.tanggal_layanan ASC, kelas ASC, s.nama ASC, l.id ASC'
+              ORDER BY l.tanggal_layanan DESC, kelas ASC, s.nama ASC, l.id DESC'
         );
         $stmt->execute([$awal, $akhir]);
 
