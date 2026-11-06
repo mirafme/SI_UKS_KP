@@ -175,6 +175,7 @@ function nav_items(): array
 {
     return [
         ['key' => 'dashboard',  'label' => 'Dashboard',              'path' => 'dashboard',     'icon' => 'dashboard', 'siap' => true],
+        ['key' => 'analitik',   'label' => 'Analitik',               'path' => 'dashboard/analitik', 'icon' => 'activity', 'siap' => true],
         ['key' => 'siswa',      'label' => 'Daftar Siswa',           'path' => 'siswa',         'icon' => 'users',     'siap' => true],
         ['key' => 'layanan',    'label' => 'Catat Layanan',          'path' => 'layanan/baru',  'icon' => 'pen',       'siap' => true],
         ['key' => 'verifikasi', 'label' => 'Verifikasi',             'path' => 'verifikasi',    'icon' => 'verified',  'siap' => true],

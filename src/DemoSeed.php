@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Data contoh (dummy) untuk demo dashboard.
+ * Data contoh (dummy) untuk demo dashboard dan halaman Analitik.
  *
  * Dipakai oleh tools/seed-demo.php dan tools/hapus-demo.php.
  *
@@ -12,11 +12,22 @@ declare(strict_types=1);
  *    bisa dibersihkan tanpa menyentuh data lain sama sekali.
  *  - Tabel `_seed_demo` sengaja di luar skema produk (sql/schema.sql) dan
  *    harus dibuang sebelum serah terima.
+ *  - Pembangkitnya deterministik: benih acak tetap, sehingga data demo yang
+ *    sama dihasilkan berulang kali. Tanggal bergeser mengikuti hari ini.
+ *  - Skrip menolak berjalan bila sudah ada layanan NON-demo, supaya data
+ *    sungguhan tidak tercampur tanpa disadari. Gunakan --izinkan-campur bila
+ *    memang ingin menambah data demo di samping data lain.
  */
 final class DemoSeed
 {
     /** Tabel pembukuan baris demo. */
     public const TABEL = '_seed_demo';
+
+    /** Panjang riwayat demo, dalam hari kalender (sekitar 13 bulan). */
+    private const PANJANG_HARI = 400;
+
+    /** Benih tetap: mengubah angka ini mengubah pola data demo. */
+    private const BENIH = 20261015;
 
     /**
      * Buat tabel pembukuan bila belum ada.
@@ -40,139 +51,21 @@ final class DemoSeed
     }
 
     /**
-     * Daftar layanan contoh.
+     * Rencana data contoh, dibangkitkan dari siswa & master yang ada.
      *
-     * `hari_lalu` 0 = hari ini, 13 = tiga belas hari sebelum hari ini.
-     * `suhu` = suhu tubuh dalam derajat Celsius, boleh null (tidak diukur).
-     * `tindakan` dan `obat` diisi NAMA master (bukan id), supaya aman kalau
-     * id master berubah. `kategori` juga diisi NAMA master `kategori_keluhan`.
+     * Dipakai mode --dry-run supaya jumlah dan rentangnya bisa diperiksa
+     * tanpa menyentuh basis data.
      *
      * @return list<array<string,mixed>>
      */
-    public static function entri(): array
+    public static function rencana(PDO $pdo): array
     {
-        return [
-            // --- Hari ini ---
-            [
-                'hari_lalu' => 0, 'nisn' => '0134407329', 'jam' => '08:15',
-                'keluhan' => 'Pusing dan lemas setelah upacara bendera',
-                'kategori' => 'Sakit kepala / pusing',
-                'suhu' => 36.8,
-                'status' => 'di_uks',
-                'keterangan' => 'Dikompres, istirahat 15 menit, sudah kembali ke kelas',
-                'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
-            ],
-            [
-                'hari_lalu' => 0, 'nisn' => '0141581685', 'jam' => '09:40',
-                'keluhan' => 'Terjatuh saat olahraga, lutut kanan lecet',
-                'kategori' => 'Luka / lecet / benturan',
-                'suhu' => 36.5,
-                'status' => 'di_kamar',
-                'keterangan' => 'Luka dibersihkan dan ditutup plester, diistirahatkan di kamar',
-                'tindakan' => ['P3K luka ringan'], 'obat' => [],
-            ],
-            [
-                'hari_lalu' => 0, 'nisn' => '0144439363', 'jam' => '10:20',
-                'keluhan' => 'Demam dan mual sejak pagi',
-                'kategori' => 'Demam',
-                'suhu' => 39.0,
-                'status' => 'dirujuk',
-                'keterangan' => 'Dirujuk ke puskesmas, orang tua sudah dihubungi',
-                'tindakan' => ['Kompres'], 'obat' => ['Paracetamol', 'Antasida'],
-            ],
+        $ref = self::siapkanAcuan($pdo);
 
-            // --- Riwayat 14 hari terakhir ---
-            [
-                'hari_lalu' => 1, 'nisn' => '3136031843', 'jam' => '09:10',
-                'keluhan' => 'Sakit kepala saat pelajaran',
-                'kategori' => 'Sakit kepala / pusing',
-                'suhu' => 37.8,
-                'status' => 'di_uks',
-                'keterangan' => 'Dikompres, kembali ke kelas',
-                'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
-            ],
-            [
-                'hari_lalu' => 1, 'nisn' => '0132127116', 'jam' => '11:30',
-                'keluhan' => 'Mual setelah makan siang',
-                'kategori' => 'Nyeri perut / mual',
-                'suhu' => 36.7,
-                'status' => 'di_uks',
-                'keterangan' => 'Diberi antasida, istirahat 10 menit',
-                'tindakan' => [], 'obat' => ['Antasida'],
-            ],
-            [
-                'hari_lalu' => 2, 'nisn' => '3149022584', 'jam' => '07:45',
-                'keluhan' => 'Tersandung di tangga, siku lecet',
-                'kategori' => 'Luka / lecet / benturan',
-                'suhu' => 36.6,
-                'status' => 'di_uks',
-                'keterangan' => 'Luka dibersihkan dan ditutup plester',
-                'tindakan' => ['P3K luka ringan'], 'obat' => [],
-            ],
-            [
-                'hari_lalu' => 3, 'nisn' => '0147311650', 'jam' => '10:05',
-                'keluhan' => 'Demam',
-                'kategori' => 'Demam',
-                'suhu' => 38.2,
-                'status' => 'di_kamar',
-                'keterangan' => 'Diistirahatkan di kamar, dipantau petugas',
-                'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
-            ],
-            [
-                'hari_lalu' => 4, 'nisn' => '3142303934', 'jam' => '08:50',
-                'keluhan' => 'Nyeri perut',
-                'kategori' => 'Nyeri perut / mual',
-                'suhu' => 36.8,
-                'status' => 'di_uks',
-                'keterangan' => 'Diberi antasida, keluhan berkurang',
-                'tindakan' => [], 'obat' => ['Antasida'],
-            ],
-            [
-                'hari_lalu' => 6, 'nisn' => '0149620270', 'jam' => '13:20',
-                'keluhan' => 'Terkilir saat olahraga',
-                'kategori' => 'Terkilir / nyeri otot',
-                'suhu' => null,
-                'status' => 'di_kamar',
-                'keterangan' => 'Dikompres, diistirahatkan di kamar',
-                'tindakan' => ['Kompres'], 'obat' => [],
-            ],
-            [
-                'hari_lalu' => 8, 'nisn' => '0147179359', 'jam' => '09:35',
-                'keluhan' => 'Pusing',
-                'kategori' => 'Sakit kepala / pusing',
-                'suhu' => 36.9,
-                'status' => 'di_uks',
-                'keterangan' => 'Dikompres, kembali ke kelas',
-                'tindakan' => ['Kompres'], 'obat' => [],
-            ],
-            [
-                'hari_lalu' => 9, 'nisn' => '0141172576', 'jam' => '07:55',
-                'keluhan' => 'Jatuh saat istirahat, lutut lecet',
-                'kategori' => 'Luka / lecet / benturan',
-                'suhu' => 36.6,
-                'status' => 'di_uks',
-                'keterangan' => 'Luka dibersihkan dan ditutup plester',
-                'tindakan' => ['P3K luka ringan'], 'obat' => [],
-            ],
-            [
-                'hari_lalu' => 11, 'nisn' => '0146442513', 'jam' => '11:15',
-                'keluhan' => 'Lemas dan demam',
-                'kategori' => 'Demam',
-                'suhu' => 38.7,
-                'status' => 'dirujuk',
-                'keterangan' => 'Dirujuk ke puskesmas, orang tua dihubungi',
-                'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
-            ],
-            [
-                'hari_lalu' => 13, 'nisn' => '3139596892', 'jam' => '08:25',
-                'keluhan' => 'Sakit perut',
-                'kategori' => 'Nyeri perut / mual',
-                'suhu' => 36.7,
-                'status' => 'di_uks',
-                'keterangan' => 'Diberi antasida, istirahat 15 menit',
-                'tindakan' => [], 'obat' => ['Antasida'],
-            ],
-        ];
+        return self::bangunEntri(
+            $ref['siswa'],
+            array_map('strval', array_keys($ref['kategori']))
+        );
     }
 
     /**
@@ -209,25 +102,54 @@ final class DemoSeed
     }
 
     /**
+     * Apakah masih ada baris demo di basis data.
+     */
+    public static function adaDataDemo(PDO $pdo): bool
+    {
+        if (!self::tabelAda($pdo)) {
+            return false;
+        }
+
+        return (int) $pdo->query('SELECT COUNT(*) FROM `' . self::TABEL . '`')->fetchColumn() > 0;
+    }
+
+    /**
      * Bersihkan lalu isi ulang data contoh.
      *
-     * @return array{dihapus:int,layanan:int,tindakan:int,obat:int,dilewati:list<string>}
+     * @return array{dihapus:int,layanan:int,tindakan:int,obat:int,void:int,dilewati:list<string>}
      */
-    public static function jalankan(PDO $pdo, bool $dryRun = false): array
+    public static function jalankan(PDO $pdo, bool $dryRun = false, bool $izinkanDataLain = false): array
     {
-        $hasil = ['dihapus' => 0, 'layanan' => 0, 'tindakan' => 0, 'obat' => 0, 'dilewati' => []];
+        $hasil = [
+            'dihapus'  => 0,
+            'layanan'  => 0,
+            'tindakan' => 0,
+            'obat'     => 0,
+            'void'     => 0,
+            'dilewati' => [],
+        ];
 
         if ($dryRun) {
-            // Mode uji: hanya periksa kecukupan data acuan.
-            self::siapkanAcuan($pdo, $hasil);
+            $entri = self::rencana($pdo);
+            $hasil['layanan'] = count($entri);
 
-            foreach (self::entri() as $entri) {
-                if (!isset($hasil['_siswa'][$entri['nisn']])) {
-                    $hasil['dilewati'][] = $entri['nisn'];
+            foreach ($entri as $baris) {
+                if (($baris['void'] ?? false) === true) {
+                    $hasil['void']++;
+                }
+                foreach ((array) $baris['tindakan'] as $_) {
+                    $hasil['tindakan']++;
+                }
+                foreach ((array) $baris['obat'] as $_) {
+                    $hasil['obat']++;
                 }
             }
 
             return $hasil;
+        }
+
+        if (!$izinkanDataLain) {
+            self::pastikanTidakMencampur($pdo);
         }
 
         self::pastikanTabel($pdo);
@@ -237,20 +159,25 @@ final class DemoSeed
         try {
             $hasil['dihapus'] = self::bersihkan($pdo);
 
-            $ref = self::siapkanAcuan($pdo, $hasil);
+            $ref = self::siapkanAcuan($pdo);
+            $entri = self::bangunEntri(
+                $ref['siswa'],
+                array_map('strval', array_keys($ref['kategori']))
+            );
 
             $insLayanan = $pdo->prepare(
                 'INSERT INTO `layanan`
-                   (`siswa_id`, `tanggal_layanan`, `keluhan`, `kategori_keluhan_id`,
-                    `suhu`, `status`, `keterangan_tindak_lanjut`, `dicatat_oleh`,
-                    `created_at`, `updated_at`)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                   (`siswa_id`, `tanggal_layanan`, `kelas_saat_itu`, `keluhan`,
+                    `kategori_keluhan_id`, `suhu`, `status`, `keterangan_tindak_lanjut`,
+                    `dicatat_oleh`, `created_at`, `updated_at`,
+                    `void`, `alasan_void`, `void_oleh`, `void_pada`)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $insTindakan = $pdo->prepare(
                 'INSERT INTO `layanan_tindakan` (`layanan_id`, `tindakan_id`) VALUES (?, ?)'
             );
             $insObat = $pdo->prepare(
-                'INSERT INTO `layanan_obat` (`layanan_id`, `obat_id`) VALUES (?, ?)'
+                'INSERT INTO `layanan_obat` (`layanan_id`, `obat_id`, `dosis`) VALUES (?, ?, ?)'
             );
             $insCatat = $pdo->prepare(
                 'INSERT INTO `' . self::TABEL . '` (`layanan_id`) VALUES (?)'
@@ -258,8 +185,8 @@ final class DemoSeed
 
             $hariIni = new DateTimeImmutable('today');
 
-            foreach (self::entri() as $entri) {
-                $nisn = (string) $entri['nisn'];
+            foreach ($entri as $baris) {
+                $nisn = (string) $baris['nisn'];
 
                 if (!isset($ref['siswa'][$nisn])) {
                     $hasil['dilewati'][] = $nisn;
@@ -267,38 +194,57 @@ final class DemoSeed
                 }
 
                 $tanggal = $hariIni
-                    ->modify('-' . (int) $entri['hari_lalu'] . ' day')
+                    ->modify('-' . (int) $baris['hari_lalu'] . ' day')
                     ->format('Y-m-d');
 
-                $waktu = $tanggal . ' ' . (string) $entri['jam'] . ':00';
+                $waktu = $tanggal . ' ' . (string) $baris['jam'] . ':00';
+                $void  = ($baris['void'] ?? false) === true;
+
+                $voidPada = null;
+                if ($void) {
+                    $voidPada = date('Y-m-d H:i:s', strtotime($waktu . ' +' . (2 + (int) $baris['void_jam']) . ' hours'));
+                }
 
                 $insLayanan->execute([
-                    $ref['siswa'][$nisn],
+                    $ref['siswa'][$nisn]['id'],
                     $tanggal,
-                    (string) $entri['keluhan'],
-                    $ref['kategori'][(string) $entri['kategori']] ?? null,
-                    $entri['suhu'] === null ? null : (float) $entri['suhu'],
-                    (string) $entri['status'],
-                    (string) $entri['keterangan'],
+                    $ref['siswa'][$nisn]['kelas'],
+                    (string) $baris['keluhan'],
+                    $baris['kategori'] !== null ? ($ref['kategori'][(string) $baris['kategori']] ?? null) : null,
+                    $baris['suhu'] === null ? null : (float) $baris['suhu'],
+                    (string) $baris['status'],
+                    (string) $baris['keterangan'],
                     $ref['petugas'],
                     $waktu,
                     $waktu,
+                    $void ? 1 : 0,
+                    $void ? (string) $baris['alasan_void'] : null,
+                    $void ? $ref['kepala'] : null,
+                    $voidPada,
                 ]);
 
                 $layananId = (int) $pdo->lastInsertId();
                 $insCatat->execute([$layananId]);
                 $hasil['layanan']++;
 
-                foreach ((array) $entri['tindakan'] as $nama) {
+                if ($void) {
+                    $hasil['void']++;
+                }
+
+                foreach ((array) $baris['tindakan'] as $nama) {
                     if (isset($ref['tindakan'][$nama])) {
                         $insTindakan->execute([$layananId, $ref['tindakan'][$nama]]);
                         $hasil['tindakan']++;
                     }
                 }
 
-                foreach ((array) $entri['obat'] as $nama) {
+                foreach ((array) $baris['obat'] as $nama) {
                     if (isset($ref['obat'][$nama])) {
-                        $insObat->execute([$layananId, $ref['obat'][$nama]]);
+                        $insObat->execute([
+                            $layananId,
+                            $ref['obat'][$nama],
+                            (string) ($ref['dosis'][$nama] ?? ''),
+                        ]);
                         $hasil['obat']++;
                     }
                 }
@@ -310,23 +256,56 @@ final class DemoSeed
             throw $e;
         }
 
-        unset($hasil['_siswa']);
-
         return $hasil;
     }
 
     /**
-     * Peta id acuan: siswa (per NISN), tindakan, obat, kategori keluhan, dan
-     * pengguna petugas.
-     *
-     * @param array<string,mixed> $hasil
-     * @return array{siswa:array<string,int>,tindakan:array<string,int>,obat:array<string,int>,kategori:array<string,int>,petugas:int}
+     * Tolak pencampuran data demo dengan layanan non-demo.
      */
-    private static function siapkanAcuan(PDO $pdo, array &$hasil): array
+    private static function pastikanTidakMencampur(PDO $pdo): void
+    {
+        if (self::tabelAda($pdo)) {
+            $jumlah = (int) $pdo->query(
+                'SELECT COUNT(*)
+                   FROM `layanan` l
+              LEFT JOIN `' . self::TABEL . '` d ON d.`layanan_id` = l.`id`
+                  WHERE d.`layanan_id` IS NULL'
+            )->fetchColumn();
+        } else {
+            $jumlah = (int) $pdo->query('SELECT COUNT(*) FROM `layanan`')->fetchColumn();
+        }
+
+        if ($jumlah > 0) {
+            throw new RuntimeException(
+                'Ditemukan ' . $jumlah . ' layanan non-demo di basis data. '
+                . 'Data demo tidak dijalankan supaya data sungguhan tidak tercampur. '
+                . 'Bila memang ingin mencampur, jalankan ulang dengan --izinkan-campur '
+                . 'atau kosongkan data layanan lebih dulu.'
+            );
+        }
+    }
+
+    /**
+     * Peta id acuan: siswa (per NISN), tindakan, obat, kategori, dan pengguna.
+     *
+     * @return array{
+     *     siswa:array<string,array{id:int,kelas:string}>,
+     *     tindakan:array<string,int>,
+     *     obat:array<string,int>,
+     *     dosis:array<string,string>,
+     *     kategori:array<string,int>,
+     *     petugas:int,
+     *     kepala:int
+     * }
+     */
+    private static function siapkanAcuan(PDO $pdo): array
     {
         $siswa = [];
-        foreach ($pdo->query('SELECT `id`, `nisn` FROM `siswa` WHERE `nisn` IS NOT NULL')->fetchAll() as $row) {
-            $siswa[(string) $row['nisn']] = (int) $row['id'];
+        foreach ($pdo->query('SELECT `id`, `nisn`, `kelas` FROM `siswa` WHERE `nisn` IS NOT NULL AND `status` = \'aktif\'')->fetchAll() as $row) {
+            $siswa[(string) $row['nisn']] = [
+                'id'    => (int) $row['id'],
+                'kelas' => (string) $row['kelas'],
+            ];
         }
 
         $tindakan = [];
@@ -334,9 +313,11 @@ final class DemoSeed
             $tindakan[(string) $row['nama']] = (int) $row['id'];
         }
 
-        $obat = [];
-        foreach ($pdo->query('SELECT `id`, `nama` FROM `obat` WHERE `aktif` = 1')->fetchAll() as $row) {
-            $obat[(string) $row['nama']] = (int) $row['id'];
+        $obat  = [];
+        $dosis = [];
+        foreach ($pdo->query('SELECT `id`, `nama`, `dosis` FROM `obat` WHERE `aktif` = 1')->fetchAll() as $row) {
+            $obat[(string) $row['nama']]  = (int) $row['id'];
+            $dosis[(string) $row['nama']] = (string) ($row['dosis'] ?? '');
         }
 
         $kategori = [];
@@ -345,23 +326,404 @@ final class DemoSeed
         }
 
         $petugas = (int) $pdo->query("SELECT `id` FROM `pengguna` WHERE `username` = 'petugas'")->fetchColumn();
+        $kepala  = (int) $pdo->query("SELECT `id` FROM `pengguna` WHERE `username` IN ('kepala', 'admin') ORDER BY `id` LIMIT 1")->fetchColumn();
 
         if ($petugas <= 0) {
             throw new RuntimeException("Pengguna dengan username 'petugas' tidak ditemukan.");
+        }
+
+        if ($kepala <= 0) {
+            $kepala = $petugas;
+        }
+
+        if ($siswa === []) {
+            throw new RuntimeException('Tidak ada siswa aktif dengan NISN. Jalankan impor siswa lebih dulu.');
         }
 
         if ($tindakan === [] || $obat === [] || $kategori === []) {
             throw new RuntimeException('Master tindakan/obat/kategori keluhan kosong. Jalankan seed master lebih dulu.');
         }
 
-        $hasil['_siswa'] = $siswa;
-
         return [
             'siswa'    => $siswa,
             'tindakan' => $tindakan,
             'obat'     => $obat,
+            'dosis'    => $dosis,
             'kategori' => $kategori,
             'petugas'  => $petugas,
+            'kepala'   => $kepala,
         ];
+    }
+
+    /**
+     * Bangun daftar entri demo.
+     *
+     * @param array<string,array{id:int,kelas:string}> $siswa
+     * @param list<string> $kategoriTersedia
+     * @return list<array<string,mixed>>
+     */
+    private static function bangunEntri(array $siswa, array $kategoriTersedia): array
+    {
+        if ($siswa === []) {
+            return [];
+        }
+
+        mt_srand(self::BENIH);
+
+        $daftarNisn = array_map('strval', array_keys($siswa));
+
+        $profil = self::profilKategori();
+        $profil = array_values(array_filter(
+            $profil,
+            static fn (array $p): bool => in_array($p['kategori'], $kategoriTersedia, true)
+        ));
+
+        if ($profil === []) {
+            return [];
+        }
+
+        // Sebagian siswa sengaja lebih sering datang, supaya analisis kunjungan
+        // berulang punya pola yang bisa dibaca - bukan acak merata. Kelompok
+        // sering dipilih berimbang per kelas agar perbandingan kelas tidak
+        // condong hanya karena undian.
+        $perKelas = [];
+        foreach ($siswa as $nisn => $data) {
+            $perKelas[(string) $data['kelas']][] = (string) $nisn;
+        }
+
+        $nisnSering = [];
+        foreach ($perKelas as $daftarKelas) {
+            shuffle($daftarKelas);
+            $ambil = max(4, (int) round(count($daftarKelas) * 0.30));
+            $nisnSering = array_merge($nisnSering, array_slice($daftarKelas, 0, $ambil));
+        }
+
+        $hariIni = new DateTimeImmutable('today');
+        $entri   = [];
+
+        for ($offset = self::PANJANG_HARI; $offset >= 0; $offset--) {
+            $tanggal = $hariIni->modify('-' . $offset . ' day');
+            $bobotHari = match ((int) $tanggal->format('N')) {
+                1 => 1.25,
+                2 => 1.10,
+                3 => 1.00,
+                4 => 1.00,
+                5 => 1.05,
+                6 => 0.75,
+                default => 0.60,
+            };
+
+            $bulan    = (int) $tanggal->format('n');
+            $musimHujan = in_array($bulan, [11, 12, 1, 2, 3, 4], true);
+            $musim    = $musimHujan ? 1.15 : 1.00;
+            $jitter   = 0.55 + self::acak() * 0.90;
+
+            $jumlah = (int) round(2.20 * $bobotHari * $musim * $jitter);
+            $jumlah = max(0, min(6, $jumlah));
+
+            // Hari ini selalu ada beberapa kunjungan, supaya dashboard
+            // operasional tidak tampak kosong saat demo.
+            if ($offset === 0) {
+                $jumlah = max(4, $jumlah);
+            }
+
+            for ($i = 0; $i < $jumlah; $i++) {
+                $nisn = self::acak() < 0.62
+                    ? $nisnSering[self::acakInt(0, count($nisnSering) - 1)]
+                    : $daftarNisn[self::acakInt(0, count($daftarNisn) - 1)];
+
+                $entri[] = self::buatEntri($nisn, $offset, $musimHujan, $profil);
+            }
+        }
+
+        return $entri;
+    }
+
+    /**
+     * Satu baris layanan demo yang konsisten dengan profil kategorinya.
+     *
+     * @param list<array<string,mixed>> $profil
+     * @return array<string,mixed>
+     */
+    private static function buatEntri(
+        string $nisn,
+        int $hariLalu,
+        bool $musimHujan,
+        array $profil
+    ): array {
+        $bobot = [];
+        foreach ($profil as $p) {
+            $nilai = (float) $p['bobot'];
+
+            $nilai *= match ($p['kategori']) {
+                'Demam'                    => $musimHujan ? 1.55 : 0.75,
+                'Batuk / pilek'            => $musimHujan ? 1.45 : 0.80,
+                'Sesak napas'              => $musimHujan ? 1.25 : 0.85,
+                'Alergi / gatal'           => $musimHujan ? 0.75 : 1.30,
+                'Luka / lecet / benturan'  => $musimHujan ? 0.95 : 1.15,
+                'Terkilir / nyeri otot'    => $musimHujan ? 0.95 : 1.10,
+                default                    => 1.00,
+            };
+
+            $bobot[] = $nilai * (0.80 + self::acak() * 0.40);
+        }
+
+        $pilih = self::pilihBobot($bobot);
+        $p     = $profil[$pilih];
+
+        $suhu = self::pilihSuhu((string) $p['kategori']);
+        $status = self::pilihStatus((string) $p['kategori']);
+        $jam = self::pilihJam();
+
+        $tindakan = [];
+        $obat     = [];
+
+        // Sekitar 15% kunjungan cukup dicatat keluhannya, tanpa tindakan/obat.
+        if (self::acak() >= 0.15) {
+            foreach ((array) $p['tindakan'] as $nama) {
+                if (self::acak() < 0.82) {
+                    $tindakan[] = $nama;
+                }
+            }
+            foreach ((array) $p['obat'] as $nama) {
+                if (self::acak() < 0.78) {
+                    $obat[] = $nama;
+                }
+            }
+        }
+
+        $kategori = (string) $p['kategori'];
+
+        // Sekitar 4% kunjungan belum diberi kategori - sengaja, supaya bagian
+        // mutu data di halaman Analitik punya contoh nyata.
+        $tanpaKategori = self::acak() < 0.04;
+        if ($tanpaKategori) {
+            $kategori = null;
+        }
+
+        $void = self::acak() < 0.02;
+
+        return [
+            'hari_lalu'    => $hariLalu,
+            'nisn'         => $nisn,
+            'jam'          => $jam,
+            'keluhan'      => self::pilihKeluhan($p),
+            'kategori'     => $kategori,
+            'suhu'         => $suhu,
+            'status'       => $status,
+            'keterangan'   => self::keterangan($status, $p),
+            'tindakan'     => array_values(array_unique($tindakan)),
+            'obat'         => array_values(array_unique($obat)),
+            'void'         => $void,
+            'void_jam'     => self::acakInt(1, 30),
+            'alasan_void'  => $void
+                ? ['Duplikat entri', 'Salah pilih siswa', 'Catatan uji dibatalkan'][self::acakInt(0, 2)]
+                : null,
+        ];
+    }
+
+    /**
+     * Profil tiap kategori: bobot, suhu, status, keluhan, obat, tindakan.
+     *
+     * Semua nama harus ada di master. Nama tindakan/obat yang tidak tersedia
+     * otomatis dilewati saat penyisipan.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private static function profilKategori(): array
+    {
+        static $profil = null;
+
+        if ($profil !== null) {
+            return $profil;
+        }
+
+        $profil = [
+            [
+                'kategori' => 'Demam', 'bobot' => 14,
+                'suhu' => [37.8, 39.6, 0.10], 'status' => ['di_kamar' => 45, 'dirujuk' => 20, 'di_uks' => 35],
+                'keluhan' => ['Demam sejak pagi', 'Badan panas dan lemas', 'Demam disertai menggigil', 'Panas naik turun sejak semalam'],
+                'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
+            ],
+            [
+                'kategori' => 'Batuk / pilek', 'bobot' => 16,
+                'suhu' => [36.4, 37.7, 0.45], 'status' => ['di_uks' => 78, 'di_kamar' => 18, 'dirujuk' => 4],
+                'keluhan' => ['Batuk berdahak sejak dua hari', 'Pilek dan bersin-bersin', 'Batuk kering saat malam', 'Tenggorokan gatal dan pilek'],
+                'tindakan' => [], 'obat' => ['Paracetamol'],
+            ],
+            [
+                'kategori' => 'Sakit kepala / pusing', 'bobot' => 12,
+                'suhu' => [36.4, 37.8, 0.35], 'status' => ['di_uks' => 82, 'di_kamar' => 15, 'dirujuk' => 3],
+                'keluhan' => ['Pusing setelah upacara', 'Sakit kepala sejak bangun', 'Kepala terasa berat', 'Pusing saat belajar'],
+                'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
+            ],
+            [
+                'kategori' => 'Nyeri perut / mual', 'bobot' => 14,
+                'suhu' => [36.4, 37.6, 0.40], 'status' => ['di_uks' => 76, 'di_kamar' => 20, 'dirujuk' => 4],
+                'keluhan' => ['Mual setelah makan', 'Nyeri perut bagian atas', 'Perut kembung dan mual', 'Sakit perut sejak pagi'],
+                'tindakan' => [], 'obat' => ['Antasida'],
+            ],
+            [
+                'kategori' => 'Luka / lecet / benturan', 'bobot' => 12,
+                'suhu' => [36.3, 37.2, 0.55], 'status' => ['di_uks' => 74, 'di_kamar' => 21, 'dirujuk' => 5],
+                'keluhan' => ['Terjatuh saat olahraga, lutut lecet', 'Tersandung di tangga, siku lecet', 'Luka kecil saat bermain', 'Benturan saat kegiatan luar'],
+                'tindakan' => ['P3K luka ringan'], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Terkilir / nyeri otot', 'bobot' => 8,
+                'suhu' => [36.3, 37.0, 0.60], 'status' => ['di_uks' => 42, 'di_kamar' => 53, 'dirujuk' => 5],
+                'keluhan' => ['Terkilir saat olahraga', 'Nyeri otot setelah kegiatan fisik', 'Pergelangan kaki terkilir', 'Punggung pegal setelah membersihkan'],
+                'tindakan' => ['Kompres'], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Lemas / pingsan', 'bobot' => 5,
+                'suhu' => [36.2, 37.4, 0.40], 'status' => ['di_uks' => 30, 'di_kamar' => 50, 'dirujuk' => 20],
+                'keluhan' => ['Lemas setelah kegiatan pagi', 'Hampir pingsan saat upacara', 'Badan lemas dan tidak bertenaga', 'Pusing lalu lemas'],
+                'tindakan' => ['Kompres'], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Sesak napas', 'bobot' => 3,
+                'suhu' => [36.5, 37.8, 0.30], 'status' => ['di_uks' => 10, 'di_kamar' => 30, 'dirujuk' => 60],
+                'keluhan' => ['Sesak napas saat olahraga', 'Napas pendek dan dada sesak', 'Mengi sejak malam', 'Sulit bernapas saat kegiatan luar'],
+                'tindakan' => [], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Alergi / gatal', 'bobot' => 6,
+                'suhu' => [36.4, 37.4, 0.50], 'status' => ['di_uks' => 86, 'di_kamar' => 11, 'dirujuk' => 3],
+                'keluhan' => ['Gatal dan ruam di lengan', 'Alergi setelah makan', 'Kulit gatal sejak malam', 'Bentol merah di leher'],
+                'tindakan' => [], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Sakit gigi / mulut', 'bobot' => 4,
+                'suhu' => [36.5, 38.0, 0.35], 'status' => ['di_uks' => 74, 'di_kamar' => 18, 'dirujuk' => 8],
+                'keluhan' => ['Sakit gigi sejak semalam', 'Gusi bengkak dan nyeri', 'Sariawan menyulitkan makan', 'Nyeri rahang saat mengunyah'],
+                'tindakan' => [], 'obat' => ['Paracetamol'],
+            ],
+            [
+                'kategori' => 'Lain-lain', 'bobot' => 6,
+                'suhu' => [36.3, 37.8, 0.50], 'status' => ['di_uks' => 68, 'di_kamar' => 22, 'dirujuk' => 10],
+                'keluhan' => ['Keluhan ringan, perlu istirahat', 'Tidak enak badan sejak pagi', 'Mata perih dan berair', 'Keluhan lain saat kegiatan'],
+                'tindakan' => [], 'obat' => [],
+            ],
+        ];
+
+        return $profil;
+    }
+
+    /**
+     * @param list<float> $bobot
+     */
+    private static function pilihBobot(array $bobot): int
+    {
+        $total = array_sum($bobot);
+        $titik = self::acak() * $total;
+
+        foreach ($bobot as $index => $nilai) {
+            $titik -= $nilai;
+            if ($titik <= 0) {
+                return $index;
+            }
+        }
+
+        return count($bobot) - 1;
+    }
+
+    /**
+     * @param array{0:float,1:float,2:float} $aturan [min, max, peluang kosong]
+     */
+    private static function pilihSuhu(string $kategori): ?float
+    {
+        foreach (self::profilKategori() as $p) {
+            if ($p['kategori'] !== $kategori) {
+                continue;
+            }
+
+            [$min, $max, $kosong] = $p['suhu'];
+
+            if (self::acak() < $kosong) {
+                return null;
+            }
+
+            return round($min + self::acak() * ($max - $min), 1);
+        }
+
+        return round(36.2 + self::acak() * 1.6, 1);
+    }
+
+    /**
+     * @param array<string,int> $aturan
+     */
+    private static function pilihStatus(string $kategori): string
+    {
+        foreach (self::profilKategori() as $p) {
+            if ($p['kategori'] !== $kategori) {
+                continue;
+            }
+
+            $nama = array_keys($p['status']);
+            $bobot = array_values($p['status']);
+
+            return (string) $nama[self::pilihBobot(array_map('floatval', $bobot))];
+        }
+
+        return 'di_uks';
+    }
+
+    /**
+     * @param array<string,mixed> $p
+     */
+    private static function pilihKeluhan(array $p): string
+    {
+        $daftar = (array) $p['keluhan'];
+
+        return (string) $daftar[self::acakInt(0, count($daftar) - 1)];
+    }
+
+    /**
+     * @param array<string,mixed> $p
+     */
+    private static function keterangan(string $status, array $p): string
+    {
+        if ($status === 'dirujuk') {
+            return 'Dirujuk ke puskesmas, orang tua sudah dihubungi';
+        }
+
+        if ($status === 'di_kamar') {
+            return 'Diistirahatkan di kamar, dipantau petugas UKS';
+        }
+
+        $pilihan = [
+            'Dikompres, istirahat 15 menit, sudah kembali ke kelas',
+            'Keluhan berkurang setelah istirahat, kembali ke kelas',
+            'Diberi penanganan ringan, siswa kembali ke kelas',
+            'Diobservasi sebentar di UKS, lalu kembali ke kelas',
+        ];
+
+        return $pilihan[self::acakInt(0, count($pilihan) - 1)];
+    }
+
+    /**
+     * Jam pencatatan (bukan jam kunjungan - kolom itu tidak ada di skema).
+     */
+    private static function pilihJam(): string
+    {
+        $menit = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+
+        // Lebih padat pada jam istirahat dan setelah kegiatan pagi.
+        $jam = self::acak() < 0.65
+            ? self::acakInt(7, 11)
+            : self::acakInt(12, 15);
+
+        return sprintf('%02d:%02d', $jam, $menit[self::acakInt(0, count($menit) - 1)]);
+    }
+
+    private static function acak(): float
+    {
+        return mt_rand() / mt_getrandmax();
+    }
+
+    private static function acakInt(int $min, int $max): int
+    {
+        return mt_rand($min, $max);
     }
 }

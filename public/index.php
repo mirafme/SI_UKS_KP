@@ -1134,6 +1134,23 @@ switch ($path) {
         ]);
         break;
 
+    case '/dashboard/analitik':
+        if (!Auth::check()) {
+            flash('Silakan masuk terlebih dahulu.');
+            redirect('/');
+        }
+        render_app('analitik/index', [
+            'title'  => 'Analitik | ' . config('app_name'),
+            'user'   => Auth::user(),
+            'active' => 'analitik',
+            'data'   => Analitik::all($_GET['periode'] ?? null, [
+                'kategori' => $_GET['kategori'] ?? '',
+                'kelas'    => $_GET['kelas'] ?? '',
+                'status'   => $_GET['status'] ?? '',
+            ]),
+        ]);
+        break;
+
     default:
         http_response_code(404);
         render('errors/404', ['title' => 'Halaman tidak ditemukan | ' . config('app_name')]);

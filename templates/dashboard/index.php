@@ -76,12 +76,20 @@ $kartu = [
                 Selamat datang, <?= e($user['nama'] ?? 'Pengguna') ?> - <?= e(Auth::roleLabel()) ?> <?= e((string) config('school_name')) ?>
             </p>
         </div>
-        <a href="<?= e(base_url('layanan/baru')) ?>"
-            class="inline-flex h-[42px] shrink-0 items-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
-        >
-            <?= icon('plus', 'size-[19px]') ?>
-            <span>Catat Layanan Baru</span>
-        </a>
+        <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center">
+            <a href="<?= e(base_url('dashboard/analitik')) ?>"
+                class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-foreground transition-colors duration-200 hover:bg-muted"
+            >
+                <?= icon('activity', 'size-[19px]') ?>
+                <span>Lihat Analitik</span>
+            </a>
+            <a href="<?= e(base_url('layanan/baru')) ?>"
+                class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
+            >
+                <?= icon('plus', 'size-[19px]') ?>
+                <span>Catat Layanan Baru</span>
+            </a>
+        </div>
     </div>
 
     <!-- Kartu KPI -->
