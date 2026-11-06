@@ -19,81 +19,382 @@ declare(strict_types=1);
  */
 final class Analitik
 {
-    /** Periode bawaan: 90 hari terakhir. */
-    public const PERIODE_BAWAAN = '90';
+    /** Jenis periode bawaan. */
+    public const JENIS_BAWAAN = 'bulan';
 
-    /** Pilihan periode yang diizinkan. Nilai lain jatuh ke bawaan. */
-    public const PILIHAN = ['30', '90', '365', 'semua'];
+    /** Jenis periode yang diizinkan. Nilai lain jatuh ke bawaan. */
+    public const JENIS = ['bulan', 'semester', 'tahun'];
 
     /** Di bawah jumlah ini, arah tren/persentase tidak disimpulkan. */
     private const AMBANG_SAMPEL = 20;
 
     /**
-     * Menerjemahkan parameter URL menjadi rentang tanggal.
+     * Menerjemahkan pilihan jenis + nilai periode menjadi rentang tanggal.
      *
-     * @return array{
-     *     kunci:string,label:string,awal:string,akhir:string,hari:int,
-     *     pembanding:array{awal:string,akhir:string}|null
-     * }
+     * Jenis dan nilai:
+     *   * `bulan`    -> `YYYY-MM`, mis. `2026-10`;
+     *   * `semester` -> `YYYY-ganjil` / `YYYY-genap`;
+     *   * `tahun`    -> `YYYY`.
+     *
+     * Semester mengikuti kalender sekolah: Ganjil Juli-Desember, Genap
+     * Januari-Juni. Tahun ajaran ditulis `2026/2027`.
+     *
+     * @return array<string,mixed>
      */
-    public static function periode(?string $kunci): array
+    public static function periode(?string $jenis = null, ?string $nilai = null): array
     {
-        $kunci = in_array((string) $kunci, self::PILIHAN, true)
-            ? (string) $kunci
-            : self::PERIODE_BAWAAN;
+        $jenis = in_array((string) $jenis, self::JENIS, true)
+            ? (string) $jenis
+            : self::JENIS_BAWAAN;
 
         $hariIni = date('Y-m-d');
+        $rentang = self::rentangData();
+        $opsi    = self::opsiNilai($jenis, $rentang['awal'], $hariIni);
+        $sah     = array_column($opsi, 'nilai');
 
-        if ($kunci === 'semua') {
-            $awal = self::teks(
-                'SELECT MIN(tanggal_layanan) FROM layanan WHERE void = 0'
-            ) ?? $hariIni;
+        if ($nilai === null || !in_array((string) $nilai, $sah, true)) {
+            $nilai = self::nilaiBawaan($jenis, $rentang['akhir'], $hariIni);
+        }
 
-            return [
-                'kunci'       => 'semua',
-                'label'       => 'Semua data',
-                'awal'        => $awal,
-                'akhir'       => $hariIni,
-                'hari'        => self::selisihHari($awal, $hariIni),
-                'pembanding'  => null,
+        $nilai  = (string) $nilai;
+        $detail = self::detailPeriode($jenis, $nilai);
+
+        // Cadangan terakhir: opsi teratas. Seharusnya tidak pernah terjadi.
+        if ($detail === null && $opsi !== []) {
+            $nilai  = (string) $opsi[0]['nilai'];
+            $detail = self::detailPeriode($jenis, $nilai);
+        }
+
+        $detail ??= self::detailPeriode(self::JENIS_BAWAAN, date('Y-m')) ?? [
+            'awal'        => $hariIni,
+            'akhir_alami' => $hariIni,
+            'label'       => 'Periode',
+        ];
+
+        $berjalan = $detail['akhir_alami'] > $hariIni;
+        $akhir    = $berjalan ? $hariIni : $detail['akhir_alami'];
+
+        $pembanding   = null;
+        $nilaiSebelum = self::sebelumnya($jenis, $nilai);
+
+        if ($nilaiSebelum !== null) {
+            $detailSebelum = self::detailPeriode($jenis, $nilaiSebelum);
+
+            if ($detailSebelum !== null) {
+                /*
+                 | Pembanding hanya sah bila seluruh rentangnya tercakup data.
+                 | Contoh: pada data 13 bulan, Semester Genap 2025/2026 punya
+                 | pembanding Ganjil 2025/2026 yang baru terisi sebagian.
+                 */
+                $lengkap = $rentang['awal'] !== null
+                    && $rentang['akhir'] !== null
+                    && $detailSebelum['awal'] >= $rentang['awal']
+                    && $detailSebelum['akhir_alami'] <= $rentang['akhir'];
+
+                $pembanding = [
+                    'nilai'      => $nilaiSebelum,
+                    'label'      => $detailSebelum['label'],
+                    'awal'       => $detailSebelum['awal'],
+                    'akhir'      => $detailSebelum['akhir_alami'],
+                    'lengkap'    => $lengkap,
+                    'data_awal'  => $rentang['awal'],
+                    'data_akhir' => $rentang['akhir'],
+                ];
+            }
+        }
+
+        return [
+            'jenis'       => $jenis,
+            'nilai'       => $nilai,
+            'label'       => $detail['label'],
+            'awal'        => $detail['awal'],
+            'akhir'       => $akhir,
+            'akhir_alami' => $detail['akhir_alami'],
+            'hari'        => self::selisihHari($detail['awal'], $akhir),
+            'berjalan'    => $berjalan,
+            'pembanding'  => $pembanding,
+        ];
+    }
+
+    /**
+     * Pilihan dropdown jenis dan nilai periode.
+     *
+     * Daftar nilai mengikuti jenis yang dipilih dan hanya memuat periode yang
+     * masuk akal untuk data yang ada (dari bulan/tahun data pertama sampai
+     * periode berjalan sekarang).
+     *
+     * @return array{
+     *     jenis:list<array{nilai:string,label:string}>,
+     *     nilai:list<array{nilai:string,label:string,berjalan:bool}>
+     * }
+     */
+    public static function opsiPeriode(?array $periode = null): array
+    {
+        $periode = $periode ?? self::periode();
+        $rentang = self::rentangData();
+
+        return [
+            'jenis' => [
+                ['nilai' => 'bulan', 'label' => 'Bulan'],
+                ['nilai' => 'semester', 'label' => 'Semester'],
+                ['nilai' => 'tahun', 'label' => 'Tahun'],
+            ],
+            'nilai' => self::opsiNilai(
+                (string) $periode['jenis'],
+                $rentang['awal'],
+                date('Y-m-d')
+            ),
+        ];
+    }
+
+    /**
+     * Rentang tanggal data sah yang tersedia.
+     *
+     * @return array{awal:?string,akhir:?string}
+     */
+    private static function rentangData(): array
+    {
+        $baris = Database::pdo()->query(
+            'SELECT MIN(tanggal_layanan) AS awal, MAX(tanggal_layanan) AS akhir
+               FROM layanan
+              WHERE void = 0'
+        )->fetch() ?: [];
+
+        return [
+            'awal'  => isset($baris['awal']) && $baris['awal'] !== null ? (string) $baris['awal'] : null,
+            'akhir' => isset($baris['akhir']) && $baris['akhir'] !== null ? (string) $baris['akhir'] : null,
+        ];
+    }
+
+    /**
+     * Nilai periode bawaan: periode lengkap terakhir yang memuat data terakhir;
+     * bila periode berjalan belum selesai, mundur satu periode.
+     */
+    private static function nilaiBawaan(string $jenis, ?string $acuan, string $hariIni): string
+    {
+        $acuan = $acuan ?? $hariIni;
+
+        if ($jenis === 'bulan') {
+            $nilai  = date('Y-m', strtotime($acuan));
+            $detail = self::detailPeriode('bulan', $nilai);
+
+            if ($detail !== null && $detail['akhir_alami'] > $hariIni) {
+                $nilai = date('Y-m', strtotime($nilai . '-01 -1 month'));
+            }
+
+            return $nilai;
+        }
+
+        if ($jenis === 'semester') {
+            $nilai  = self::semesterDariTanggal($acuan);
+            $detail = self::detailPeriode('semester', $nilai);
+
+            if ($detail !== null && $detail['akhir_alami'] > $hariIni) {
+                $nilai = (string) self::sebelumnya('semester', $nilai);
+            }
+
+            return $nilai;
+        }
+
+        $tahun = (int) date('Y', strtotime($acuan));
+
+        if ($tahun . '-12-31' > $hariIni) {
+            $tahun--;
+        }
+
+        return (string) $tahun;
+    }
+
+    /**
+     * Daftar nilai periode untuk satu jenis, terbaru lebih dulu.
+     *
+     * @return list<array{nilai:string,label:string,berjalan:bool}>
+     */
+    private static function opsiNilai(string $jenis, ?string $awalData, string $hariIni): array
+    {
+        $daftar = [];
+
+        if ($jenis === 'bulan') {
+            $selesai = (int) strtotime(date('Y-m-01', strtotime($hariIni)));
+            $mulai   = $awalData !== null
+                ? (int) strtotime(date('Y-m-01', strtotime($awalData)))
+                : (int) strtotime(date('Y-m-01', strtotime($hariIni . ' -1 month')));
+
+            if ($mulai > $selesai) {
+                $mulai = $selesai;
+            }
+
+            for ($cursor = $selesai; $cursor >= $mulai; $cursor = (int) strtotime('-1 month', $cursor)) {
+                $nilai  = date('Y-m', $cursor);
+                $detail = self::detailPeriode('bulan', $nilai);
+
+                if ($detail === null) {
+                    continue;
+                }
+
+                $berjalan = $detail['akhir_alami'] > $hariIni;
+                $daftar[] = [
+                    'nilai'    => $nilai,
+                    'label'    => $detail['label'] . ($berjalan ? ' (berjalan)' : ''),
+                    'berjalan' => $berjalan,
+                ];
+            }
+
+            return $daftar;
+        }
+
+        if ($jenis === 'semester') {
+            $selesai = self::semesterDariTanggal($hariIni);
+            $mulai   = $awalData !== null
+                ? self::semesterDariTanggal($awalData)
+                : (string) self::sebelumnya('semester', $selesai);
+
+            $cursor = $selesai;
+            for ($i = 0; $i < 200; $i++) {
+                $detail = self::detailPeriode('semester', $cursor);
+
+                if ($detail === null) {
+                    break;
+                }
+
+                $berjalan = $detail['akhir_alami'] > $hariIni;
+                $daftar[] = [
+                    'nilai'    => $cursor,
+                    'label'    => $detail['label'] . ($berjalan ? ' (berjalan)' : ''),
+                    'berjalan' => $berjalan,
+                ];
+
+                if ($cursor === $mulai) {
+                    break;
+                }
+
+                $cursor = (string) self::sebelumnya('semester', $cursor);
+            }
+
+            return $daftar;
+        }
+
+        $selesai = (int) date('Y', strtotime($hariIni));
+        $mulai   = $awalData !== null ? (int) date('Y', strtotime($awalData)) : $selesai - 1;
+
+        if ($mulai > $selesai) {
+            $mulai = $selesai;
+        }
+
+        for ($tahun = $selesai; $tahun >= $mulai; $tahun--) {
+            $detail = self::detailPeriode('tahun', (string) $tahun);
+
+            if ($detail === null) {
+                continue;
+            }
+
+            $berjalan = $detail['akhir_alami'] > $hariIni;
+            $daftar[] = [
+                'nilai'    => (string) $tahun,
+                'label'    => $detail['label'] . ($berjalan ? ' (berjalan)' : ''),
+                'berjalan' => $berjalan,
             ];
         }
 
-        $jumlahHari = (int) $kunci;
-        $awal       = date('Y-m-d', strtotime('-' . ($jumlahHari - 1) . ' days'));
-        $akhir      = $hariIni;
+        return $daftar;
+    }
 
-        $akhirPembanding  = date('Y-m-d', strtotime($awal . ' -1 day'));
-        $awalPembanding   = date('Y-m-d', strtotime($akhirPembanding . ' -' . ($jumlahHari - 1) . ' days'));
+    private static function semesterDariTanggal(string $tanggal): string
+    {
+        $waktu = (int) strtotime($tanggal);
+        $tahun = (int) date('Y', $waktu);
+        $bulan = (int) date('n', $waktu);
 
-        /*
-         | Pembanding hanya sah bila rentangnya tercakup penuh oleh data.
-         | Contoh: pada data 13 bulan, pilihan 12 bulan punya pembanding
-         | 12 bulan sebelumnya yang baru terisi sebagian. Tanpa penjagaan ini,
-         | kenaikan akan terlihat ratusan persen padahal itu artefak cakupan.
-         */
-        $dataAwal = self::teks('SELECT MIN(tanggal_layanan) FROM layanan WHERE void = 0');
-        $lengkap  = $dataAwal !== null && $awal >= $dataAwal && $awalPembanding >= $dataAwal;
+        return $bulan >= 7 ? $tahun . '-ganjil' : $tahun . '-genap';
+    }
 
-        $label = match ($kunci) {
-            '30'  => '30 hari terakhir',
-            '365' => '12 bulan terakhir',
-            default => '90 hari terakhir',
-        };
+    private static function sebelumnya(string $jenis, string $nilai): ?string
+    {
+        if ($jenis === 'bulan') {
+            $waktu = strtotime($nilai . '-01');
 
-        return [
-            'kunci'      => $kunci,
-            'label'      => $label,
-            'awal'       => $awal,
-            'akhir'      => $akhir,
-            'hari'       => $jumlahHari,
-            'pembanding' => [
-                'awal'      => $awalPembanding,
-                'akhir'     => $akhirPembanding,
-                'lengkap'   => $lengkap,
-                'data_awal' => $dataAwal,
-            ],
-        ];
+            return $waktu === false ? null : date('Y-m', strtotime('-1 month', $waktu));
+        }
+
+        if ($jenis === 'tahun') {
+            return ctype_digit($nilai) ? (string) ((int) $nilai - 1) : null;
+        }
+
+        if ($jenis === 'semester' && preg_match('/^(\d{4})-(ganjil|genap)$/', $nilai, $cocok)) {
+            $tahun = (int) $cocok[1];
+
+            return $cocok[2] === 'ganjil'
+                ? $tahun . '-genap'
+                : ($tahun - 1) . '-ganjil';
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{awal:string,akhir_alami:string,label:string}|null
+     */
+    private static function detailPeriode(string $jenis, string $nilai): ?array
+    {
+        if ($jenis === 'bulan') {
+            if (!preg_match('/^(\d{4})-(\d{2})$/', $nilai, $cocok)) {
+                return null;
+            }
+
+            $tahun = (int) $cocok[1];
+            $bulan = (int) $cocok[2];
+
+            if ($bulan < 1 || $bulan > 12) {
+                return null;
+            }
+
+            $awal = sprintf('%04d-%02d-01', $tahun, $bulan);
+            [$panjang] = nama_bulan();
+
+            return [
+                'awal'        => $awal,
+                'akhir_alami' => date('Y-m-t', (int) strtotime($awal)),
+                'label'       => $panjang[$bulan - 1] . ' ' . $tahun,
+            ];
+        }
+
+        if ($jenis === 'semester') {
+            if (!preg_match('/^(\d{4})-(ganjil|genap)$/', $nilai, $cocok)) {
+                return null;
+            }
+
+            $tahun = (int) $cocok[1];
+
+            if ($cocok[2] === 'ganjil') {
+                return [
+                    'awal'        => sprintf('%04d-07-01', $tahun),
+                    'akhir_alami' => sprintf('%04d-12-31', $tahun),
+                    'label'       => 'Semester Ganjil ' . $tahun . '/' . ($tahun + 1),
+                ];
+            }
+
+            return [
+                'awal'        => sprintf('%04d-01-01', $tahun),
+                'akhir_alami' => sprintf('%04d-06-30', $tahun),
+                'label'       => 'Semester Genap ' . ($tahun - 1) . '/' . $tahun,
+            ];
+        }
+
+        if ($jenis === 'tahun' && preg_match('/^\d{4}$/', $nilai)) {
+            $tahun = (int) $nilai;
+
+            if ($tahun < 1900 || $tahun > 2200) {
+                return null;
+            }
+
+            return [
+                'awal'        => $tahun . '-01-01',
+                'akhir_alami' => $tahun . '-12-31',
+                'label'       => 'Tahun ' . $tahun,
+            ];
+        }
+
+        return null;
     }
 
     /**
@@ -101,21 +402,28 @@ final class Analitik
      *
      * @return array<string,mixed>
      */
-    public static function all(?string $kunci = null, array $filters = []): array
+    public static function all(?string $jenis = null, ?string $nilai = null, array $filters = []): array
     {
-        $periode = self::periode($kunci);
+        $periode = self::periode($jenis, $nilai);
         $filters = self::normaliseFilters($filters);
 
         $ringkas = self::ringkas($periode['awal'], $periode['akhir'], $periode['hari'], $filters);
         $pembanding = null;
 
         if ($periode['pembanding'] !== null) {
+            $hariPembanding = self::selisihHari(
+                (string) $periode['pembanding']['awal'],
+                (string) $periode['pembanding']['akhir']
+            );
+
             $pembanding = self::ringkas(
                 $periode['pembanding']['awal'],
                 $periode['pembanding']['akhir'],
-                $periode['hari'],
+                $hariPembanding,
                 $filters
             );
+            $pembanding['nilai']     = $periode['pembanding']['nilai'];
+            $pembanding['label']     = $periode['pembanding']['label'];
             $pembanding['awal']      = $periode['pembanding']['awal'];
             $pembanding['akhir']     = $periode['pembanding']['akhir'];
             $pembanding['lengkap']   = (bool) $periode['pembanding']['lengkap'];
@@ -129,11 +437,17 @@ final class Analitik
         $obat      = self::obat($periode['awal'], $periode['akhir'], $filters);
         $tindakan  = self::tindakan($periode['awal'], $periode['akhir'], $filters);
         $profil    = self::profilHari($periode['awal'], $periode['akhir'], $filters);
-        $tren      = self::tren($periode['awal'], $periode['akhir'], $periode['hari'], $filters);
+        $tren      = self::tren(
+            $periode['awal'],
+            $periode['akhir'],
+            $periode['jenis'] === 'bulan' ? 'harian' : 'bulanan',
+            $filters
+        );
         $mutu      = self::mutu($periode, $ringkas, $filters);
 
         return [
             'periode'    => $periode,
+            'periode_opsi' => self::opsiPeriode($periode),
             'ringkas'    => $ringkas,
             'pembanding' => $pembanding,
             'tren'       => $tren,
@@ -147,7 +461,7 @@ final class Analitik
             'mutu'       => $mutu,
             'filters'    => $filters,
             'filter_options' => self::filterOptions(),
-            'insight'    => self::insight($ringkas, $pembanding, $kategori, $profil, $berulang),
+            'insight'    => self::insight($periode, $ringkas, $pembanding, $kategori, $profil, $berulang),
             'demo'       => self::adaDataDemo(),
         ];
     }
@@ -264,17 +578,15 @@ final class Analitik
     }
 
     /**
-     * Tren kunjungan dengan butir waktu adaptif.
+     * Tren kunjungan dengan butir waktu mengikuti jenis periode.
      *
-     * 30 hari -> harian, 90 hari -> mingguan, 12 bulan/semua -> bulanan.
-     * Tujuannya agar grafik tetap terbaca tanpa memaksa 365 batang. Butir
-     * mingguan adalah blok 7 hari mulai tanggal awal periode (bukan Senin-
-     * Minggu), dan butir pertama/terakhir yang belum penuh ditandai
-     * `sebagian` lalu dikeluarkan dari rata-rata.
+     * Bulan -> harian; semester/tahun -> bulanan. Tujuannya agar grafik tetap
+     * terbaca tanpa memaksa ratusan batang. Butir pertama/terakhir yang belum
+     * penuh ditandai `sebagian` lalu dikeluarkan dari rata-rata.
      *
      * @return array<string,mixed>
      */
-    private static function tren(string $awal, string $akhir, int $hari, array $filters = []): array
+    private static function tren(string $awal, string $akhir, string $mode, array $filters = []): array
     {
         $params = [$awal, $akhir];
         $where = self::filterSql($filters, $params);
@@ -292,12 +604,11 @@ final class Analitik
             $perTanggal[(string) $baris['tanggal']] = (int) $baris['jumlah'];
         }
 
-        $mode = $hari <= 35 ? 'harian' : ($hari <= 180 ? 'mingguan' : 'bulanan');
-
         $butir  = [];
         $awalTs = (int) strtotime($awal);
         $batas  = (int) strtotime($akhir);
         $cursor = $awalTs;
+        $hariIni = date('Y-m-d');
 
         while ($cursor <= $batas) {
             $tanggal = date('Y-m-d', $cursor);
@@ -306,22 +617,8 @@ final class Analitik
                 $kunci = $tanggal;
                 $label = format_tanggal_id($tanggal, 'hari_bulan');
                 $judul = format_tanggal_id($tanggal, 'short');
-                $sebagian = false;
-            } elseif ($mode === 'mingguan') {
-                /*
-                 | Butir mingguan dihitung sebagai blok 7 hari mulai tanggal
-                 | awal periode, bukan mengikuti Senin-Minggu. Dengan begitu
-                 | semua butir (kecuali yang terakhir) punya panjang sama dan
-                 | tinggi batangnya bisa dibandingkan tanpa jebakan.
-                 */
-                $selisih   = (int) floor(($cursor - $awalTs) / 86400);
-                $mulaiTs   = $awalTs + intdiv($selisih, 7) * 7 * 86400;
-                $selesaiTs = min($batas, $mulaiTs + (6 * 86400));
-                $kunci     = date('Y-m-d', $mulaiTs);
-                $label     = format_tanggal_id(date('Y-m-d', $mulaiTs), 'hari_bulan')
-                    . '–' . format_tanggal_id(date('Y-m-d', $selesaiTs), 'hari_bulan');
-                $judul     = 'Minggu ' . $label;
-                $sebagian  = ($selesaiTs - $mulaiTs) < (6 * 86400);
+                // Hari berjalan belum selesai, jadi tidak ikut rata-rata.
+                $sebagian = $tanggal === $hariIni;
             } else {
                 $kunci = date('Y-m', $cursor);
                 [$panjang] = nama_bulan();
@@ -896,8 +1193,10 @@ final class Analitik
     /**
      * Kesimpulan berbasis aturan: kesimpulan -> bukti -> implikasi.
      *
-     * Tidak ada klaim arah/persentase bila salah satu periode terlalu kecil.
+     * Tidak ada klaim arah/persentase bila periode masih berjalan, pembanding
+     * belum tercakup penuh, atau salah satu periode terlalu kecil.
      *
+     * @param array<string,mixed>      $periode
      * @param array<string,mixed>      $ringkas
      * @param array<string,mixed>|null $pembanding
      * @param array<string,mixed>      $kategori
@@ -906,29 +1205,39 @@ final class Analitik
      * @return list<array<string,string>>
      */
     private static function insight(
+        array $periode,
         array $ringkas,
         ?array $pembanding,
         array $kategori,
         array $profil,
         array $berulang
     ): array {
-        $daftar = [];
-        $total  = (int) $ringkas['total'];
+        $daftar   = [];
+        $total    = (int) $ringkas['total'];
+        $berjalan = (bool) ($periode['berjalan'] ?? false);
+        $lengkap  = $pembanding !== null && ($pembanding['lengkap'] ?? false) === true;
+
+        /*
+         | Arah memakai rata-rata harian, bukan total, karena bulan dan semester
+         | bisa berbeda panjang. Total tetap ditulis agar angkanya transparan.
+         */
+        $sebelumRata = $pembanding !== null ? (float) $pembanding['rata_harian'] : 0.0;
 
         // 1. Arah tren
-        if ($pembanding !== null
-            && ($pembanding['lengkap'] ?? false) === true
+        if (!$berjalan
+            && $lengkap
             && $total >= self::AMBANG_SAMPEL
-            && (int) $pembanding['total'] >= self::AMBANG_SAMPEL) {
-            $sekarang = $total;
-            $sebelum  = (int) $pembanding['total'];
-            $selisih  = ($sekarang - $sebelum) / $sebelum * 100;
-            $arah     = abs($selisih) < 5 ? 'stabil' : ($selisih > 0 ? 'naik' : 'turun');
+            && (int) $pembanding['total'] >= self::AMBANG_SAMPEL
+            && $sebelumRata > 0) {
+            $sekarangRata = (float) $ringkas['rata_harian'];
+            $sebelum      = (int) $pembanding['total'];
+            $selisih      = ($sekarangRata - $sebelumRata) / $sebelumRata * 100;
+            $arah         = abs($selisih) < 5 ? 'stabil' : ($selisih > 0 ? 'naik' : 'turun');
 
             $judul = match ($arah) {
-                'naik'   => 'Kunjungan naik ' . number_format(abs($selisih), 0, ',', '') . '% dibanding periode sebelumnya',
-                'turun'  => 'Kunjungan turun ' . number_format(abs($selisih), 0, ',', '') . '% dibanding periode sebelumnya',
-                default  => 'Jumlah kunjungan relatif stabil',
+                'naik'  => 'Rata-rata kunjungan harian naik ' . number_format(abs($selisih), 0, ',', '') . '%',
+                'turun' => 'Rata-rata kunjungan harian turun ' . number_format(abs($selisih), 0, ',', '') . '%',
+                default => 'Rata-rata kunjungan harian relatif stabil',
             };
 
             $daftar[] = [
@@ -936,9 +1245,12 @@ final class Analitik
                 'ikon'       => $arah === 'naik' ? 'arrow-up' : ($arah === 'turun' ? 'arrow-down' : 'minus'),
                 'nada'       => $arah === 'naik' ? 'kamar' : ($arah === 'turun' ? 'uks' : 'muted'),
                 'judul'      => $judul,
-                'kesimpulan' => 'Periode ini mencatat ' . $sekarang . ' kunjungan, periode pembanding ' . $sebelum . '.',
+                'kesimpulan' => 'Periode ini ' . number_format($sekarangRata, 1, ',', '') . ' kunjungan/hari ('
+                    . $total . ' total); pembanding ' . number_format($sebelumRata, 1, ',', '') . '/hari ('
+                    . $sebelum . ' total).',
                 'bukti'      => 'Selisih ' . ($selisih >= 0 ? '+' : '−') . number_format(abs($selisih), 1, ',', '') . '%. '
-                    . 'Kedua periode sama panjang (' . (int) $ringkas['hari'] . ' hari).',
+                    . 'Periode ini ' . (int) $ringkas['hari'] . ' hari, pembanding ' . (int) $pembanding['hari']
+                    . ' hari; arah memakai rata-rata harian agar panjang periode tidak bias.',
                 'implikasi'  => $arah === 'naik'
                     ? 'Periksa kategori penyumbang kenaikan sebelum menambah stok atau jadwal petugas.'
                     : ($arah === 'turun'
@@ -946,22 +1258,38 @@ final class Analitik
                         : 'Tidak perlu perubahan besar; pertahankan kesiapan harian yang sekarang.'),
             ];
         } else {
-            $pembandingTidakLengkap = $pembanding !== null && ($pembanding['lengkap'] ?? false) !== true;
+            if ($berjalan) {
+                $bukti = 'Periode ini masih berjalan sampai '
+                    . format_tanggal_id((string) $periode['akhir'], 'short') . ' ('
+                    . (int) $ringkas['hari'] . ' dari ' . self::selisihHari(
+                        (string) $periode['awal'],
+                        (string) $periode['akhir_alami']
+                    ) . ' hari kalender). Arah dibandingkan setelah periode selesai.';
+                $implikasi = 'Pilih periode yang sudah selesai untuk melihat arah, atau pakai angka berjalan sebagai pemantauan awal.';
+            } elseif ($pembanding !== null && !$lengkap) {
+                $bukti = 'Periode pembanding (' . (string) ($pembanding['label'] ?? 'sebelumnya')
+                    . ') belum tercakup penuh oleh data (data dimulai '
+                    . format_tanggal_id((string) ($pembanding['data_awal'] ?? ''), 'short') . ').';
+                $implikasi = 'Pilih periode yang lebih dekat ke awal data, atau kumpulkan data lebih lama.';
+            } elseif ($pembanding === null) {
+                $bukti = 'Tidak ada periode pembanding untuk jenis periode ini.';
+                $implikasi = 'Pilih jenis periode lain atau kumpulkan data lebih lama.';
+            } else {
+                $bukti = 'Sampel periode ini ' . $total . ' kunjungan; pembanding '
+                    . (int) $pembanding['total'] . ' kunjungan. Arah ditahan bila salah satu periode di bawah '
+                    . self::AMBANG_SAMPEL . ' kunjungan.';
+                $implikasi = 'Gunakan periode yang lebih panjang atau kumpulkan data lebih lama sebelum mengambil keputusan.';
+            }
 
             $daftar[] = [
                 'jenis'      => 'tren',
                 'ikon'       => 'minus',
                 'nada'       => 'muted',
                 'judul'      => 'Arah tren belum bisa disimpulkan',
-                'kesimpulan' => 'Sampel periode ini ' . $total . ' kunjungan'
-                    . ($pembanding !== null ? '; pembanding ' . (int) $pembanding['total'] . ' kunjungan.' : '; tidak ada periode pembanding.'),
-                'bukti'      => $pembandingTidakLengkap
-                    ? 'Periode pembanding belum tercakup penuh oleh data (data dimulai '
-                        . format_tanggal_id((string) ($pembanding['data_awal'] ?? ''), 'short') . ').'
-                    : 'Kesimpulan arah ditahan bila salah satu periode di bawah ' . self::AMBANG_SAMPEL . ' kunjungan.',
-                'implikasi'  => $pembandingTidakLengkap
-                    ? 'Gunakan periode yang lebih pendek agar pembandingnya lengkap, atau kumpulkan data lebih lama.'
-                    : 'Gunakan periode 12 bulan atau kumpulkan data lebih lama sebelum mengambil keputusan.',
+                'kesimpulan' => 'Periode ini mencatat ' . $total . ' kunjungan'
+                    . ($pembanding !== null ? '; pembanding ' . (int) $pembanding['total'] . ' kunjungan.' : '.'),
+                'bukti'      => $bukti,
+                'implikasi'  => $implikasi,
             ];
         }
 

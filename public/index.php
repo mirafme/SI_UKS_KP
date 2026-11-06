@@ -1143,11 +1143,15 @@ switch ($path) {
             'title'  => 'Analitik | ' . config('app_name'),
             'user'   => Auth::user(),
             'active' => 'analitik',
-            'data'   => Analitik::all($_GET['periode'] ?? null, [
-                'kategori' => $_GET['kategori'] ?? '',
-                'kelas'    => $_GET['kelas'] ?? '',
-                'status'   => $_GET['status'] ?? '',
-            ]),
+            'data'   => Analitik::all(
+                $_GET['jenis'] ?? null,
+                $_GET['nilai'] ?? null,
+                [
+                    'kategori' => $_GET['kategori'] ?? '',
+                    'kelas'    => $_GET['kelas'] ?? '',
+                    'status'   => $_GET['status'] ?? '',
+                ]
+            ),
         ]);
         break;
 

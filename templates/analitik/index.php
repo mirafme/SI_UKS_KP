@@ -26,16 +26,8 @@ $pct = static fn (int|float $nilai, int $desimal = 1): string => number_format((
 $total = (int) $ringkas['total'];
 $adaData = $total > 0;
 
-$labelMode = match ($tren['mode']) {
-    'harian'    => 'Harian',
-    'mingguan'  => 'Mingguan',
-    default     => 'Bulanan',
-};
-$labelSatuan = match ($tren['mode']) {
-    'harian'    => 'hari',
-    'mingguan'  => 'minggu',
-    default     => 'bulan',
-};
+$labelMode = $tren['mode'] === 'harian' ? 'Harian' : 'Bulanan';
+$labelSatuan = $tren['mode'] === 'harian' ? 'hari' : 'bulan';
 
 $nada = [
     'primary' => [
@@ -60,18 +52,17 @@ $nada = [
     ],
 ];
 
-$pilihanPeriode = [
-    '30'    => '30 hari',
-    '90'    => '90 hari',
-    '365'   => '12 bulan',
-    'semua' => 'Semua data',
-];
+$periodeOpsi = $data['periode_opsi'] ?? ['jenis' => [], 'nilai' => []];
 
 $delta = null;
-if ($pembanding !== null && ($pembanding['lengkap'] ?? false) === true && $total >= 20 && (int) $pembanding['total'] >= 20) {
-    $delta = ((int) $pembanding['total'] > 0)
-        ? ($total - (int) $pembanding['total']) / (int) $pembanding['total'] * 100
-        : null;
+if (!$periode['berjalan']
+    && $pembanding !== null
+    && ($pembanding['lengkap'] ?? false) === true
+    && $total >= 20
+    && (int) $pembanding['total'] >= 20
+    && (float) $pembanding['rata_harian'] > 0) {
+    $delta = ((float) $ringkas['rata_harian'] - (float) $pembanding['rata_harian'])
+        / (float) $pembanding['rata_harian'] * 100;
 }
 
 $filterAktif = [];
@@ -101,7 +92,10 @@ if ($filters['status'] !== '') {
 }
 
 $adaFilter = $filterAktif !== [];
-$resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $periode['kunci']));
+$resetUrl  = base_url('dashboard/analitik?' . http_build_query([
+    'jenis' => (string) $periode['jenis'],
+    'nilai' => (string) $periode['nilai'],
+]));
 ?>
 
 <div class="flex flex-col gap-space-xl">
@@ -123,9 +117,17 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
             </p>
             <p class="mt-space-sm flex flex-wrap items-center gap-space-xs text-label-sm text-muted-foreground">
                 <?= icon('calendar', 'size-3.5') ?>
+                <span class="font-semibold text-foreground"><?= e((string) $periode['label']) ?></span>
+                <span aria-hidden="true">&middot;</span>
                 <span><?= e(format_tanggal_id((string) $periode['awal'], 'short')) ?> - <?= e(format_tanggal_id((string) $periode['akhir'], 'short')) ?></span>
                 <span aria-hidden="true">&middot;</span>
                 <span><?= (int) $periode['hari'] ?> hari kalender</span>
+                <?php if ($periode['berjalan']): ?>
+                    <span class="inline-flex items-center gap-1 rounded-full border border-belum-line bg-belum-bg px-space-sm py-0.5 text-label-sm font-semibold text-belum-fg">
+                        <?= icon('clock', 'size-3') ?>
+                        Berjalan
+                    </span>
+                <?php endif; ?>
             </p>
         </div>
 
@@ -147,12 +149,22 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
     <form method="get" action="<?= e(base_url('dashboard/analitik')) ?>"
           class="rounded-2xl border border-border bg-card p-space-md shadow-card">
         <div class="grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:flex xl:items-end">
-            <div class="flex flex-col gap-1 xl:w-40">
-                <label for="filter-periode" class="text-label-sm font-semibold text-muted-foreground">Periode</label>
-                <select id="filter-periode" name="periode"
+            <div class="flex flex-col gap-1 xl:w-36">
+                <label for="filter-jenis" class="text-label-sm font-semibold text-muted-foreground">Kelompokkan berdasarkan</label>
+                <select id="filter-jenis" name="jenis"
                         class="h-9 w-full rounded-lg border border-border bg-background px-space-md text-label-md text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring">
-                    <?php foreach ($pilihanPeriode as $kunci => $label): ?>
-                        <option value="<?= e($kunci) ?>" <?= $periode['kunci'] === $kunci ? 'selected' : '' ?>><?= e($label) ?></option>
+                    <?php foreach ($periodeOpsi['jenis'] as $option): ?>
+                        <option value="<?= e((string) $option['nilai']) ?>" <?= $periode['jenis'] === (string) $option['nilai'] ? 'selected' : '' ?>><?= e((string) $option['label']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="flex flex-col gap-1 xl:w-56">
+                <label for="filter-nilai" class="text-label-sm font-semibold text-muted-foreground">Periode</label>
+                <select id="filter-nilai" name="nilai"
+                        class="h-9 w-full rounded-lg border border-border bg-background px-space-md text-label-md text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                    <?php foreach ($periodeOpsi['nilai'] as $option): ?>
+                        <option value="<?= e((string) $option['nilai']) ?>" <?= $periode['nilai'] === (string) $option['nilai'] ? 'selected' : '' ?>><?= e((string) $option['label']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -206,14 +218,18 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
         </div>
 
         <p class="mt-space-sm text-label-sm text-muted-foreground">
-            Pilih periode dan dimensi, lalu tekan <strong class="text-foreground">Terapkan</strong>.
-            Semua angka di bawah mengikuti filter ini.
+            Ubah jenis periode lebih dulu, tekan <strong class="text-foreground">Terapkan</strong>,
+            lalu pilih periode yang diinginkan. Semester Ganjil Juli-Desember, Genap Januari-Juni.
             <?php if ($pembanding !== null): ?>
-                Pembanding: <?= e(format_tanggal_id((string) $pembanding['awal'], 'short')) ?> -
-                <?= e(format_tanggal_id((string) $pembanding['akhir'], 'short')) ?><?php if (($pembanding['lengkap'] ?? false) !== true): ?>
+                Pembanding: <span class="text-foreground"><?= e((string) ($pembanding['label'] ?? '')) ?></span>
+                (<?= e(format_tanggal_id((string) $pembanding['awal'], 'short')) ?> -
+                <?= e(format_tanggal_id((string) $pembanding['akhir'], 'short')) ?>)<?php if (($pembanding['lengkap'] ?? false) !== true): ?>
                     <span class="text-kamar-fg">&middot; belum lengkap</span><?php endif; ?>.
             <?php else: ?>
                 Tanpa periode pembanding.
+            <?php endif; ?>
+            <?php if ($periode['berjalan']): ?>
+                <span class="text-kamar-fg">Periode ini masih berjalan; arah tren ditahan.</span>
             <?php endif; ?>
         </p>
     </form>
@@ -228,10 +244,10 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
             </h2>
             <p class="mt-space-xs max-w-lg text-body-md text-muted-foreground">
                 <?php if ($adaFilter): ?>
-                    Coba longgarkan salah satu filter, atau kembali ke semua data untuk periode ini.
+                    Coba longgarkan salah satu filter, atau hapus filter tanpa mengubah periode.
                 <?php else: ?>
                     Analitik akan terisi setelah ada layanan tercatat. Coba pilih
-                    <a class="font-semibold text-primary hover:text-primary-hover" href="<?= e(base_url('dashboard/analitik?periode=semua')) ?>">semua data</a>
+                    <a class="font-semibold text-primary hover:text-primary-hover" href="<?= e(base_url('dashboard/analitik')) ?>">periode terbaru</a>
                     atau catat layanan baru lebih dulu.
                 <?php endif; ?>
             </p>
@@ -243,10 +259,10 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
                         Hapus filter
                     </a>
                 <?php else: ?>
-                    <a href="<?= e(base_url('dashboard/analitik?periode=semua')) ?>"
+                    <a href="<?= e(base_url('dashboard/analitik')) ?>"
                        class="inline-flex h-[42px] items-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover">
                         <?= icon('activity', 'size-[18px]') ?>
-                        Lihat semua data
+                        Kembali ke periode terbaru
                     </a>
                 <?php endif; ?>
                 <a href="<?= e(base_url('layanan/baru')) ?>"
@@ -319,9 +335,11 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
                         'ikon'  => 'activity',
                         'kelas' => 'bg-primary text-primary-foreground',
                         'sub'   => 'Rata-rata ' . $fmt((float) $ringkas['rata_harian'], 1) . ' kunjungan/hari'
-                            . ($pembanding !== null && ($pembanding['lengkap'] ?? false) === true
-                                ? ' · pembanding ' . $fmt((int) $pembanding['total']) . ' kunjungan'
-                                : ''),
+                            . ($periode['berjalan']
+                                ? ' · periode berjalan s.d. ' . format_tanggal_id((string) $periode['akhir'], 'short')
+                                : ($pembanding !== null && ($pembanding['lengkap'] ?? false) === true
+                                    ? ' · pembanding ' . $fmt((float) $pembanding['rata_harian'], 1) . '/hari'
+                                    : '')),
                         'delta' => $delta,
                     ],
                     [
@@ -382,10 +400,14 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
                 <?php endforeach; ?>
             </div>
 
-            <?php if ($delta === null && $pembanding !== null): ?>
+            <?php if ($delta === null && ($pembanding !== null || $periode['berjalan'])): ?>
                 <p class="text-label-sm text-muted-foreground">
-                    <?php if (($pembanding['lengkap'] ?? false) !== true): ?>
-                        Perbandingan arah ditahan karena periode pembanding belum tercakup penuh oleh data
+                    <?php if ($periode['berjalan']): ?>
+                        Perbandingan arah ditahan karena periode ini masih berjalan
+                        (data sampai <?= e(format_tanggal_id((string) $periode['akhir'], 'short')) ?>).
+                    <?php elseif (($pembanding['lengkap'] ?? false) !== true): ?>
+                        Perbandingan arah ditahan karena periode pembanding
+                        (<?= e((string) ($pembanding['label'] ?? '')) ?>) belum tercakup penuh oleh data
                         (data dimulai <?= e(format_tanggal_id((string) ($pembanding['data_awal'] ?? ''), 'short')) ?>).
                     <?php else: ?>
                         Perbandingan arah ditahan karena salah satu periode belum mencapai 20 kunjungan.
@@ -1001,8 +1023,18 @@ $resetUrl  = base_url('dashboard/analitik?periode=' . urlencode((string) $period
                 <div>
                     <dt class="text-label-lg font-semibold text-foreground">Pembanding</dt>
                     <dd class="mt-1 text-body-sm text-muted-foreground">
-                        Pembanding adalah rentang sama panjang tepat sebelum periode ini.
-                        Bila rentangnya belum tercakup penuh oleh data, arah tren ditahan.
+                        Pembanding adalah periode sejenis tepat sebelumnya: bulan sebelumnya,
+                        semester sebelumnya, atau tahun sebelumnya. Bila periode ini masih
+                        berjalan atau rentang pembanding belum tercakup penuh oleh data,
+                        arah tren ditahan.
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-label-lg font-semibold text-foreground">Batas semester</dt>
+                    <dd class="mt-1 text-body-sm text-muted-foreground">
+                        Semester Ganjil Juli-Desember, Genap Januari-Juni. Tahun ajaran
+                        ditulis <span class="whitespace-nowrap">2026/2027</span>. Periode
+                        berjalan dipotong sampai hari ini dan ditandai <em>berjalan</em>.
                     </dd>
                 </div>
                 <div>

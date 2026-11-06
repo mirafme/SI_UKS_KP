@@ -191,7 +191,9 @@ Dashboard operasional. Halaman ini menyusun kesimpulan lebih dulu, lalu
 menampilkan bukti: KPI, arah kunjungan, pola hari, Pareto kategori, kelas,
 kunjungan berulang, status & suhu, obat & tindakan, mutu data, dan metodologi.
 
-- Periode: 30 hari, 90 hari (bawaan), 12 bulan, atau semua data.
+- Periode kalender dapat dikelompokkan berdasarkan bulan, semester, atau tahun.
+- Pilihan periode mengikuti rentang data yang tersedia; semester ganjil Juli-Desember
+  dan semester genap Januari-Juni.
 - Filter: kategori, kelas, status; dijalankan lewat tombol **Terapkan**.
 - Hanya layanan sah (`void = 0`) dan `tanggal_layanan` yang dihitung.
 - Kesimpulan arah ditahan bila sampel < 20 kunjungan atau pembanding belum

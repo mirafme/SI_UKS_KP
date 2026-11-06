@@ -146,11 +146,12 @@ final class Chart
     /**
      * Grafik kolom adaptif untuk butir waktu yang jumlahnya berubah-ubah.
      *
-     * Dipakai halaman Analitik: 30 butir harian, 13 mingguan, atau 13 bulanan.
-     * Label sumbu X dilewati otomatis supaya tidak bertumpuk, dan nilai di
-     * atas batang hanya ditampilkan bila butirnya cukup sedikit.
+     * Dipakai halaman Analitik: butir harian untuk periode bulan dan butir
+     * bulanan untuk semester/tahun. Label sumbu X dilewati otomatis supaya
+     * tidak bertumpuk, dan nilai di atas batang hanya ditampilkan bila
+     * butirnya cukup sedikit.
      *
-     * Butir bertanda `sebagian` (belum genap 7 hari/satu bulan) digambar lebih
+     * Butir bertanda `sebagian` (hari ini atau bulan berjalan) digambar lebih
      * pudar dan tidak ikut dihitung ke garis rata-rata oleh pemanggil.
      *
      * @param list<array{label:string,value:int,judul?:string,sebagian?:bool}> $series

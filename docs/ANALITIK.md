@@ -23,19 +23,41 @@ sebagai SVG/HTML di server.
 
 ## 2. Periode, pembanding, dan filter
 
-- Periode bawaan: **90 hari terakhir**.
-- Pilihan: **30 hari**, **90 hari**, **12 bulan**, **semua data**.
-- Rentang dihitung sampai hari ini, inklusif.
-- Pembanding adalah rentang **sama panjang tepat sebelum** periode berjalan.
-  Contoh: 90 hari terakhir dibandingkan dengan 90 hari sebelumnya.
-- Pembanding hanya dipakai bila rentangnya **tercakup penuh** oleh data. Bila
-  data baru dimulai di tengah rentang pembanding, arah tren dan persentase
+Halaman memakai **periode kalender**, bukan rentang bergulir 30/90/365 hari.
+Pengguna memilih **jenis periode**, lalu **nilai periode**:
+
+| Jenis | Nilai | Contoh label |
+|---|---|---|
+| Bulan | `YYYY-MM` | Oktober 2026 |
+| Semester | `YYYY-ganjil` / `YYYY-genap` | Semester Ganjil 2026/2027 |
+| Tahun | `YYYY` | Tahun 2026 |
+
+- **Batas semester** mengikuti kalender sekolah: **Ganjil Juli-Desember**,
+  **Genap Januari-Juni**. Tahun ajaran ditulis `2026/2027`, jadi Semester
+  Genap 2026 berarti Januari-Juni 2026 dan berada di tahun ajaran 2025/2026.
+- **Periode bawaan** adalah periode lengkap terakhir yang memuat data terakhir;
+  bila periode itu masih berjalan, halaman mundur satu periode. Dalam praktik,
+  membuka halaman tanpa parameter biasanya menampilkan bulan lengkap terakhir.
+- **Periode berjalan** (bulan/semester/tahun yang belum selesai) dipotong
+  sampai hari ini dan diberi tanda **Berjalan**. Arah tren tidak disimpulkan
+  sampai periodenya selesai.
+- **Pembanding** adalah periode sejenis tepat sebelumnya: bulan sebelumnya,
+  semester sebelumnya, atau tahun sebelumnya. Contoh: Oktober 2026 dibandingkan
+  September 2026; Semester Ganjil 2026/2027 dibandingkan Semester Genap
+  2025/2026.
+- Pembanding hanya dipakai bila seluruh rentangnya **tercakup penuh** oleh data.
+  Bila data baru dimulai di tengah periode pembanding, arah tren dan persentase
   ditahan; halaman tetap menampilkan angka apa adanya.
+- Arah tren dihitung dari **rata-rata kunjungan per hari**, bukan total mentah,
+  karena bulan dan semester bisa berbeda panjang. Total tiap periode tetap
+  ditulis pada kartu kesimpulan.
 - Filter yang tersedia: kategori (termasuk **Tanpa kategori**), kelas, dan
   status. Filter dikirim lewat form GET dengan tombol **Terapkan**; **Reset**
-  mengembalikan dimensi ke "semua" tanpa mengubah periode.
+  mengembalikan dimensi ke "semua" tanpa mengubah jenis/nilai periode.
+- Karena daftar nilai bergantung pada jenis, mengubah jenis periode dilakukan
+  dalam dua langkah: pilih jenis, tekan **Terapkan**, lalu pilih nilainya.
 - Keadaan kosong dibedakan:
-  - **periode memang kosong** — belum ada layanan;
+  - **periode memang kosong** — belum ada layanan pada periode itu;
   - **tidak ada yang cocok dengan filter** — tombol **Hapus filter** disediakan.
 
 ## 3. Ambang sampel
@@ -63,10 +85,9 @@ sebagai SVG/HTML di server.
 
 | Metrik | Definisi |
 |---|---|
-| Mode harian | Dipakai bila periode ≤ 35 hari; satu batang = satu hari. |
-| Mode mingguan | Dipakai bila periode ≤ 180 hari; satu batang = blok 7 hari mulai tanggal awal periode. |
-| Mode bulanan | Dipakai bila periode > 180 hari; satu batang = satu bulan kalender. |
-| Butir belum penuh | Butir pertama/terakhir yang tidak mencakup 7 hari atau satu bulan penuh. Ditandai batang lebih pudar. |
+| Mode harian | Dipakai untuk periode bulanan; satu batang = satu hari. |
+| Mode bulanan | Dipakai untuk periode semester atau tahun; satu batang = satu bulan kalender. |
+| Butir belum penuh | Hari ini atau bulan kalender yang terpotong oleh awal/akhir periode. Ditandai batang lebih pudar. |
 | Rata-rata | Hanya dari butir penuh. Butir belum penuh tidak ikut dihitung agar garis rata-rata tidak tertarik turun. |
 | Puncak | Butir dengan kunjungan terbanyak pada periode. |
 
