@@ -91,7 +91,7 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
     </div>
 
     <!-- Ringkasan jenis yang sedang dibuka -->
-    <div class="grid grid-cols-3 gap-space-md">
+    <div class="grid grid-cols-3 gap-space-sm sm:gap-space-md">
         <?php
         $kartu = [
             ['label' => 'Total',    'nilai' => (int) $ringkasan['total']],
@@ -100,7 +100,7 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
         ];
         ?>
         <?php foreach ($kartu as $k): ?>
-            <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card">
+            <div class="rounded-2xl border border-border bg-card p-space-md shadow-card sm:p-space-lg">
                 <p class="text-label-sm uppercase tracking-wide text-muted-foreground"><?= e($k['label']) ?></p>
                 <p class="mt-space-2xs font-mono text-headline-lg tracking-tight text-foreground"><?= (int) $k['nilai'] ?></p>
             </div>
