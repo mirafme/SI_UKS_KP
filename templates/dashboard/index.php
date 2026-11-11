@@ -76,28 +76,45 @@ $kartu = [
                 Selamat datang, <?= e($user['nama'] ?? 'Pengguna') ?> - <?= e(Auth::roleLabel()) ?> <?= e((string) config('school_name')) ?>
             </p>
         </div>
-        <a href="<?= e(base_url('layanan/baru')) ?>"
-            class="inline-flex h-[42px] shrink-0 items-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-            <?= icon('plus', 'size-[19px]') ?>
-            <span>Catat Layanan Baru</span>
-        </a>
+        <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center">
+            <a href="<?= e(base_url('dashboard/analitik')) ?>"
+                class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-foreground transition-colors duration-200 hover:bg-muted"
+            >
+                <?= icon('activity', 'size-[19px]') ?>
+                <span>Lihat Analitik</span>
+            </a>
+            <a href="<?= e(base_url('layanan/baru')) ?>"
+                class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
+            >
+                <?= icon('plus', 'size-[19px]') ?>
+                <span>Catat Layanan Baru</span>
+            </a>
+        </div>
     </div>
 
     <!-- Kartu KPI -->
     <div class="grid grid-cols-1 gap-space-lg sm:grid-cols-2 lg:grid-cols-4">
         <?php foreach ($kartu as $item): ?>
-            <div class="flex flex-col justify-between rounded-2xl border border-border bg-card p-space-xl shadow-card transition-shadow hover:shadow-soft">
+            <?php
+            $isDanger = $item['label'] === 'Perlu Verifikasi' && (int) $item['nilai'] > 0;
+            $cardClasses = 'flex flex-col justify-between rounded-2xl border bg-card p-space-xl shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft';
+            if ($isDanger) {
+                $cardClasses .= ' border-belum-dot/40 ring-1 ring-belum-dot/30';
+            } else {
+                $cardClasses .= ' border-border';
+            }
+            ?>
+            <div class="<?= $cardClasses ?>">
                 <div class="flex items-start justify-between gap-space-sm">
-                    <span class="text-label-lg font-medium text-muted-foreground"><?= e($item['label']) ?></span>
+                    <span class="text-label-lg font-medium <?= $isDanger ? 'text-foreground' : 'text-muted-foreground' ?>"><?= e($item['label']) ?></span>
                     <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= e($item['ikon_kelas']) ?>">
                         <?= icon($item['ikon'], 'size-5') ?>
                     </div>
                 </div>
                 <div class="my-space-md">
-                    <span class="text-headline-xl tracking-tight text-foreground"><?= e((string) $item['nilai']) ?></span>
+                    <span class="text-headline-xl tracking-tight <?= $isDanger ? 'text-belum-fg' : 'text-foreground' ?>"><?= e((string) $item['nilai']) ?></span>
                 </div>
-                <div class="text-body-sm text-muted-foreground"><?= $item['sub'] ?></div>
+                <div class="text-body-sm <?= $isDanger ? 'text-foreground/80' : 'text-muted-foreground' ?>"><?= $item['sub'] ?></div>
             </div>
         <?php endforeach; ?>
     </div>

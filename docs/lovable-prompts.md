@@ -136,15 +136,20 @@ Form Catat Layanan (satu halaman, satu form).
   "Siswa baru" untuk quick-add (cukup Nama + Kelas); hasilnya berstatus
   "belum terverifikasi".
 - Tanggal layanan: date picker, default hari ini.
-- Keluhan: textarea.
-- Tindakan: chip multi-pilih (dari master tindakan) + tombol "+ tambah baru" cepat.
+- Suhu tubuh: angka desimal dengan titik, 34.0–42.0 °C.
+- Kategori keluhan: wajib memilih salah satu dari master, termasuk "Lain-lain".
+- Keluhan: textarea (opsional).
+- Tindakan: wajib pilih minimal satu, boleh beberapa (dari master tindakan) +
+  tombol "+ tambah baru" cepat.
 - Obat: chip multi-pilih (dari master obat) + input Dosis opsional per obat
-  + tombol "+ tambah baru" cepat.
+  + tombol "+ tambah baru" cepat. Obat wajib dipilih jika tindakan "Obat"
+  dipilih.
 - Status: segmented control dengan pilihan Di UKS / Di kamar / Dirujuk,
-  default "Di UKS".
+  wajib dipilih tanpa pilihan default.
 - Keterangan tindak lanjut: input teks (opsional).
-- Validasi: wajib Siswa + minimal salah satu dari Keluhan/Tindakan/Obat.
-  Field opsional diberi tanda "(opsional)".
+- Validasi: wajib Siswa, Tanggal layanan, Suhu tubuh, Kategori keluhan, Status,
+  dan minimal satu Tindakan. Dosis tetap opsional. Tampilkan tanda wajib dan
+  pesan error per field. Keluhan dan Keterangan tindak lanjut tetap opsional.
 - Tombol utama "Simpan Layanan" (dark teal), tombol "Batal" sekunder.
 - Setelah simpan: toast sukses + arahkan ke Detail Siswa.
 ```

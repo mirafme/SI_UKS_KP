@@ -18,15 +18,11 @@ declare(strict_types=1);
  *     karena bisa dihitung ulang dari berkas rinci - dan berkas analitik
  *     sebaiknya tidak menyimpan data yang sama dua kali.
  *
- * CSV memakai pemisah titik koma, desimal koma, dan BOM UTF-8 supaya
- * langsung rapi saat dibuka dengan Excel berpengaturan wilayah Indonesia.
+ * CSV memakai format RFC 4180 dengan UTF-8 tanpa BOM supaya mudah diolah
+ * sebagai data analitik.
  */
 final class Ekspor
 {
-    private const PEMISAH    = ';';
-    private const BARIS_BARU = "\r\n";
-    private const BOM        = "\xEF\xBB\xBF";
-
     private const TIPE_EXCEL = 'application/vnd.ms-excel';
     private const TIPE_ZIP   = 'application/zip';
 
@@ -166,9 +162,9 @@ final class Ekspor
 
         foreach ($data['pembatalan'] as $p) {
             $baris[] = [
-                $p['id'],
+                self::formatIdLayanan($p['id']),
                 $p['tanggal_layanan'],
-                (int) $p['siswa_id'],
+                self::formatSiswaId($p['siswa_id']),
                 (string) $p['nama'],
                 (string) $p['kelas'],
                 (string) ($p['alasan_void'] ?? ''),
@@ -210,10 +206,10 @@ final class Ekspor
             '   status           : KODE status (lihat daftar kode di bawah).',
             '',
             '2) layanan-obat-<periode>.csv - satu baris per pemberian obat.',
-            '   id_layanan, obat, dosis.',
+            '   id_layanan, tanggal_layanan, obat, dosis.',
             '',
             '3) layanan-tindakan-<periode>.csv - satu baris per tindakan.',
-            '   id_layanan, tindakan.',
+            '   id_layanan, tanggal_layanan, tindakan.',
             '',
             '4) pembatalan-<periode>.csv - satu baris per layanan yang DIBATALKAN.',
             '   Berkas lain hanya memuat layanan yang sah, jadi berkas inilah',
@@ -229,7 +225,8 @@ final class Ekspor
             '   dirujuk  = Dirujuk',
             '',
             'CATATAN PENGOLAHAN:',
-            '   * Pemisah kolom titik koma (;). Desimal memakai koma, mis. 39,0.',
+            '   * CSV memakai koma sebagai pemisah kolom dan titik sebagai pemisah desimal, mis. 39.0.',
+            '   * CSV memakai UTF-8 tanpa BOM dan newline LF.',
             '   * Tanggal memakai format ISO YYYY-MM-DD.',
             '   * Satu kunjungan bisa punya banyak baris obat/tindakan -',
             '     gabungkan kembali lewat id_layanan.',
@@ -257,13 +254,13 @@ final class Ekspor
 
         foreach ($data['layanan'] as $l) {
             $baris[] = [
-                $l['id'],
-                (int) $l['siswa_id'],
+                self::formatIdLayanan($l['id']),
+                self::formatSiswaId($l['siswa_id']),
                 $l['tanggal_layanan'],
                 (string) ($l['nisn'] ?? ''),
                 (string) $l['nama'],
                 (string) $l['kelas'],
-                format_suhu($l['suhu'], ''),
+                str_replace(',', '.', format_suhu($l['suhu'], '')),
                 (string) ($l['keluhan'] ?? ''),
                 (string) ($l['kategori'] ?? ''),
                 (string) $l['status'],
@@ -278,12 +275,13 @@ final class Ekspor
      */
     public static function csvObat(array $data): string
     {
-        $kolom = ['id_layanan', 'obat', 'dosis'];
+        $kolom = ['id_layanan', 'tanggal_layanan', 'obat', 'dosis'];
         $baris = [];
 
         foreach ($data['obat'] as $o) {
             $baris[] = [
-                $o['layanan_id'],
+                self::formatIdLayanan($o['layanan_id']),
+                self::tanggalLayanan($o['tanggal_layanan'] ?? null, $o['layanan_id']),
                 (string) $o['nama'],
                 (string) ($o['dosis'] ?? ''),
             ];
@@ -297,12 +295,13 @@ final class Ekspor
      */
     public static function csvTindakan(array $data): string
     {
-        $kolom = ['id_layanan', 'tindakan'];
+        $kolom = ['id_layanan', 'tanggal_layanan', 'tindakan'];
         $baris = [];
 
         foreach ($data['tindakan'] as $t) {
             $baris[] = [
-                $t['layanan_id'],
+                self::formatIdLayanan($t['layanan_id']),
+                self::tanggalLayanan($t['tanggal_layanan'] ?? null, $t['layanan_id']),
                 (string) $t['nama'],
             ];
         }
@@ -354,42 +353,64 @@ final class Ekspor
     }
 
     /**
-     * Menyusun satu berkas CSV lengkap (BOM + kepala + isi).
+     * Menyusun satu berkas CSV UTF-8 tanpa BOM dengan newline LF.
      *
      * @param list<string>       $kolom
      * @param list<list<mixed>>  $baris
      */
     private static function csv(array $kolom, array $baris): string
     {
-        $teks = self::BOM . self::csvBaris($kolom);
+        $aliran = fopen('php://temp', 'r+');
 
-        foreach ($baris as $isiBaris) {
-            $teks .= self::csvBaris($isiBaris);
+        if ($aliran === false) {
+            throw new RuntimeException('Gagal membuat aliran sementara untuk CSV.');
         }
 
-        return $teks;
-    }
-
-    /**
-     * @param list<mixed> $kolom
-     */
-    private static function csvBaris(array $kolom): string
-    {
-        $sel = [];
-
-        foreach ($kolom as $nilai) {
-            $teks = (string) $nilai;
-
-            // Bungkus dengan tanda kutip hanya kalau perlu, supaya berkasnya
-            // tetap enak dibaca.
-            if (preg_match('/[";\r\n]/', $teks) === 1) {
-                $teks = '"' . str_replace('"', '""', $teks) . '"';
+        try {
+            if (fputcsv($aliran, $kolom, ',', '"', '', "\n") === false) {
+                throw new RuntimeException('Gagal menulis kepala CSV.');
             }
 
-            $sel[] = $teks;
+            foreach ($baris as $isiBaris) {
+                if (fputcsv($aliran, $isiBaris, ',', '"', '', "\n") === false) {
+                    throw new RuntimeException('Gagal menulis baris CSV.');
+                }
+            }
+
+            rewind($aliran);
+            $teks = stream_get_contents($aliran);
+
+            if ($teks === false) {
+                throw new RuntimeException('Gagal membaca hasil CSV sementara.');
+            }
+
+            return $teks;
+        } finally {
+            fclose($aliran);
+        }
+    }
+
+    private static function formatIdLayanan(mixed $id): string
+    {
+        return 'L' . str_pad((string) (int) $id, 4, '0', STR_PAD_LEFT);
+    }
+
+    private static function formatSiswaId(mixed $id): string
+    {
+        return 'S' . str_pad((string) (int) $id, 3, '0', STR_PAD_LEFT);
+    }
+
+    private static function tanggalLayanan(mixed $tanggal, mixed $idLayanan): string
+    {
+        if (!is_string($tanggal)
+            || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $tanggal) !== 1
+            || !checkdate((int) substr($tanggal, 5, 2), (int) substr($tanggal, 8, 2), (int) substr($tanggal, 0, 4))) {
+            throw new RuntimeException(
+                'Tanggal layanan kosong atau tidak valid pada relasi layanan ID ' . (string) $idLayanan . '.'
+            );
         }
 
-        return implode(self::PEMISAH, $sel) . self::BARIS_BARU;
+        return $tanggal;
     }
 
     /** Teks kosong ditulis '-' khusus untuk lembar Excel. */

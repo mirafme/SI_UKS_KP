@@ -65,6 +65,43 @@ final class Auth
         return isset($_SESSION['user']);
     }
 
+    /**
+     * Keadaan akun yang sedang masuk, dibaca dari basis data.
+     *
+     * Sesi hanya menyimpan identitas. Dengan membaca status dari basis data,
+     * akun yang dinonaktifkan atau direset Kepala UKS langsung terkena
+     * akibatnya tanpa menunggu pengguna keluar-masuk lagi.
+     *
+     * @return array{aktif:bool,harus_ganti_sandi:bool}|null
+     */
+    public static function status(): ?array
+    {
+        $user = self::user();
+
+        if ($user === null) {
+            return null;
+        }
+
+        $stmt = Database::pdo()->prepare(
+            'SELECT aktif, harus_ganti_sandi
+               FROM pengguna
+              WHERE id = ?
+              LIMIT 1'
+        );
+        $stmt->execute([(int) $user['id']]);
+
+        $baris = $stmt->fetch();
+
+        if ($baris === false) {
+            return null;
+        }
+
+        return [
+            'aktif'             => (int) $baris['aktif'] === 1,
+            'harus_ganti_sandi' => (int) $baris['harus_ganti_sandi'] === 1,
+        ];
+    }
+
     public static function isKepala(): bool
     {
         return (self::user()['role'] ?? null) === 'kepala_uks';

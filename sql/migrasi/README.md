@@ -55,4 +55,8 @@ daftar ini hanya penanda sejarah, bukan daftar berkas migrasi yang ada:
 - Jejak pembatalan layanan - kolom `layanan.void`, `void_oleh`, `void_pada`,
   `alasan_void` (keputusan PRD no. 27).
 
-Belum ada berkas migrasi di folder ini.
+## Berkas migrasi yang ada
+
+- `001-wajib-ganti-sandi.sql` - menambah kolom `pengguna.harus_ganti_sandi`
+  (PRD no. 34). Wajib dijalankan pada basis data yang sudah terisi sebelum
+  rilis modul Akun dipakai.

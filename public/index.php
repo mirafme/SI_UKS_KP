@@ -39,6 +39,12 @@ if ($path === '/login' && $method === 'POST') {
     }
 
     if ($errors === [] && Auth::attempt($username, $password)) {
+        $status = Auth::status();
+
+        if (($status['harus_ganti_sandi'] ?? false) === true) {
+            redirect('/akun?wajib=1');
+        }
+
         redirect('/dashboard');
     }
 
@@ -78,35 +84,369 @@ if ($path === '/logout') {
 }
 
 // ---------------------------------------------------------------------
-// Modul yang belum dibangun: ditampilkan di dalam kerangka aplikasi
-// supaya menu sidebar tetap berfungsi (bukan halaman 404).
+// Penjaga sesi
+//
+// Sesi hanya menyimpan identitas; keadaan akun dibaca dari basis data.
+// Akun yang dinonaktifkan langsung dikeluarkan. Akun yang wajib mengganti
+// sandi hanya boleh membuka halaman Akun, form ganti sandi, dan keluar,
+// supaya kata sandi bawaan tidak bisa dipakai untuk modul lain.
 // ---------------------------------------------------------------------
-$modulBelumSiap = [
-    'master'     => ['/master',       'Master Obat & Tindakan', 'Pengelolaan daftar obat dan tindakan akan tersedia di sini.'],
-    'akun'       => ['/akun',         'Kelola Akun',            'Pengelolaan akun dan reset kata sandi akan tersedia di sini.'],
-];
+if (Auth::check()) {
+    $statusSesi = Auth::status();
 
-$petaModul = [];
-foreach ($modulBelumSiap as $key => [$rute, $judul, $catatan]) {
-    $petaModul[$rute] = ['key' => $key, 'judul' => $judul, 'catatan' => $catatan];
+    if ($statusSesi === null || $statusSesi['aktif'] !== true) {
+        Auth::logout();
+        flash('Akun Anda sudah tidak aktif. Silakan hubungi Kepala UKS.');
+        redirect('/');
+    }
+
+    if ($statusSesi['harus_ganti_sandi'] === true) {
+        $izinWajibGanti = ['/akun', '/akun/sandi', '/logout'];
+
+        if (!in_array($path, $izinWajibGanti, true)) {
+            redirect('/akun?wajib=1');
+        }
+    }
 }
 
-if (isset($petaModul[$path])) {
+// ---------------------------------------------------------------------
+// Master obat, tindakan, dan kategori keluhan
+//
+// Pengelolaan adalah wewenang Kepala UKS. Petugas UKS tetap boleh membuka
+// daftarnya (hanya baca) karena entri yang sama dipakai saat mencatat
+// layanan; penambahan cepat tetap lewat form Catat Layanan.
+// ---------------------------------------------------------------------
+if (in_array($path, ['/master', '/master/tambah', '/master/ubah', '/master/status'], true)) {
     if (!Auth::check()) {
         flash('Silakan masuk terlebih dahulu.');
         redirect('/');
     }
 
-    $modul = $petaModul[$path];
+    $kepala = Auth::isKepala();
 
-    render_app('segera', [
-        'title'   => $modul['judul'] . ' | ' . config('app_name'),
-        'user'    => Auth::user(),
-        'active'  => $modul['key'],
-        'judul'   => $modul['judul'],
-        'catatan' => $modul['catatan'],
-    ]);
-    exit;
+    // Jenis datang dari form (POST) atau tautan (GET); nilai asing jatuh ke
+    // obat supaya halaman tidak pernah menebak tabel dari masukan pengguna.
+    $jenisMasuk = (string) ($_POST['jenis'] ?? $_GET['jenis'] ?? 'obat');
+    $jenis      = Master::jenisValid($jenisMasuk) ? $jenisMasuk : 'obat';
+
+    $tautanMaster = '/master?jenis=' . urlencode($jenis);
+
+    /** Menampilkan halaman master, dipakai GET dan saat validasi gagal. */
+    $tampilkanMaster = static function (array $galat = [], ?array $nilai = null, ?int $ubahId = null) use ($jenis, $kepala): void {
+        $ubah = $ubahId !== null ? Master::cari($jenis, $ubahId) : null;
+
+        if ($ubahId !== null && $ubah === null) {
+            $galat['umum'] = 'Data yang ingin diubah tidak ditemukan.';
+        }
+
+        if ($nilai === null) {
+            $nilai = $ubah === null
+                ? ['nama' => '', 'dosis' => '']
+                : [
+                    'nama'  => (string) $ubah['nama'],
+                    'dosis' => (string) ($ubah['dosis'] ?? ''),
+                ];
+        }
+
+        render_app('master/index', [
+            'title'     => 'Master ' . Master::label($jenis) . ' | ' . config('app_name'),
+            'user'      => Auth::user(),
+            'active'    => 'master',
+            'jenis'     => $jenis,
+            'daftar'    => Master::daftar($jenis),
+            'ringkasan' => Master::ringkasan($jenis),
+            'kepala'    => $kepala,
+            'galat'     => $galat,
+            'nilai'     => $nilai,
+            'ubah'      => $ubah,
+        ]);
+    };
+
+    // --- Daftar master (semua pengguna yang sudah masuk) ---
+    if ($path === '/master' && $method === 'GET') {
+        $ubahId = isset($_GET['ubah']) ? (int) $_GET['ubah'] : null;
+        $tampilkanMaster([], null, $ubahId);
+        exit;
+    }
+
+    if ($method === 'POST') {
+        // Dijaga di server, bukan hanya dengan menyembunyikan form.
+        if (!$kepala) {
+            flash('Hanya Kepala UKS yang dapat mengelola master.');
+            redirect($tautanMaster);
+        }
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect($tautanMaster);
+        }
+
+        /** Menaruh pesan validasi pada field yang paling tepat. */
+        $galatDari = static function (string $pesan): array {
+            if (str_starts_with($pesan, 'Dosis')) {
+                return ['dosis' => $pesan];
+            }
+
+            if (str_starts_with($pesan, 'Nama')) {
+                return ['nama' => $pesan];
+            }
+
+            return ['umum' => $pesan];
+        };
+
+        // --- Tambah ---
+        if ($path === '/master/tambah') {
+            $nilai = [
+                'nama'  => (string) ($_POST['nama'] ?? ''),
+                'dosis' => (string) ($_POST['dosis'] ?? ''),
+            ];
+
+            try {
+                Master::tambah($jenis, $nilai['nama'], $nilai['dosis']);
+                flash(Master::label($jenis) . ' "' . trim($nilai['nama']) . '" ditambahkan.');
+                redirect($tautanMaster);
+            } catch (InvalidArgumentException $e) {
+                $tampilkanMaster($galatDari($e->getMessage()), $nilai);
+                exit;
+            }
+        }
+
+        // --- Ubah nama/dosis ---
+        if ($path === '/master/ubah') {
+            $id    = (int) ($_POST['id'] ?? 0);
+            $nilai = [
+                'nama'  => (string) ($_POST['nama'] ?? ''),
+                'dosis' => (string) ($_POST['dosis'] ?? ''),
+            ];
+
+            try {
+                Master::ubah($jenis, $id, $nilai['nama'], $nilai['dosis']);
+                flash(Master::label($jenis) . ' "' . trim($nilai['nama']) . '" diperbarui.');
+                redirect($tautanMaster);
+            } catch (InvalidArgumentException $e) {
+                $tampilkanMaster($galatDari($e->getMessage()), $nilai, $id > 0 ? $id : null);
+                exit;
+            }
+        }
+
+        // --- Aktif/nonaktif ---
+        if ($path === '/master/status') {
+            $id    = (int) ($_POST['id'] ?? 0);
+            $aktif = (string) ($_POST['aktif'] ?? '') === '1';
+
+            try {
+                $baris = Master::cari($jenis, $id);
+                Master::setAktif($jenis, $id, $aktif);
+
+                $nama = $baris !== null ? (string) $baris['nama'] : 'Data';
+                flash(Master::label($jenis) . ' "' . $nama . '" ' . ($aktif ? 'diaktifkan kembali.' : 'dinonaktifkan.'));
+            } catch (InvalidArgumentException $e) {
+                flash($e->getMessage());
+            }
+
+            redirect($tautanMaster);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// Akun & kata sandi
+//
+// Petugas UKS hanya mengurus sandinya sendiri. Kepala UKS juga dapat
+// membuat akun, mereset sandi, serta mengaktifkan/menonaktifkan akun.
+// Akun tidak pernah dihapus.
+// ---------------------------------------------------------------------
+if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/akun/status'], true)) {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    $kepala = Auth::isKepala();
+
+    /** Menaruh pesan galat pada field form akun. */
+    $petakanGalatAkun = static function (string $pesan): string {
+        if (str_starts_with($pesan, 'Nama pengguna')) {
+            return 'username';
+        }
+
+        if (str_starts_with($pesan, 'Peran')) {
+            return 'role';
+        }
+
+        if (str_starts_with($pesan, 'Nama')) {
+            return 'nama';
+        }
+
+        if (str_starts_with($pesan, 'Ulangi')) {
+            return 'sandi_ulangi';
+        }
+
+        if (str_starts_with($pesan, 'Kata sandi')) {
+            return 'sandi';
+        }
+
+        return 'umum';
+    };
+
+    /** Menaruh pesan galat pada field form ganti sandi sendiri. */
+    $petakanGalatSandi = static function (string $pesan): string {
+        if (str_starts_with($pesan, 'Kata sandi saat ini')) {
+            return 'sandi_lama';
+        }
+
+        if (str_starts_with($pesan, 'Ulangi')) {
+            return 'sandi_ulangi';
+        }
+
+        if (str_starts_with($pesan, 'Kata sandi baru')) {
+            return 'sandi_baru';
+        }
+
+        return 'umum';
+    };
+
+    /** Menampilkan halaman akun, dipakai GET dan saat validasi gagal. */
+    $tampilkanAkun = static function (
+        array $galatSandi = [],
+        array $galatTambah = [],
+        ?array $nilaiTambah = null,
+        ?int $resetId = null,
+        array $galatReset = []
+    ) use ($kepala): void {
+        $status = Auth::status();
+        $reset  = ($kepala && $resetId !== null) ? Akun::cari($resetId) : null;
+
+        if ($nilaiTambah === null) {
+            $nilaiTambah = ['nama' => '', 'username' => '', 'role' => 'petugas_uks'];
+        }
+
+        render_app('akun/index', [
+            'title'       => ($kepala ? 'Kelola Akun' : 'Akun Saya') . ' | ' . config('app_name'),
+            'user'        => Auth::user(),
+            'active'      => 'akun',
+            'kepala'      => $kepala,
+            'wajib_ganti' => (bool) ($status['harus_ganti_sandi'] ?? false),
+            'daftar'      => $kepala ? Akun::daftar() : [],
+            'ringkasan'   => $kepala ? Akun::ringkasan() : null,
+            'galat_sandi' => $galatSandi,
+            'galat_tambah' => $galatTambah,
+            'nilai_tambah' => $nilaiTambah,
+            'reset'       => $reset,
+            'galat_reset' => $galatReset,
+        ]);
+        exit;
+    };
+
+    // --- Halaman akun ---
+    if ($path === '/akun' && $method === 'GET') {
+        $resetId = isset($_GET['reset']) ? (int) $_GET['reset'] : null;
+        $resetId = ($resetId !== null && $resetId > 0) ? $resetId : null;
+
+        if ($resetId !== null && ($kepala === false || Akun::cari($resetId) === null)) {
+            flash('Akun yang ingin direset tidak ditemukan.');
+            redirect('/akun');
+        }
+
+        $tampilkanAkun([], [], null, $resetId);
+    }
+
+    if ($method === 'POST') {
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/akun');
+        }
+
+        // --- Ganti sandi sendiri (semua peran) ---
+        if ($path === '/akun/sandi') {
+            $id   = (int) (Auth::user()['id'] ?? 0);
+            $lama = (string) ($_POST['sandi_lama'] ?? '');
+            $baru = (string) ($_POST['sandi_baru'] ?? '');
+            $ulang = (string) ($_POST['sandi_ulangi'] ?? '');
+
+            try {
+                Akun::ubahSandiSendiri($id, $lama, $baru, $ulang);
+                flash('Kata sandi berhasil diganti.');
+                redirect('/akun');
+            } catch (InvalidArgumentException $e) {
+                $pesan = $e->getMessage();
+                $tampilkanAkun([$petakanGalatSandi($pesan) => $pesan]);
+            }
+        }
+
+        // Perubahan data akun hanya untuk Kepala UKS, dijaga di server.
+        if (in_array($path, ['/akun/tambah', '/akun/reset', '/akun/status'], true) && !$kepala) {
+            flash('Hanya Kepala UKS yang dapat mengelola akun.');
+            redirect('/akun');
+        }
+
+        // --- Tambah akun ---
+        if ($path === '/akun/tambah') {
+            $nilai = [
+                'nama'     => (string) ($_POST['nama'] ?? ''),
+                'username' => (string) ($_POST['username'] ?? ''),
+                'role'     => (string) ($_POST['role'] ?? 'petugas_uks'),
+            ];
+
+            try {
+                Akun::tambah(
+                    $nilai['nama'],
+                    $nilai['username'],
+                    $nilai['role'],
+                    (string) ($_POST['sandi'] ?? ''),
+                    (string) ($_POST['sandi_ulangi'] ?? '')
+                );
+
+                flash('Akun "' . trim($nilai['username']) . '" dibuat. Pemiliknya wajib mengganti kata sandi saat pertama masuk.');
+                redirect('/akun');
+            } catch (InvalidArgumentException $e) {
+                $pesan = $e->getMessage();
+                $tampilkanAkun([], [$petakanGalatAkun($pesan) => $pesan], $nilai);
+            }
+        }
+
+        // --- Reset sandi akun lain ---
+        if ($path === '/akun/reset') {
+            $id     = (int) ($_POST['id'] ?? 0);
+            $target = Akun::cari($id);
+
+            try {
+                Akun::resetSandi($id, (string) ($_POST['sandi'] ?? ''), (string) ($_POST['sandi_ulangi'] ?? ''));
+
+                $namaAkun = $target !== null ? (string) $target['username'] : 'akun';
+                flash('Kata sandi akun "' . $namaAkun . '" direset. Pemiliknya wajib mengganti saat masuk.');
+                redirect('/akun');
+            } catch (InvalidArgumentException $e) {
+                $pesan = $e->getMessage();
+
+                if ($id <= 0 || $target === null) {
+                    flash($pesan);
+                    redirect('/akun');
+                }
+
+                $field = $petakanGalatAkun($pesan);
+                $tampilkanAkun([], [], null, $id, [$field => $pesan]);
+            }
+        }
+
+        // --- Aktifkan / nonaktifkan akun ---
+        if ($path === '/akun/status') {
+            $id    = (int) ($_POST['id'] ?? 0);
+            $aktif = (string) ($_POST['aktif'] ?? '') === '1';
+
+            try {
+                $target = Akun::cari($id);
+                Akun::setAktif($id, $aktif, (int) (Auth::user()['id'] ?? 0));
+
+                $namaAkun = $target !== null ? (string) $target['username'] : 'Akun';
+                flash('Akun "' . $namaAkun . '" ' . ($aktif ? 'diaktifkan kembali.' : 'dinonaktifkan.'));
+            } catch (InvalidArgumentException $e) {
+                flash($e->getMessage());
+            }
+
+            redirect('/akun');
+        }
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -415,7 +755,7 @@ if (str_starts_with($path, '/layanan')) {
         'keluhan'             => '',
         'kategori_keluhan_id' => null,
         'suhu'                => '',
-        'status'              => 'di_uks',
+        'status'              => '',
         'keterangan'          => '',
         'tindakan'            => [],
         'obat'                => [],
@@ -433,7 +773,7 @@ if (str_starts_with($path, '/layanan')) {
             'tanggal_layanan'     => (string) ($bersih['tanggal_layanan'] ?? date('Y-m-d')),
             'keluhan'             => (string) $bersih['keluhan'],
             'kategori_keluhan_id' => $bersih['kategori_keluhan_id'],
-            'suhu'                => $bersih['suhu'] === null ? '' : format_suhu($bersih['suhu'], ''),
+            'suhu'                => (string) $bersih['suhu_input'],
             'status'              => (string) $bersih['status'],
             'keterangan'          => (string) $bersih['keterangan'],
             'tindakan'            => $bersih['tindakan'],
@@ -447,7 +787,7 @@ if (str_starts_with($path, '/layanan')) {
             'tanggal_layanan'     => (string) $l['tanggal_layanan'],
             'keluhan'             => (string) ($l['keluhan'] ?? ''),
             'kategori_keluhan_id' => $l['kategori_keluhan_id'] !== null ? (int) $l['kategori_keluhan_id'] : null,
-            'suhu'                => $l['suhu'] === null ? '' : format_suhu($l['suhu'], ''),
+            'suhu'                => $l['suhu'] === null ? '' : str_replace(',', '.', format_suhu($l['suhu'], '')),
             'status'              => (string) $l['status'],
             'keterangan'          => (string) ($l['keterangan_tindak_lanjut'] ?? ''),
             'tindakan'            => array_map(static fn (array $t): int => (int) $t['tindakan_id'], $tindakan),
@@ -588,7 +928,7 @@ if (str_starts_with($path, '/layanan')) {
         $siswa = $bersih['siswa_id'] !== null ? Siswa::detail((int) $bersih['siswa_id']) : null;
 
         if ($siswa === null) {
-            flash('Siswa tidak ditemukan. Silakan pilih siswa lain.');
+            flash($galat['siswa_id'] ?? 'Siswa tidak ditemukan. Silakan pilih siswa lain.');
             redirect('/layanan/baru');
         }
 
@@ -729,6 +1069,9 @@ if ($path === '/laporan') {
         'rekap'       => $rekap,
         'kategori'    => $kategori,
         'rinci'       => $rinci,
+        'teks_whatsapp' => $periode['mode'] === 'harian'
+            ? LaporanWhatsApp::susun($periode['nilai'], $rinci['layanan'], $rinci['obat'], $rinci['tindakan'])
+            : null,
         'tahun'       => Laporan::tahunTersedia(),
         'boleh_unduh' => Auth::isKepala(),
     ]);
@@ -791,6 +1134,27 @@ switch ($path) {
             'user'      => Auth::user(),
             'active'    => 'dashboard',
             'ringkasan' => Dashboard::all(),
+        ]);
+        break;
+
+    case '/dashboard/analitik':
+        if (!Auth::check()) {
+            flash('Silakan masuk terlebih dahulu.');
+            redirect('/');
+        }
+        render_app('analitik/index', [
+            'title'  => 'Analitik | ' . config('app_name'),
+            'user'   => Auth::user(),
+            'active' => 'analitik',
+            'data'   => Analitik::all(
+                $_GET['jenis'] ?? null,
+                $_GET['nilai'] ?? null,
+                [
+                    'kategori' => $_GET['kategori'] ?? '',
+                    'kelas'    => $_GET['kelas'] ?? '',
+                    'status'   => $_GET['status'] ?? '',
+                ]
+            ),
         ]);
         break;
 

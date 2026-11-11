@@ -39,6 +39,7 @@ CREATE TABLE `pengguna` (
   `password_hash` VARCHAR(255) NOT NULL,
   `role`          ENUM('kepala_uks','petugas_uks') NOT NULL DEFAULT 'petugas_uks',
   `aktif`         TINYINT(1)   NOT NULL DEFAULT 1,
+  `harus_ganti_sandi` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -109,16 +110,17 @@ CREATE TABLE `kategori_keluhan` (
 -- ---------------------------------------------------------------------
 -- Layanan (satu baris = satu kunjungan/layanan)
 --
--- `kategori_keluhan_id` = keluhan utama (satu pilihan, boleh NULL untuk
--- kunjungan tanpa keluhan). Sengaja tunggal, bukan multi: satu kunjungan
--- harus terhitung satu kali saat direkap.
+-- `kategori_keluhan_id` = kategori utama yang diwajibkan aplikasi untuk
+-- catatan baru/perbaikan. Kolom tetap nullable agar data lama yang belum
+-- lengkap dapat dipertahankan sampai dilengkapi.
 --
 -- `kelas_saat_itu` = salinan kelas siswa pada saat layanan dicatat. Ini
 -- SENGAJA diduplikasi dari `siswa.kelas` supaya rekap per kelas tetap benar
 -- setelah siswa naik kelas. Kelas pada tabel siswa selalu kelas terkini,
 -- jadi tanpanya laporan tahun lalu akan menampilkan kelas tahun ini.
 --
--- `suhu` = suhu tubuh dalam derajat Celsius, opsional (NULL bila tidak diukur).
+-- `suhu` = suhu tubuh yang diwajibkan aplikasi untuk catatan baru/perbaikan.
+-- Kolom tetap nullable agar data lama yang belum lengkap dapat dipertahankan.
 -- ---------------------------------------------------------------------
 CREATE TABLE `layanan` (
   `id`                        INT UNSIGNED NOT NULL AUTO_INCREMENT,

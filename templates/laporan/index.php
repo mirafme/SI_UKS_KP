@@ -6,11 +6,13 @@
 /** @var array<string,mixed>|null $rinci */
 /** @var bool $boleh_unduh */
 /** @var list<string> $tahun */
+/** @var string|null $teks_whatsapp */
 $boleh_unduh = $boleh_unduh ?? Auth::isKepala();
 $rekap       = $rekap ?? [];
 $kategori    = $kategori ?? [];
 $rinci       = $rinci ?? null;
 $tahun       = $tahun ?? [];
+$teks_whatsapp = $teks_whatsapp ?? null;
 
 $mode  = (string) $periode['mode'];
 $nilai = (string) $periode['nilai'];
@@ -75,14 +77,14 @@ if ($mode === 'tahunan') {
                 <div class="flex flex-wrap items-center gap-space-sm">
                     <a
                         href="<?= e($tautanExcel) ?>"
-                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
                     >
                         <?= icon('download', 'size-[18px]') ?>
                         Excel <?= e($labelMode) ?>
                     </a>
                     <a
                         href="<?= e($tautanCsv) ?>"
-                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-muted"
+                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-muted"
                     >
                         <?= icon('download', 'size-[18px]') ?>
                         CSV analitik
@@ -91,6 +93,53 @@ if ($mode === 'tahunan') {
             </div>
         <?php endif; ?>
     </div>
+
+    <?php if ($mode === 'harian' && $teks_whatsapp !== null): ?>
+        <?php
+        $tautanWhatsApp = 'https://wa.me/?text=' . rawurlencode($teks_whatsapp);
+        $bolehBukaWhatsApp = strlen($tautanWhatsApp) <= 2000;
+        ?>
+        <section class="rounded-2xl border border-border bg-card p-space-lg shadow-card" aria-labelledby="judul-whatsapp">
+            <div class="flex flex-col gap-space-md sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 id="judul-whatsapp" class="text-headline-sm text-foreground">Salin laporan harian untuk WhatsApp</h2>
+                    <p class="mt-1 text-body-sm text-muted-foreground">Pratinjau ini hanya memuat nama, kelas, suhu, keluhan, obat, dan tindakan.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-space-sm">
+                    <button
+                        id="salin-laporan-whatsapp"
+                        type="button"
+                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+                        aria-controls="pratinjau-laporan-whatsapp"
+                    >
+                        <?= icon('clipboard', 'size-[18px]') ?>
+                        Salin untuk WhatsApp
+                    </button>
+                    <?php if ($bolehBukaWhatsApp): ?>
+                        <a
+                            href="<?= e($tautanWhatsApp) ?>"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-muted"
+                        >Buka WhatsApp</a>
+                    <?php endif; ?>
+                    <span id="status-salin-whatsapp" class="text-label-sm text-muted-foreground" role="status" aria-live="polite"></span>
+                </div>
+            </div>
+            <?php if (!$bolehBukaWhatsApp): ?>
+                <p class="mt-space-sm text-body-sm text-muted-foreground">Teks terlalu panjang untuk dibuka melalui tautan WhatsApp. Gunakan tombol salin.</p>
+            <?php endif; ?>
+            <label for="pratinjau-laporan-whatsapp" class="mt-space-md block text-label-sm font-medium text-muted-foreground">Pratinjau teks</label>
+            <textarea
+                id="pratinjau-laporan-whatsapp"
+                class="mt-space-2xs min-h-56 w-full rounded-[10px] border border-input bg-muted/40 p-space-md font-mono text-body-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                rows="12"
+                readonly
+                spellcheck="false"
+            ><?= e($teks_whatsapp) ?></textarea>
+        </section>
+        <script src="<?= e(asset('js/laporan-whatsapp.js')) ?>" defer></script>
+    <?php endif; ?>
 
     <!-- Pemilih periode -->
     <div class="flex flex-col gap-space-lg rounded-2xl border border-border bg-card p-space-lg shadow-card md:flex-row md:items-end md:justify-between">
@@ -101,7 +150,7 @@ if ($mode === 'tahunan') {
                     <?php $aktif = $kunci === $mode; ?>
                     <a
                         href="<?= e($tautanMode[$kunci]) ?>"
-                        class="inline-flex h-9 items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors <?= $aktif ? 'bg-card text-primary shadow-card' : 'text-muted-foreground hover:text-foreground' ?>"
+                        class="inline-flex h-9 items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors duration-200 <?= $aktif ? 'bg-card text-primary shadow-card' : 'text-muted-foreground hover:text-foreground' ?>"
                         <?= $aktif ? 'aria-current="true"' : '' ?>
                     ><?= e($label) ?></a>
                 <?php endforeach; ?>
@@ -124,7 +173,7 @@ if ($mode === 'tahunan') {
                             class="h-[42px] rounded-[10px] border border-input bg-card pl-10 pr-space-md text-body-md text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary"
                         >
                     </div>
-                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-accent">
+                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-accent">
                         Tampilkan
                     </button>
                 </div>
@@ -175,7 +224,7 @@ if ($mode === 'tahunan') {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-accent">
+                    <button type="submit" class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-muted px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-accent">
                         Tampilkan
                     </button>
                 </div>
@@ -193,7 +242,7 @@ if ($mode === 'tahunan') {
     <!-- Ringkasan -->
     <div class="grid grid-cols-2 gap-space-md sm:grid-cols-4">
         <?php foreach ($kartuRingkas as $kartu): ?>
-            <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card">
+            <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
                 <p class="text-label-sm uppercase tracking-wide text-muted-foreground"><?= e($kartu['label']) ?></p>
                 <p class="mt-space-2xs text-headline-lg tracking-tight text-foreground"><?= (int) $kartu['nilai'] ?></p>
             </div>
@@ -234,7 +283,7 @@ if ($mode === 'tahunan') {
                             $lebar = $maksKategori > 0 ? (int) round($total / $maksKategori * 100) : 0;
                             $tanpaKategori = $k['kategori'] === Laporan::TANPA_KATEGORI;
                             ?>
-                            <tr class="transition-colors hover:bg-muted/50">
+                            <tr class="transition-colors duration-200 hover:bg-muted/50">
                                 <td class="whitespace-nowrap px-space-xl py-space-md font-medium <?= $tanpaKategori ? 'text-muted-foreground italic' : 'text-foreground' ?>">
                                     <?= e($k['kategori']) ?>
                                 </td>
@@ -287,7 +336,7 @@ if ($mode === 'tahunan') {
                             $total = (int) $b['total'];
                             $lebar = $maksBulan > 0 ? (int) round($total / $maksBulan * 100) : 0;
                             ?>
-                            <tr class="transition-colors hover:bg-muted/50">
+                            <tr class="transition-colors duration-200 hover:bg-muted/50">
                                 <td class="whitespace-nowrap px-space-xl py-space-md font-medium text-foreground"><?= e((string) $b['bulan']) ?></td>
                                 <td class="px-space-md py-space-md">
                                     <div class="h-2 w-full min-w-[80px] overflow-hidden rounded-full bg-muted">

@@ -229,9 +229,8 @@ final class Laporan
     /**
      * Satu baris per kunjungan pada rentang tersebut.
      *
-     * Urutan: tanggal, lalu kelas, lalu nama - supaya berkas setahun tetap
-     * enak dibaca dan sejalan dengan lembar manual lama (dikelompokkan per
-     * kelas di dalam satu hari).
+     * Urutan: tanggal terbaru lebih dulu, lalu kelas dan nama di hari yang
+     * sama agar kunjungan terbaru mudah ditemukan.
      *
      * Kelas diambil dari `kelas_saat_itu` (kelas ketika layanan dicatat) dan
      * hanya jatuh ke `siswa.kelas` untuk baris lama yang belum punya salinan.
@@ -242,7 +241,7 @@ final class Laporan
     private static function layanan(string $awal, string $akhir): array
     {
         $stmt = Database::pdo()->prepare(
-            'SELECT l.id, l.tanggal_layanan, l.keluhan, l.suhu, l.status,
+            'SELECT l.id, l.tanggal_layanan, l.created_at, l.keluhan, l.suhu, l.status,
                     l.keterangan_tindak_lanjut,
                     s.id AS siswa_id, s.nisn, s.nama, s.terverifikasi,
                     COALESCE(l.kelas_saat_itu, s.kelas) AS kelas,
@@ -251,7 +250,7 @@ final class Laporan
                JOIN siswa s ON s.id = l.siswa_id
           LEFT JOIN kategori_keluhan k ON k.id = l.kategori_keluhan_id
               WHERE l.void = 0 AND l.tanggal_layanan BETWEEN ? AND ?
-              ORDER BY l.tanggal_layanan ASC, kelas ASC, s.nama ASC, l.id ASC'
+              ORDER BY l.tanggal_layanan DESC, kelas ASC, s.nama ASC, l.id DESC'
         );
         $stmt->execute([$awal, $akhir]);
 

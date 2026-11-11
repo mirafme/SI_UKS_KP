@@ -16,10 +16,14 @@ require BASE_PATH . '/src/Database.php';
 require BASE_PATH . '/src/Auth.php';
 require BASE_PATH . '/src/Chart.php';
 require BASE_PATH . '/src/Dashboard.php';
+require BASE_PATH . '/src/Analitik.php';
 require BASE_PATH . '/src/Laporan.php';
+require BASE_PATH . '/src/LaporanWhatsApp.php';
 require BASE_PATH . '/src/Ekspor.php';
 require BASE_PATH . '/src/Siswa.php';
 require BASE_PATH . '/src/Layanan.php';
+require BASE_PATH . '/src/Master.php';
+require BASE_PATH . '/src/Akun.php';
 
 date_default_timezone_set((string) config('timezone', 'Asia/Jakarta'));
 

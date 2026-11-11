@@ -59,11 +59,11 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 ## 6. Kebutuhan fungsional
 
 - **FR-01** Autentikasi: login/logout, session, auto-logout idle 30 menit.
-- **FR-02** Manajemen akun oleh Kepala UKS: buat, reset password, nonaktifkan.
+- **FR-02** Manajemen akun oleh Kepala UKS: buat, reset password, nonaktifkan/aktifkan. Setiap pengguna dapat mengganti kata sandinya sendiri. Akun baru dan akun yang direset **wajib mengganti sandi saat masuk berikutnya**.
 - **FR-03** Master siswa: tambah, edit (Kepala UKS), impor data awal terkontrol, UNIQUE NISN.
 - **FR-04** Pencarian siswa (nama/NISN); default menampilkan status `aktif`.
 - **FR-05** Quick-add siswa (nama + kelas; NISN boleh NULL; flag belum terverifikasi).
-- **FR-06** Catat layanan: keluhan (teks bebas), **kategori keluhan** (satu pilihan dari master = keluhan utama, opsional), suhu tubuh (°C, angka, opsional), tindakan (multi, master), obat (multi, master, dosis opsional), status (default `di_uks`), keterangan tindak lanjut. Field wajib = siswa + tanggal layanan (bawaannya hari ini, tidak boleh di masa depan) + minimal satu isi di antara keluhan, tindakan, atau obat. Dijalankan dua langkah: pilih siswa dulu, baru isi catatannya.
+- **FR-06** Catat layanan: siswa, tanggal layanan (bawaan hari ini, tidak boleh di masa depan), suhu tubuh (angka desimal titik, 34.0–42.0 °C), kategori keluhan (satu pilihan dari master, termasuk "Lain-lain"), status, dan minimal satu tindakan wajib diisi. Tindakan boleh lebih dari satu. Jika tindakan "Obat" dipilih, obat wajib dipilih; dosis tetap opsional. Keluhan (teks bebas) dan keterangan tindak lanjut opsional; nilai yang hanya berisi spasi dinormalisasi menjadi kosong. Validasi diterapkan di form dan server. Dijalankan dua langkah: pilih siswa dulu, baru isi catatannya.
 - **FR-07** Edit layanan: pembuat (hari layanan sama); Kepala UKS untuk lainnya; termasuk ubah status.
 - **FR-08** Void layanan + alasan (Kepala UKS); tanpa hard delete.
 - **FR-09** Riwayat layanan siswa (halaman detail, urut kronologis).
@@ -102,15 +102,15 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 
 `pengguna` (role) · `siswa` (nisn UNIQUE nullable, kelas, status, terverifikasi) · `layanan` (tanggal_layanan, keluhan, kategori_keluhan_id, suhu, status, keterangan_tindak_lanjut, dicatat_oleh, diubah_oleh, void, alasan_void, void_oleh, void_pada) · `tindakan` + `layanan_tindakan` · `obat` + `layanan_obat` (dosis) · `kategori_keluhan`. Semua foreign key `ON DELETE RESTRICT`.
 
-`suhu` = suhu tubuh dalam derajat Celsius (`DECIMAL(4,1)`), opsional/boleh `NULL` bila tidak diukur.
+`suhu` = suhu tubuh dalam derajat Celsius (`DECIMAL(4,1)`), wajib untuk simpan baru/perbaikan dan divalidasi 34.0–42.0. Kolom tetap nullable untuk mempertahankan data lama yang belum lengkap; constraint NOT NULL hanya boleh dipasang setelah data lama dilengkapi.
 
-`kategori_keluhan_id` = keluhan utama tiap kunjungan (`INT UNSIGNED`, opsional/boleh `NULL`). **Tunggal**, bukan relasi banyak-ke-banyak: satu kunjungan punya satu keluhan utama, supaya saat direkap tidak terhitung dua kali. Teks asli keluhan tetap disimpan di `layanan.keluhan`; kategori hanya menambah kunci pengelompokan.
+`kategori_keluhan_id` = kategori utama tiap kunjungan (`INT UNSIGNED`), wajib untuk simpan baru/perbaikan. Kolom tetap nullable untuk mempertahankan data lama yang belum lengkap. **Tunggal**, bukan relasi banyak-ke-banyak: satu kunjungan punya satu kategori supaya saat direkap tidak terhitung dua kali. Teks asli keluhan tetap disimpan di `layanan.keluhan`; kategori hanya menambah kunci pengelompokan.
 
 Detail lengkap: lihat `docs/ERD.md`.
 
 ## 10. Layar
 
-Login · Dashboard · Daftar & Cari Siswa · Detail Siswa + Riwayat · Pilih Siswa &rarr; Form Catat Layanan (tambah-cepat siswa/obat/tindakan/kategori) · Perbaiki Catatan Layanan (+ void) · Verifikasi · Laporan (harian/bulanan/tahunan) · Master Obat/Tindakan/Kategori Keluhan · Kelola Akun.
+Login · Dashboard · Daftar & Cari Siswa · Detail Siswa + Riwayat · Pilih Siswa &rarr; Form Catat Layanan (tambah-cepat siswa/obat/tindakan/kategori) · Perbaiki Catatan Layanan (+ void) · Verifikasi · Laporan (harian/bulanan/tahunan) · Master Obat/Tindakan/Kategori Keluhan · Kelola Akun (Kepala UKS) / Akun Saya (Petugas UKS).
 
 ## 11. Risiko & kasus khusus
 
@@ -135,7 +135,7 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
   3. Data awal obat & tindakan: 2 contoh per master, sisanya menyusul.
   4. Akun: **Rama** (Kepala UKS), **Helmi** (Kepala UKS / admin), **Petugas UKS**.
   5. Jalur impor daftar resmi: membaca `.xlsx` langsung (`tools/import-siswa.php`), idempoten.
-  6. Field **suhu** (`DECIMAL(4,1)`, °C) ditambahkan ke `layanan` mengikuti format laporan manual lama (Nama, Suhu, Gejala, Obat). Opsional, boleh kosong.
+  6. Field **suhu** (`DECIMAL(4,1)`, °C) ditambahkan ke `layanan` mengikuti format laporan manual lama (Nama, Suhu, Gejala, Obat). Awalnya opsional; aturan aplikasi saat ini mewajibkan suhu pada simpan baru/perbaikan.
   7. Laporan memakai kolom format lama + identitas/tindakan, **tanpa NISN**: Tanggal, Nama, Kelas, Suhu, Keluhan, Obat 1..n, Tindakan 1..n, Status, Keterangan.
   8. Nama kolom di database tetap `keluhan` (tidak diganti menjadi `gejala`).
   9. Warna suhu pada tampilan: `< 37,5` normal · `37,5 - 37,9` kuning · `>= 38,0` merah tebal. Nilai demam ditebalkan agar tetap terbaca pada cetakan hitam-putih.
@@ -170,15 +170,36 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
 
    31. **Repo privat + tarik manual; data siswa tidak pernah masuk repo.** Aplikasi dipasang di komputer UKS lewat repo GitHub **privat**, dan pembaruannya ditarik **manual** (`tools/perbarui.ps1` menjalankan `git pull --ff-only` lalu memastikan server hidup), bukan otomatis - supaya tidak ada perubahan yang masuk tanpa disadari. Penyesuaian per komputer (kredensial basis data) ditaruh di `config/config.local.php` yang **tidak ikut di-commit**: `config()` membacanya bila ada lalu menggabungkannya ke atas `config/config.php`. Perubahan skema setelah aplikasi terisi ditangani lewat berkas di `sql/migrasi/`; **`sql/schema.sql` tidak boleh dijalankan ulang** pada basis data yang sudah terisi karena akan menghapus data. Yang terpenting: `DATA/BERSIH.xlsx` (nama + NISN siswa - data pribadi anak) sebelumnya **terlacak git**; ia kini di-`git rm --cached` dan `DATA/` masuk `.gitignore`, sehingga data siswa tidak akan pernah ter-push ke remote. Berkas impor dipindah ke komputer UKS secara manual. Panduan lengkap di `docs/deploy.md`.
 
+   32. **Sidebar dapat dilipat menjadi rail 80px, dan cara membukanya tidak boleh ikut hilang.** Halaman kerja di aplikasi ini (tabel siswa, laporan, riwayat) butuh lebar, terutama di laptop 1366px; karena itu sidebar boleh dilipat menjadi rail ikon 80px. Status lipat disimpan di `localStorage` (`uks-sidebar-collapsed`) dan dibaca **sebelum** sidebar dirender, supaya tidak ada kedipan 276px → 80px di setiap pindah halaman. Keputusan penting: **logo dan tombol lipat dipisah**. Logo + nama sekolah menjadi tautan ke Dashboard (kebiasaan yang diharapkan pengguna), sedangkan tombol lipat adalah kontrol tersendiri yang **tetap terlihat saat rail** - sebelumnya tombol itu ikut tersembunyi bersama label, sehingga satu-satunya cara membuka kembali adalah menebak bahwa logo dapat diklik.
+
+       Saat rail, label menu disembunyikan **secara visual** tetapi tetap ada di pohon aksesibilitas (pola `sr-only`), sehingga tautan tidak kehilangan nama bagi pembaca layar. Tooltip rail memakai `data-tooltip` dan **bukan** atribut `title`, supaya tidak muncul dua tooltip sekaligus. Tiga cacat teknis yang diperbaiki bersamaan: (a) warna tooltip dan penanda menu aktif memakai `hsl(var(--...))` padahal token proyek berupa HEX (`--color-...`), sehingga seluruh deklarasi itu tidak sah dan tooltip tampil tanpa latar; (b) ikon `panel-left-close`/`panel-left-open` (dan `menu` pada topbar mobile) belum ada di `Icons::PATHS` sehingga jatuh ke ikon `minus` dan tampil sebagai garis datar; (c) pengguna peramban yang memblokir `localStorage` tidak boleh membuat halaman gagal - aksesnya dibungkus `try/catch`. Batasnya: perilaku ini hanya berlaku pada layar ≥1024px; navigasi mobile tetap memakai tombol menu di topbar. Tidak ada perubahan hak akses, rute, atau skema basis data.
+
+   33. **Master tidak pernah dihapus, hanya dinonaktifkan; pengelolaannya milik Kepala UKS, sedangkan Petugas UKS tetap bisa melihat.** Catatan layanan lama menunjuk ke baris master lewat `kategori_keluhan_id`, `layanan_obat`, dan `layanan_tindakan`. Menghapus baris akan memutus riwayat atau memaksa penghapusan data lama, jadi satu-satunya tindakan yang disediakan adalah **nonaktifkan** dan **aktifkan kembali** (`aktif = 0/1`). Baris nonaktif tidak muncul di pilihan form layanan tetapi tetap tampil di tabel Master dengan penanda status, supaya Kepala UKS bisa menemukannya lagi.
+
+       Modul dibuka lewat `/master` dengan tiga jenis: Obat, Tindakan, dan Kategori Keluhan. Rute mutasinya `/master/tambah`, `/master/ubah`, dan `/master/status`; semuanya memeriksa peran **di server** dan CSRF, lalu memakai pola PRG (`flash()` + `redirect()`). Petugas UKS boleh membuka `/master` dalam mode **hanya baca** - bukan disembunyikan - karena daftar ini adalah rujukan yang sama yang mereka pakai saat mencatat layanan; form dan tombol aksi tidak dirender untuk mereka, dan POST mereka tetap ditolak. Jalur tambah cepat di form Catat Layanan **tidak berubah**: bila nama yang diketik sudah ada tetapi nonaktif, tambah cepat mengaktifkannya kembali, bukan membuat baris kembar.
+
+       Nama master unik tanpa membedakan huruf besar/kecil. Sebelum menyimpan, aplikasi memeriksa nama lebih dulu dan menolak duplikat dengan pesan Indonesia yang menyebutkan bila baris itu sedang nonaktif (agar pengguna tahu harus mengaktifkannya, bukan menambah baris baru). Nama dibatasi 120 karakter; dosis hanya untuk obat, opsional, maksimal 100 karakter. Mengubah nama tidak membuat baris baru, sehingga riwayat lama tetap terhubung. Perubahan dipilih lewat tautan `?jenis=...&ubah=ID#form-master` dan dirender sebagai satu form di atas tabel - tanpa modal atau JavaScript - supaya tetap sederhana dan bisa dipakai tanpa skrip tambahan. Data modul ditangani `src/Master.php`; tidak ada perubahan skema basis data.
+
+   34. **Kata sandi wajib diganti saat masuk pertama; akun tidak pernah dihapus.** Kolom baru `pengguna.harus_ganti_sandi` (`TINYINT(1) NOT NULL DEFAULT 1`) menjadi penanda. Akun baru dan akun yang direset Kepala UKS selalu mendapat nilai `1`, lalu aplikasi mengubahnya menjadi `0` setelah pemiliknya mengganti sandi sendiri. Basis data yang sudah terisi diperbarui lewat `sql/migrasi/001-wajib-ganti-sandi.sql`; migrasi ini **wajib dijalankan sebelum rilis dipakai**, karena seluruh akun lama ikut ditandai wajib ganti - memang disengaja, sebab semuanya masih memakai sandi bawaan.
+
+       Login membaca status akun dari basis data, bukan hanya dari sesi. Selama `harus_ganti_sandi = 1`, pengguna hanya boleh membuka `/akun`, `/akun/sandi`, dan `/logout`; alamat lain dialihkan ke `/akun?wajib=1` dengan pesan. Penjaga yang sama mengeluarkan sesi yang akunnya dinonaktifkan, sehingga penonaktifan oleh Kepala UKS berlaku pada permintaan berikutnya tanpa menunggu pengguna keluar-masuk. Keputusan ini menutup KE-4: sandi bawaan di repo hanya cukup untuk masuk pertama, tidak untuk memakai modul lain.
+
+       Aturan sandi baru: 8-72 karakter, harus diulang dan cocok, tidak sama dengan sandi saat ini, tidak sama dengan nama pengguna, dan tidak boleh memakai sandi bawaan `uks12345`. Pengguna mengganti sandinya sendiri dengan memasukkan sandi lama; Kepala UKS tidak perlu tahu sandi lama saat mereset akun lain. Halaman `/akun` menampilkan form ganti sandi untuk semua peran, sedangkan ringkasan, form tambah akun, reset, dan tabel akun hanya dirender untuk Kepala UKS. Rute mutasi `/akun/tambah`, `/akun/reset`, dan `/akun/status` memeriksa peran **di server** dan CSRF; POST Petugas UKS ditolak. Akun tidak pernah dihapus - hanya `aktif = 0/1` - dan akun sendiri tidak dapat dinonaktifkan supaya Kepala UKS tidak mengunci dirinya keluar. Sandi disimpan dengan `password_hash()`; tidak ada sandi teks asli di basis data.
+
+   35. **Analitik adalah tampilan BI terpisah, bukan Dashboard kedua.** Dashboard tetap menjawab "apa yang terjadi hari ini"; halaman `/dashboard/analitik` menjawab "apa yang berubah, mengapa, dan apa tindak lanjutnya". Urutan bacaannya sengaja dibuat kesimpulan lebih dulu, baru bukti: Kesimpulan utama -> KPI -> arah kunjungan -> pola hari -> Pareto kategori -> kelas -> kunjungan berulang -> status & suhu -> obat & tindakan -> mutu data -> metodologi. Halaman dapat dibuka Kepala UKS maupun Petugas UKS, tanpa perubahan skema dan tanpa pustaka grafik baru (grafik dirender sebagai SVG di server).
+
+       Pengguna memilih pengelompokan periode kalender: bulan, semester, atau tahun, lalu memilih periode spesifik yang tersedia. Semester ganjil mencakup Juli-Desember dan semester genap Januari-Juni; periode yang belum selesai ditandai berjalan. Pembanding memakai periode sejenis sebelumnya. Filter kategori, kelas, dan status memakai form GET biasa dengan tombol **Terapkan** dan **Reset** - bukan dropdown yang langsung berpindah halaman - supaya pengguna bisa mengatur beberapa filter sebelum satu kali muat. Opsi **Tanpa kategori** disediakan karena data lama memang bisa belum berkategori; keadaan kosong dibedakan antara "periode ini memang kosong" dan "tidak ada yang cocok dengan filter", lengkap dengan tombol hapus filter.
+
+       Seluruh angka hanya memakai layanan sah (`void = 0`) dan tanggal layanan (`tanggal_layanan`), bukan `created_at`. Dimensi yang ditampilkan hanya yang ada di skema: kategori, kelas saat layanan, status, suhu, obat, dan tindakan; jenis kelamin, usia, dan jam kunjungan tidak dikarang. Bila rentang pembanding belum tercakup penuh oleh data, arah tren dan persentasenya ditahan. Di bawah 20 kunjungan, kesimpulan arah juga ditahan dan halaman menampilkan "data belum cukup". Tanpa filter, angka kategori mengikuti rekap Laporan; dengan filter, angkanya adalah subset dan bisa berbeda. Data contoh untuk mencoba halaman dihasilkan oleh seeder terpisah yang deterministik, ditandai di `_seed_demo`, dan menolak mencampur dengan layanan non-demo tanpa izin eksplisit.
+
 - **OPEN / TO-CONFIRM:**
   1. Daftar lengkap obat & tindakan yang sering dipakai (baru terisi 2 contoh).
   2. Berkas daftar resmi kelas 8 & 9.
-  3. Ganti kata sandi bawaan (`uks12345`) sebelum pemakaian nyata; idealnya ada kewajiban ganti sandi saat masuk pertama. Lihat `docs/AUDIT.md` butir KE-4.
-  4. Modul **Master** (obat, tindakan, kategori keluhan) - berisi modul bernilai analitik tertinggi berikutnya, karena daftar yang hanya berisi 2 obat/2 tindakan membuat analisis obat & tindakan tidak bermakna. Lihat DA-8.
-  5. Pembatas percobaan masuk yang sebenarnya (tabel + kunci sementara) hanya perlu bila aplikasi kelak diakses dari luar jaringan sekolah. Lihat KE-3.
-  6. Pemecahan `public/index.php` menjadi pengendali per modul, dan penambahan rangkaian uji di `tests/`. Lihat ST-1 dan ST-3.
+  3. Sandi bawaan `uks12345` masih menjadi kredensial masuk pertama di `sql/seed.sql`, tetapi sekarang **wajib diganti saat masuk pertama** (keputusan 34). Saat serah terima, pastikan ketiga akun sudah melewati langkah itu. Lihat `docs/AUDIT.md` butir KE-4.
+  4. Pembatas percobaan masuk yang sebenarnya (tabel + kunci sementara) hanya perlu bila aplikasi kelak diakses dari luar jaringan sekolah. Lihat KE-3.
+  5. Pemecahan `public/index.php` menjadi pengendali per modul, dan penambahan rangkaian uji di `tests/`. Lihat ST-1 dan ST-3.
 
-Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29).
+Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29), rail sidebar (keputusan 32), modul Master (keputusan 33), modul Akun + wajib ganti sandi (keputusan 34), dan halaman Analitik (keputusan 35).
 - **STAKEHOLDER CONFIRMATION:**
   1. ~~Kebutuhan rekap bulanan untuk kepala sekolah.~~ Sudah tercakup: laporan punya pemilih periode Harian / Bulanan / Tahunan.
   2. Kebijakan privasi sekolah atas data kesehatan siswa.
