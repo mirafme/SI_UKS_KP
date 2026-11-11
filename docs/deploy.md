@@ -79,7 +79,8 @@ Impor bersifat **idempoten**: NISN yang sudah ada dilewati, jadi aman diulang.
 
 ### 6. Jalankan aplikasi
 
-Cara cepat (server bawaan PHP):
+Cara cepat untuk mencoba (server bawaan PHP, hanya bisa dibuka dari komputer
+itu sendiri):
 
 ```sh
 php -S localhost:8000 -t public
@@ -87,9 +88,19 @@ php -S localhost:8000 -t public
 
 Buka <http://localhost:8000>.
 
-Cara tetap (XAMPP/Apache): arahkan `DocumentRoot` ke folder **`public/`**,
-**bukan** ke akar repo. Lihat `README.md` bagian "Dipasang permanen di komputer
-UKS" untuk contoh konfigurasi.
+Cara tetap di komputer UKS: jalankan **sekali** skrip pasang dari jendela
+PowerShell **Administrator**:
+
+```sh
+powershell -ExecutionPolicy Bypass -File tools\pasang-apache.ps1
+```
+
+Skrip itu mengatur Apache XAMPP supaya SI UKS melayani port 80 (arah
+`DocumentRoot` ke folder **`public/`**, bukan akar repo), memasang Apache +
+MariaDB sebagai layanan Windows yang menyala sendiri saat komputer dinyalakan,
+membuka firewall, lalu mencetak alamat untuk perangkat lain di WiFi yang sama.
+Detailnya di bagian F. Contoh konfigurasi manualnya ada di `README.md` bagian
+"Dipasang permanen di komputer UKS".
 
 ---
 
@@ -106,8 +117,8 @@ Skrip `tools/perbarui.ps1`:
 
 1. menolak jalan bila ada perubahan lokal yang belum disimpan;
 2. menarik pembaruan dengan `git pull --ff-only`;
-3. memastikan server hidup di `http://localhost:8000`, dan menjalankannya bila
-   belum.
+3. memastikan server melayani aplikasi; bila belum, layanan Windows (hasil
+   `tools\pasang-apache.ps1`) dinyalakan, atau server bawaan PHP dijalankan.
 
 Bila hanya ingin menarik kode tanpa mengurus server:
 
@@ -177,3 +188,42 @@ terisi. Untuk mengubah struktur setelah aplikasi dipakai:
   `sql/*.sql`, `DATA/` bila pernah tersalin) tidak untuk dibagikan ke luar.
 - **Jangan mengarahkan `DocumentRoot` ke akar repo.** Arahkan ke `public/`.
 - **Jangan membiarkan `'debug' => true`** saat aplikasi dipakai sehari-hari.
+
+---
+
+## F. Dapat diakses dari perangkat lain di WiFi sekolah
+
+`tools\pasang-apache.ps1` (dijalankan sekali, sebagai Administrator) mengubah
+cara aplikasi disajikan di komputer UKS:
+
+| Sebelum | Sesudah |
+|---|---|
+| `php -S localhost:8000` - hanya bisa dibuka dari komputer itu sendiri | Apache XAMPP melayani `public/` di port 80 |
+| harus dinyalakan ulang setiap kali komputer menyala | Apache + MariaDB jadi **layanan Windows** - menyala sendiri saat komputer dinyalakan |
+| tidak bisa diakses perangkat lain | firewall terbuka, HP/laptop di WiFi yang sama bisa membuka `http://<IP komputer UKS>` |
+
+Setelah skrip selesai:
+
+1. Buka alamat yang dicetak skrip (mis. `http://192.168.1.20`) dari HP yang
+   terhubung ke WiFi yang sama. `localhost` di HP berarti HP itu sendiri -
+   selalu pakai alamat IP.
+2. **Kunci IP komputer UKS** di pengaturan router sekolah (DHCP reservation
+   untuk alamat MAC komputer). Kalau tidak, alamat bisa berpindah dan semua
+   perangkat harus ganti tautan.
+3. Nyalakan ulang komputer UKS sekali untuk membuktikan web menyala sendiri
+   tanpa membuka XAMPP Control Panel.
+4. Kalau HP tidak bisa membuka padahal satu WiFi: periksa apakah router
+   memakai *AP/client isolation* (perangkat dilarang saling melihat) - itu
+   harus dimatikan di pengaturan router.
+
+Catatan:
+
+- phpMyAdmin dan halaman XAMPP lain tetap **hanya bisa dibuka dari komputer
+  UKS** (batasan bawaan `Require local`). Yang terbuka dari jaringan hanya
+  SI UKS.
+- Skrip aman diulang, tidak menyentuh basis data, dan membuat cadangan
+  `httpd.conf` / `httpd-vhosts.conf` (akhiran `.siuks-bak`) sebelum menyunting.
+  Gunakan `-Periksa` untuk melihat rencananya tanpa mengubah apa pun.
+- Pembaruan rutin tetap seperti bagian B; `perbarui.ps1` kini menyalakan
+  layanan Apache bila berhenti, dan hanya jatuh ke `php -S` bila komputer
+  belum pernah menjalankan skrip pasang.

@@ -45,6 +45,10 @@ Lalu buka <http://localhost:8000>.
 #### Dipasang permanen di komputer UKS (XAMPP/Apache)
 
 Cara yang benar: arahkan `DocumentRoot` ke folder `public/`, **bukan** ke akar repo.
+Di komputer UKS, seluruh langkah ini diotomatisasi sekali oleh
+`tools/pasang-apache.ps1` (VirtualHost + layanan Windows + firewall + alamat
+untuk perangkat lain di WiFi yang sama) - panduan lengkap di `docs/deploy.md`
+bagian F.
 
 ```apache
 <VirtualHost *:80>

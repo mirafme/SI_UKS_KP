@@ -7,8 +7,9 @@
       1. Memastikan dijalankan di dalam folder repo.
       2. Menolak jalan bila ada perubahan lokal yang belum disimpan.
       3. `git pull --ff-only` - menarik pembaruan tanpa membuat merge baru.
-      4. Memastikan server melayani http://localhost:8000; bila belum, server
-         dijalankan otomatis.
+      4. Memastikan server melayani aplikasi; bila belum, layanan Windows
+         (hasil tools\pasang-apache.ps1) dinyalakan, atau server bawaan PHP
+         dijalankan di http://localhost:8000.
 
     Pemakaian (dari folder repo):
 
@@ -76,19 +77,51 @@ if ($TanpaServer) {
 }
 
 # --- 4. Pastikan server hidup ----------------------------------------------
-function Test-Server([int]$p) {
+# Server bisa berupa Apache (hasil tools\pasang-apache.ps1, port 80/8080)
+# atau server bawaan PHP yang lama (port 8000). Yang dianggap "hidup" hanya
+# alamat yang menjawab dengan halaman SI UKS - bukan halaman lain di XAMPP.
+function Test-Server([string]$u) {
     try {
-        $r = Invoke-WebRequest -Uri "http://localhost:$p/" -UseBasicParsing -TimeoutSec 3
-        return ($r.StatusCode -ge 200 -and $r.StatusCode -lt 500)
+        $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 3
+        if ($r.StatusCode -ge 500) { return $false }
+        return ($r.Content -match 'SI UKS')
     } catch {
         return $false
     }
 }
 
-if (Test-Server $Port) {
-    Ok "Server sudah hidup di http://localhost:$Port"
-    Write-Host ''
-    return
+$alamat = @('http://localhost/', 'http://localhost:8080/', "http://localhost:$Port/")
+
+foreach ($a in $alamat) {
+    if (Test-Server $a) {
+        Ok "Server sudah hidup di $a"
+        Write-Host ''
+        return
+    }
+}
+
+# Belum hidup. Bila komputer ini memasang SI UKS sebagai layanan Windows
+# (tools\pasang-apache.ps1), cukup menyalakan layanannya kembali.
+$layanan = @(Get-Service -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^Apache' -or $_.Name -eq 'mysql' })
+
+if ($layanan.Count -gt 0) {
+    foreach ($s in $layanan) {
+        if ($s.Status -ne 'Running') {
+            Info "Menyalakan layanan $($s.Name) ..."
+            try { Start-Service -Name $s.Name -ErrorAction Stop }
+            catch { Warn "Gagal menyalakan $($s.Name): $($_.Exception.Message)" }
+        }
+    }
+    Start-Sleep -Seconds 3
+
+    foreach ($a in $alamat) {
+        if (Test-Server $a) {
+            Ok "Server sudah hidup di $a (layanan Windows)"
+            Write-Host ''
+            return
+        }
+    }
 }
 
 $php = Get-Command php -ErrorAction SilentlyContinue
@@ -115,7 +148,7 @@ Start-Process -FilePath $php.Source `
 
 Start-Sleep -Seconds 2
 
-if (Test-Server $Port) {
+if (Test-Server "http://localhost:$Port/") {
     Ok "Server hidup di http://localhost:$Port"
     Info "Catatan server : storage\tmp\server.out.log"
 } else {
