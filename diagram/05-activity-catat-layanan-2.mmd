@@ -1,0 +1,25 @@
+%% ACTIVITY DIAGRAM 2/2 - Catat Layanan: validasi & simpan
+%% Sumber: public/index.php baris 912-936, src/Layanan.php simpan().
+%% Diagram dipecah dua bagian supaya bisa dicetak di halaman terpisah.
+%% Warna: oranye = sistem PHP, hijau = basis data, merah = jalur galat.
+
+flowchart TD
+    A([Dari bagian 1]) --> B{Token CSRF<br/>valid?}
+    B -- tidak --> C[Tampilkan pesan galat<br/>dan muat ulang form]
+    B -- ya --> D{Validasi server valid?<br/>termasuk obat wajib<br/>bila tindakan Obat}
+    D -- tidak --> C
+    D -- ya --> F[(Simpan dalam transaksi:<br/>layanan + layanan_obat<br/>+ layanan_tindakan)]
+    F --> G{Commit<br/>berhasil?}
+    G -- gagal --> H[Rollback transaksi]
+    H --> C
+    G -- sukses --> I[Flash sukses + redirect<br/>ke detail siswa]
+    I --> J([Selesai])
+
+    classDef sistem fill:#fff4e5,stroke:#b26a00,stroke-width:1.5px,color:#4a2b00
+    classDef db fill:#eaf7ee,stroke:#2e7d4f,stroke-width:1.5px,color:#123d27
+    classDef galat fill:#fdecec,stroke:#b03a3a,stroke-width:1.5px,color:#5a1717
+    classDef mulai fill:#e8f1fb,stroke:#2f5d8a,stroke-width:2px,color:#12324f
+    class A,J mulai
+    class B,D,G,I sistem
+    class F db
+    class C,H galat

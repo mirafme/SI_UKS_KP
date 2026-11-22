@@ -8,8 +8,8 @@ adalah tampilan BI, bukan pengganti Dashboard operasional:
 - **Analitik** menjawab "apa yang berubah, mengapa, dan apa tindak lanjutnya".
 
 Halaman dapat dibuka oleh **Kepala UKS** dan **Petugas UKS**. Tidak ada
-perubahan skema dan tidak ada pustaka grafik baru; semua grafik dirender
-sebagai SVG/HTML di server.
+perubahan skema database operasional dan tidak ada pustaka grafik baru; semua
+grafik dirender sebagai SVG/HTML di server.
 
 ## 1. Sumber dan aturan dasar
 
@@ -20,6 +20,16 @@ sebagai SVG/HTML di server.
 | Dimensi | Hanya kolom yang ada di skema: kategori, kelas saat layanan, status, suhu, obat, tindakan, dan kelengkapan data. |
 | Dimensi yang tidak ada | Jenis kelamin, usia, dan jam kunjungan tidak dicatat, jadi tidak pernah ditampilkan atau dikarang. |
 | Konsistensi kategori | Tanpa filter, angka kategori mengikuti aturan rekap Laporan (satu kunjungan satu kategori). Dengan filter, angkanya subset dan bisa berbeda. |
+
+### Kategori berkelompok
+
+Sejak migrasi `002`, setiap kategori punya `kelompok` (sembilan kelompok tetap)
+dan penanda `waspada_menular`; setiap tindakan punya `wajib_obat`. Halaman
+Analitik **saat ini tetap memakai kategori sebagai dimensi** dan belum memecah
+angka per kelompok, sehingga angka sebelum dan sesudah migrasi harus sama.
+Kolom baru itu disiapkan untuk ekspor/BI tahap berikutnya, bukan untuk mengubah
+metrik yang sudah ada. Arti dan aturan pengisiannya ada di
+`docs/PEDOMAN-KATEGORI-KELUHAN.md`.
 
 ## 2. Periode, pembanding, dan filter
 
@@ -128,7 +138,11 @@ sedikit melebihi 100%; angka kumulatif adalah acuan.
 | Siswa aktif | Jumlah siswa berstatus `aktif` di kelas tersebut. |
 | Cakupan | Siswa unik yang dilayani dibagi siswa aktif. |
 
-Hanya kelas yang punya kunjungan pada periode yang ditampilkan.
+Hanya kelas yang punya kunjungan pada periode yang ditampilkan. Penyebut siswa
+aktif memakai kelas dan status terkini dari tabel `siswa`, sedangkan pembilang
+memakai kelas saat layanan (fallback ke kelas terkini bila snapshot kelas
+historis kosong). Karena riwayat perubahan kelas/status tidak tersedia,
+cakupan kelas adalah perbandingan indikatif, bukan roster historis yang presisi.
 
 ### Kunjungan berulang
 
@@ -138,6 +152,10 @@ Hanya kelas yang punya kunjungan pada periode yang ditampilkan.
 | Siswa berulang | Siswa dengan > 1 kunjungan. |
 | Kunjungan terbanyak | Jumlah kunjungan tertinggi oleh satu siswa pada periode. |
 | Top 3 siswa | Tiga siswa dengan kunjungan terbanyak. Nama ditampilkan karena halaman ini dipakai internal UKS. |
+
+Frekuensi dikelompokkan berdasarkan `siswa_id`, bukan kelas. Jika seorang
+siswa tercatat pada beberapa kelas dalam satu periode, semua kunjungannya tetap
+dijumlahkan sebagai satu siswa; Top 3 dapat menampilkan beberapa kelas.
 
 ### Status dan keparahan
 
@@ -217,3 +235,138 @@ asli. Ini dijelaskan juga di bagian **Cara membaca angka ini** pada halaman.
 - Tidak ada klaim tentang jenis kelamin, usia, atau jam kunjungan karena
   datanya tidak tersedia.
 - Analitik tidak menggantikan pemeriksaan medis atau pencatatan manual UKS.
+
+## 8. Ekspor Star Schema
+
+Tombol **CSV Star Schema** pada Laporan menghasilkan arsip terpisah dari CSV
+analitik lama. Ini hanya lapisan ekspor; tabel OLTP tidak diubah. Arsip
+berisi tabel dimensi dan fakta ber-grain berbeda sehingga dapat dimuat ke
+Excel Data Model, BigQuery, Pandas, atau alat BI.
+
+| File | Grain | Primary key dan foreign key |
+|---|---|---|
+| `FACT_KUNJUNGAN` | Satu baris per layanan, termasuk layanan void. | PK `id_layanan`; FK `tanggal_layanan`, `siswa_id`, `kategori_keluhan_id`, `status_code`. |
+| `FACT_PEMBERIAN_OBAT` | Satu baris per pasangan layanan–obat. | PK gabungan `(id_layanan, obat_id)`; FK `tanggal_layanan`, `siswa_id`, `obat_id`. |
+| `FACT_TINDAKAN` | Satu baris per pasangan layanan–tindakan. | PK gabungan `(id_layanan, tindakan_id)`; FK `tanggal_layanan`, `siswa_id`, `tindakan_id`. |
+| `DIM_WAKTU` | Satu baris per tanggal kalender pada periode ekspor. | PK `tanggal`; `is_akhir_pekan` hanya penanda Sabtu/Minggu, bukan hari libur operasional. |
+| `DIM_SISWA` | Satu siswa yang muncul pada fact periode ini. | PK `siswa_id` dari OLTP; NISN tidak disertakan. |
+| `DIM_KATEGORI_KELUHAN` | Satu kategori yang muncul ditambah anggota `0` untuk tanpa kategori. Belum membawa `kelompok`/`waspada_menular`; kolom itu disiapkan pada fase ekspor berikutnya. | PK `kategori_keluhan_id`. |
+| `DIM_STATUS` | Satu kode status yang didukung aplikasi. | PK `status_code`. |
+| `DIM_OBAT` | Satu obat yang muncul pada fact periode ini. | PK `obat_id`. |
+| `DIM_TINDAKAN` | Satu tindakan yang muncul pada fact periode ini. Belum membawa `wajib_obat`; kolom itu disiapkan pada fase ekspor berikutnya. | PK `tindakan_id`. |
+
+```mermaid
+erDiagram
+    DIM_WAKTU ||--o{ FACT_KUNJUNGAN : tanggal_layanan
+    DIM_SISWA ||--o{ FACT_KUNJUNGAN : siswa_id
+    DIM_KATEGORI_KELUHAN ||--o{ FACT_KUNJUNGAN : kategori_keluhan_id
+    DIM_STATUS ||--o{ FACT_KUNJUNGAN : status_code
+    DIM_WAKTU ||--o{ FACT_PEMBERIAN_OBAT : tanggal_layanan
+    DIM_SISWA ||--o{ FACT_PEMBERIAN_OBAT : siswa_id
+    DIM_OBAT ||--o{ FACT_PEMBERIAN_OBAT : obat_id
+    DIM_WAKTU ||--o{ FACT_TINDAKAN : tanggal_layanan
+    DIM_SISWA ||--o{ FACT_TINDAKAN : siswa_id
+    DIM_TINDAKAN ||--o{ FACT_TINDAKAN : tindakan_id
+```
+
+`id_layanan` dalam fact obat/tindakan dipakai untuk menelusuri layanan sumber,
+bukan untuk membuat relasi antar-fact saat menghitung metrik. Hubungkan setiap
+fact dengan dimensi masing-masing: waktu dan siswa ke ketiga fact; kategori
+dan status ke fact kunjungan; obat ke fact pemberian obat; tindakan ke fact
+tindakan. Jangan membuat join fact-kunjungan × fact-obat × fact-tindakan.
+Contoh satu layanan dengan 2 obat dan 3 tindakan menghasilkan 1, 2, dan 3 baris
+pada fact masing-masing—bukan 6 kunjungan.
+
+### Ukuran dan aturan agregasi
+
+- **Kunjungan sah:** `SUM(jumlah_kunjungan_sah)` dari `FACT_KUNJUNGAN`.
+  `jumlah_layanan` bernilai 1 untuk semua baris; `jumlah_kunjungan_sah` bernilai
+  0 pada layanan void. Jumlah baris fact bukan KPI kunjungan sah.
+- **Kunjungan batal:** hitung `is_void = 1` pada `FACT_KUNJUNGAN`. Arsip CSV
+  analitik lama tetap tersedia dan memuat alasan serta pelaku pembatalan;
+  arsip dimensional tidak membawa alasan bebas atau nama pelaku.
+- **Siswa dilayani/berulang:** hitung distinct `siswa_id` pada fact kunjungan,
+  lalu agregasikan jumlah kunjungan per siswa sebelum membentuk distribusi.
+- **Obat/tindakan:** `SUM(jumlah_relasi)` menghitung pasangan yang tercatat,
+  bukan dosis atau pemberian fisik. Untuk jumlah kunjungan per obat/tindakan,
+  gunakan hitungan distinct `id_layanan` dalam fact terkait. Nilainya boleh
+  melampaui total kunjungan sah.
+- **Kategori:** `kategori_keluhan_id = 0` artinya belum dikategorikan. Anggota
+  ini bukan kategori keluhan untuk Pareto.
+- **Status:** nilai kosong dinormalisasi menjadi `di_uks`, sama seperti
+  definisi dashboard. Status bukan lokasi kejadian.
+- **Kelas historis:** `kelas_saat_itu` disalin dari layanan. `kelas_analisis`
+  memakai fallback kelas siswa terkini bila snapshot historis kosong, untuk
+  menjaga kesesuaian dengan dashboard. `kelas_sumber` menandai asal nilai.
+  Jangan menggunakan fallback seolah-olah data historis yang terverifikasi.
+- **Privasi:** DIM_SISWA menyertakan nama agar hasil siswa berulang dapat
+  ditindaklanjuti; NISN dan teks bebas keluhan tidak diekspor. Arsip tetap
+  berisi data pribadi dan hanya boleh dibagikan sesuai kebutuhan internal UKS.
+  `terverifikasi` dan nama adalah nilai saat ekspor, bukan riwayat perubahan
+  siswa; ekspor ulang dapat menampilkan status/nama terkini.
+
+CSV dimensional memakai UTF-8 tanpa BOM, koma, titik desimal, newline LF,
+tanggal ISO `YYYY-MM-DD`, dan sel kosong untuk NULL. Dimensi berisi anggota yang
+dipakai pada rentang ekspor, bukan seluruh master. Tidak dibuat DIM_KELAS karena
+belum ada tabel master/riwayat kelas; kelas historis tetap atribut fact.
+
+### Mapping dan alur data
+
+| Sumber OLTP | Tujuan |
+|---|---|
+| `layanan.id`, `tanggal_layanan`, `siswa_id`, `kategori_keluhan_id`, `status`, `kelas_saat_itu`, `suhu`, `void` | `FACT_KUNJUNGAN` |
+| `siswa.id`, `nama`, `terverifikasi` | `DIM_SISWA` untuk siswa yang muncul pada layanan periode |
+| `kategori_keluhan.id`, `nama` (kelompok/penanda belum diekspor) | `DIM_KATEGORI_KELUHAN` |
+| Kode `layanan.status` | `DIM_STATUS` |
+| `layanan_obat` + `obat` | `FACT_PEMBERIAN_OBAT` + `DIM_OBAT` |
+| `layanan_tindakan` + `tindakan` | `FACT_TINDAKAN` + `DIM_TINDAKAN` |
+| `tanggal_layanan` | `DIM_WAKTU` kalender penuh sesuai rentang ekspor |
+
+Alurnya: laporan mengambil kunjungan sah, relasi obat/tindakan, dan daftar
+void per periode; pembentuk ekspor mengubah key OLTP menjadi FK konsisten,
+menghasilkan file dimensi/fact, lalu memasukkannya ke ZIP bersama kamus data.
+Tidak ada tabel warehouse persisten atau perubahan pada sumber OLTP.
+
+### Menghubungkan file
+
+Di Excel, impor semua CSV dari ZIP sebagai tabel, centang **Add this data to
+the Data Model**, lalu buat relasi satu-ke-banyak berikut:
+
+- `DIM_WAKTU[tanggal]` → kolom `tanggal_layanan` pada ketiga fact.
+- `DIM_SISWA[siswa_id]` → kolom `siswa_id` pada ketiga fact.
+- `DIM_KATEGORI_KELUHAN[kategori_keluhan_id]` dan `DIM_STATUS[status_code]`
+  → kolom sejenis pada `FACT_KUNJUNGAN`.
+- `DIM_OBAT[obat_id]` → `FACT_PEMBERIAN_OBAT[obat_id]`.
+- `DIM_TINDAKAN[tindakan_id]` → `FACT_TINDAKAN[tindakan_id]`.
+
+Pastikan key di sisi dimensi unik. Jangan membuat relasi antar-fact atau
+menghitung `FACT_KUNJUNGAN` setelah fact obat/tindakan digabung.
+
+Contoh agregasi kunjungan yang aman di SQL (misalnya setelah file dimuat ke
+BigQuery):
+
+```sql
+SELECT w.tahun, w.bulan, SUM(f.jumlah_kunjungan_sah) AS kunjungan
+FROM `project.dataset.FACT_KUNJUNGAN` AS f
+JOIN `project.dataset.DIM_WAKTU` AS w
+  ON w.tanggal = f.tanggal_layanan
+GROUP BY w.tahun, w.bulan
+ORDER BY w.tahun, w.bulan;
+```
+
+Contoh frekuensi obat terpisah dari kunjungan:
+
+```sql
+SELECT o.nama_obat, SUM(f.jumlah_relasi) AS relasi_tercatat,
+       COUNT(DISTINCT f.id_layanan) AS kunjungan_dengan_obat
+FROM `project.dataset.FACT_PEMBERIAN_OBAT` AS f
+JOIN `project.dataset.DIM_OBAT` AS o USING (obat_id)
+GROUP BY o.nama_obat
+ORDER BY relasi_tercatat DESC;
+```
+
+Di Python, muat file masing-masing dengan `pandas.read_csv`; tanggal dapat
+diparse dengan `pd.to_datetime(..., format="%Y-%m-%d")`. Gunakan merge
+many-to-one dari fact ke dimensinya. Untuk menghitung kunjungan, jumlahkan
+`jumlah_kunjungan_sah` dari fact kunjungan saja; gunakan fact obat/tindakan
+untuk analisis item.

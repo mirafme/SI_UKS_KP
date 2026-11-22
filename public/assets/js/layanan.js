@@ -53,7 +53,7 @@
         Array.prototype.forEach.call(pilihanTindakan, function (select) {
             var opsi = select.options[select.selectedIndex];
 
-            if (opsi && opsi.text.trim().toLowerCase() === 'obat') {
+            if (opsi && opsi.getAttribute('data-wajib-obat') === '1') {
                 dipilih = true;
             }
         });
@@ -190,26 +190,61 @@
         }
     }
 
+    /* Membuat satu <option> dari jawaban tambah cepat. */
+    function buatOpsi(data) {
+        var opsi = document.createElement('option');
+
+        opsi.value = String(data.id);
+        opsi.textContent = data.nama;
+        opsi.setAttribute('data-wajib-obat', data.wajib_obat ? '1' : '0');
+
+        return opsi;
+    }
+
+    /* Mencari/membuat <optgroup> kategori sesuai kelompoknya. */
+    function optgroupKategori(select, kelompok) {
+        var grup = null;
+
+        Array.prototype.forEach.call(select.querySelectorAll('optgroup'), function (g) {
+            if (g.getAttribute('data-kelompok') === kelompok) {
+                grup = g;
+            }
+        });
+
+        if (!grup) {
+            grup = document.createElement('optgroup');
+            grup.label = kelompok;
+            grup.setAttribute('data-kelompok', kelompok);
+            select.appendChild(grup);
+        }
+
+        return grup;
+    }
+
     /* Menyisipkan satu entri master baru ke semua pilihan yang sejenis. */
     function sisipkanPilihan(jenis, data) {
         var daftar = form.querySelectorAll('.' + KELAS[jenis]);
 
         Array.prototype.forEach.call(daftar, function (select) {
-            var opsi = document.createElement('option');
+            var opsi = buatOpsi(data);
 
-            opsi.value = String(data.id);
-            opsi.textContent = data.nama;
-            select.appendChild(opsi);
+            if (jenis === 'kategori') {
+                optgroupKategori(select, data.kelompok || 'Lain').appendChild(opsi);
+            } else {
+                select.appendChild(opsi);
+            }
         });
 
         var sumber = form.querySelector('[data-sumber="' + jenis + '"]');
 
         if (sumber) {
-            var opsiSumber = document.createElement('option');
+            var opsiSumber = buatOpsi(data);
 
-            opsiSumber.value = String(data.id);
-            opsiSumber.textContent = data.nama;
-            sumber.appendChild(opsiSumber);
+            if (jenis === 'kategori') {
+                optgroupKategori(sumber, data.kelompok || 'Lain').appendChild(opsiSumber);
+            } else {
+                sumber.appendChild(opsiSumber);
+            }
         }
     }
 

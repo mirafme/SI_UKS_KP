@@ -22,6 +22,25 @@ final class Master
     /** Jenis master yang dikenal. */
     public const JENIS = ['obat', 'tindakan', 'kategori'];
 
+    /**
+     * Kelompok kategori keluhan yang dikenal.
+     *
+     * Urutan di sini juga dipakai untuk menyusun optgroup di form layanan.
+     * Nilai disimpan sebagai teks, bukan tabel master terpisah, supaya
+     * perubahan taksonomi tidak membutuhkan join tambahan.
+     */
+    public const KELOMPOK = [
+        'Demam',
+        'Pernapasan',
+        'Pencernaan',
+        'Neurologis/umum',
+        'Kulit',
+        'Cedera',
+        'Mata & telinga',
+        'Gigi',
+        'Lain',
+    ];
+
     /** Pemetaan jenis ke nama tabel yang sebenarnya. */
     private const TABEL = [
         'obat'     => 'obat',
@@ -53,6 +72,16 @@ final class Master
         return self::LABEL[$jenis]['tunggal'] ?? 'data';
     }
 
+    /**
+     * Posisi kelompok untuk pengurutan. Nilai asing ditaruh paling akhir.
+     */
+    public static function urutanKelompok(?string $kelompok): int
+    {
+        $posisi = array_search((string) $kelompok, self::KELOMPOK, true);
+
+        return $posisi === false ? count(self::KELOMPOK) : (int) $posisi;
+    }
+
     /** Hanya obat yang punya kolom dosis. */
     public static function punyaDosis(string $jenis): bool
     {
@@ -67,7 +96,19 @@ final class Master
     public static function daftar(string $jenis): array
     {
         $tabel = self::tabel($jenis);
-        $kolom = 'id, nama, aktif, created_at' . (self::punyaDosis($jenis) ? ', dosis' : '');
+        $kolom = 'id, nama, aktif, created_at';
+
+        if (self::punyaDosis($jenis)) {
+            $kolom .= ', dosis';
+        }
+
+        if ($jenis === 'tindakan') {
+            $kolom .= ', wajib_obat';
+        }
+
+        if ($jenis === 'kategori') {
+            $kolom .= ', kelompok, waspada_menular';
+        }
 
         return Database::pdo()
             ->query("SELECT {$kolom} FROM `{$tabel}` ORDER BY aktif DESC, nama ASC")
@@ -117,13 +158,22 @@ final class Master
      * @throws InvalidArgumentException bila nama kosong, terlalu panjang,
      *         atau sudah dipakai.
      */
-    public static function tambah(string $jenis, string $nama, ?string $dosis = null): int
-    {
+    public static function tambah(
+        string $jenis,
+        string $nama,
+        ?string $dosis = null,
+        ?string $kelompok = null,
+        bool $waspadaMenular = false,
+        bool $wajibObat = false
+    ): int {
         $nama  = self::rapikanNama($nama);
         $tabel = self::tabel($jenis);
 
         self::pastikanBelumAda($jenis, $nama);
-        $dosis = self::rapikanDosis($jenis, $dosis);
+        $dosis    = self::rapikanDosis($jenis, $dosis);
+        $kelompok = self::rapikanKelompok($jenis, $kelompok);
+        $waspada  = $jenis === 'kategori' && $waspadaMenular ? 1 : 0;
+        $wajib    = $jenis === 'tindakan' && $wajibObat ? 1 : 0;
 
         $pdo = Database::pdo();
 
@@ -131,9 +181,12 @@ final class Master
             if (self::punyaDosis($jenis)) {
                 $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama, dosis) VALUES (?, ?)");
                 $stmt->execute([$nama, $dosis]);
+            } elseif ($jenis === 'tindakan') {
+                $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama, wajib_obat) VALUES (?, ?)");
+                $stmt->execute([$nama, $wajib]);
             } else {
-                $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama) VALUES (?)");
-                $stmt->execute([$nama]);
+                $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama, kelompok, waspada_menular) VALUES (?, ?, ?)");
+                $stmt->execute([$nama, $kelompok, $waspada]);
             }
         } catch (PDOException $e) {
             // Bisa saja ada yang menyisipkan nama yang sama di antara
@@ -153,8 +206,15 @@ final class Master
      *
      * @throws InvalidArgumentException
      */
-    public static function ubah(string $jenis, int $id, string $nama, ?string $dosis = null): void
-    {
+    public static function ubah(
+        string $jenis,
+        int $id,
+        string $nama,
+        ?string $dosis = null,
+        ?string $kelompok = null,
+        bool $waspadaMenular = false,
+        bool $wajibObat = false
+    ): void {
         if (self::cari($jenis, $id) === null) {
             throw new InvalidArgumentException('Data yang ingin diubah tidak ditemukan.');
         }
@@ -163,15 +223,23 @@ final class Master
         $tabel = self::tabel($jenis);
 
         self::pastikanBelumAda($jenis, $nama, $id);
-        $dosis = self::rapikanDosis($jenis, $dosis);
+        $dosis    = self::rapikanDosis($jenis, $dosis);
+        $kelompok = self::rapikanKelompok($jenis, $kelompok);
+        $waspada  = $jenis === 'kategori' && $waspadaMenular ? 1 : 0;
+        $wajib    = $jenis === 'tindakan' && $wajibObat ? 1 : 0;
 
         try {
             if (self::punyaDosis($jenis)) {
                 $stmt = Database::pdo()->prepare("UPDATE `{$tabel}` SET nama = ?, dosis = ? WHERE id = ?");
                 $stmt->execute([$nama, $dosis, $id]);
+            } elseif ($jenis === 'tindakan') {
+                $stmt = Database::pdo()->prepare("UPDATE `{$tabel}` SET nama = ?, wajib_obat = ? WHERE id = ?");
+                $stmt->execute([$nama, $wajib, $id]);
             } else {
-                $stmt = Database::pdo()->prepare("UPDATE `{$tabel}` SET nama = ? WHERE id = ?");
-                $stmt->execute([$nama, $id]);
+                $stmt = Database::pdo()->prepare(
+                    "UPDATE `{$tabel}` SET nama = ?, kelompok = ?, waspada_menular = ? WHERE id = ?"
+                );
+                $stmt->execute([$nama, $kelompok, $waspada, $id]);
             }
         } catch (PDOException $e) {
             if ((string) $e->getCode() === '23000') {
@@ -240,6 +308,31 @@ final class Master
         }
 
         return $dosis;
+    }
+
+    /**
+     * Kelompok hanya bermakna untuk kategori. Nilai kosong jatuh ke "Lain";
+     * nilai di luar daftar ditolak supaya ejaan tidak bercabang.
+     *
+     * @throws InvalidArgumentException
+     */
+    private static function rapikanKelompok(string $jenis, ?string $kelompok): ?string
+    {
+        if ($jenis !== 'kategori') {
+            return null;
+        }
+
+        $kelompok = (string) preg_replace('/\s+/u', ' ', trim((string) $kelompok));
+
+        if ($kelompok === '') {
+            return 'Lain';
+        }
+
+        if (!in_array($kelompok, self::KELOMPOK, true)) {
+            throw new InvalidArgumentException('Kelompok keluhan tidak dikenal. Pilih dari daftar yang tersedia.');
+        }
+
+        return $kelompok;
     }
 
     /**

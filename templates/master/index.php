@@ -4,7 +4,7 @@
 /** @var array{total:int,aktif:int,nonaktif:int} $ringkasan */
 /** @var bool $kepala */
 /** @var array<string,string> $galat */
-/** @var array{nama:string,dosis:string} $nilai */
+/** @var array{nama:string,dosis:string,kelompok?:string,waspada_menular?:bool,wajib_obat?:bool} $nilai */
 /** @var array<string,mixed>|null $ubah */
 $jenis     = $jenis ?? 'obat';
 $daftar    = $daftar ?? [];
@@ -20,12 +20,17 @@ $labelJenis = [
     'kategori' => ['judul' => 'Kategori Keluhan', 'tunggal' => 'kategori keluhan'],
 ];
 
-$label       = $labelJenis[$jenis]['judul'] ?? 'Master';
-$tunggal     = $labelJenis[$jenis]['tunggal'] ?? 'data';
-$punyaDosis  = $jenis === 'obat';
-$sedangUbah  = $ubah !== null;
-$nilaiNama   = (string) ($nilai['nama'] ?? '');
-$nilaiDosis  = (string) ($nilai['dosis'] ?? '');
+$label          = $labelJenis[$jenis]['judul'] ?? 'Master';
+$tunggal        = $labelJenis[$jenis]['tunggal'] ?? 'data';
+$punyaDosis     = $jenis === 'obat';
+$punyaKelompok  = $jenis === 'kategori';
+$punyaWajibObat = $jenis === 'tindakan';
+$sedangUbah     = $ubah !== null;
+$nilaiNama      = (string) ($nilai['nama'] ?? '');
+$nilaiDosis     = (string) ($nilai['dosis'] ?? '');
+$nilaiKelompok  = (string) ($nilai['kelompok'] ?? 'Lain');
+$nilaiWaspada   = (bool) ($nilai['waspada_menular'] ?? false);
+$nilaiWajibObat = (bool) ($nilai['wajib_obat'] ?? false);
 $tautanJenis = static fn (string $j): string => base_url('master?jenis=' . urlencode($j));
 $tautanBatal = base_url('master?jenis=' . urlencode($jenis));
 
@@ -49,6 +54,12 @@ $statusChip = static function (int $aktif): string {
 
     return '<span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-space-sm py-0.5 text-label-sm font-medium text-muted-foreground">'
         . '<span class="size-1.5 shrink-0 rounded-full bg-muted-foreground"></span>Nonaktif</span>';
+};
+
+/** Chip kecil untuk penanda tambahan (waspada menular, wajib obat). */
+$chipPenanda = static function (string $teks, string $kelas): string {
+    return '<span class="inline-flex items-center whitespace-nowrap rounded-full px-space-sm py-0.5 text-label-sm font-medium '
+        . $kelas . '">' . e($teks) . '</span>';
 };
 
 $ikonJenis = ['obat' => 'pill', 'tindakan' => 'clipboard-check', 'kategori' => 'clipboard'][$jenis] ?? 'settings';
@@ -188,6 +199,72 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
                     <?php endif; ?>
                 </div>
 
+                <?php if ($punyaKelompok): ?>
+                    <div class="mt-space-md grid gap-space-md md:grid-cols-2">
+                        <div>
+                            <label for="kelompok" class="text-label-lg font-medium text-foreground">
+                                Kelompok <span class="text-destructive" aria-hidden="true">*</span>
+                            </label>
+                            <select
+                                id="kelompok"
+                                name="kelompok"
+                                class="<?= e($kelasInput('kelompok')) ?>"
+                            >
+                                <?php foreach (Master::KELOMPOK as $kelompok): ?>
+                                    <option value="<?= e($kelompok) ?>" <?= $nilaiKelompok === $kelompok ? 'selected' : '' ?>>
+                                        <?= e($kelompok) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <?php if (isset($galat['kelompok'])): ?>
+                                <p class="mt-space-2xs text-label-md text-destructive"><?= e($galat['kelompok']) ?></p>
+                            <?php else: ?>
+                                <p class="mt-space-2xs text-label-sm text-muted-foreground">
+                                    Dipakai untuk mengelompokkan pilihan kategori di form layanan dan rekap tren.
+                                </p>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="flex items-end">
+                            <label class="flex w-full cursor-pointer items-start gap-space-sm rounded-[10px] border border-border bg-card p-space-md">
+                                <input
+                                    type="checkbox"
+                                    name="waspada_menular"
+                                    value="1"
+                                    class="mt-0.5 size-4 shrink-0 accent-[#264541]"
+                                    <?= $nilaiWaspada ? 'checked' : '' ?>
+                                >
+                                <span class="flex flex-col">
+                                    <span class="text-label-lg font-medium text-foreground">Waspada menular</span>
+                                    <span class="mt-space-2xs text-label-md text-muted-foreground">
+                                        Layak dipantau bila muncul berkelompok. Ini penanda pemantauan, bukan klaim diagnosis menular.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($punyaWajibObat): ?>
+                    <div class="mt-space-md">
+                        <label class="flex cursor-pointer items-start gap-space-sm rounded-[10px] border border-border bg-card p-space-md">
+                            <input
+                                type="checkbox"
+                                name="wajib_obat"
+                                value="1"
+                                class="mt-0.5 size-4 shrink-0 accent-[#264541]"
+                                <?= $nilaiWajibObat ? 'checked' : '' ?>
+                            >
+                            <span class="flex flex-col">
+                                <span class="text-label-lg font-medium text-foreground">Mewajibkan obat</span>
+                                <span class="mt-space-2xs text-label-md text-muted-foreground">
+                                    Bila dicentang, memilih tindakan ini di form layanan mewajibkan minimal satu obat dipilih.
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                <?php endif; ?>
+
                 <div class="mt-space-lg flex flex-wrap items-center gap-space-sm border-t border-border pt-space-lg">
                     <button
                         type="submit"
@@ -232,6 +309,12 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
                             <?php if ($punyaDosis): ?>
                                 <th scope="col" class="px-space-md py-space-md font-semibold">Dosis</th>
                             <?php endif; ?>
+                            <?php if ($punyaKelompok): ?>
+                                <th scope="col" class="px-space-md py-space-md font-semibold">Kelompok</th>
+                            <?php endif; ?>
+                            <?php if ($punyaWajibObat): ?>
+                                <th scope="col" class="px-space-md py-space-md font-semibold">Wajib obat</th>
+                            <?php endif; ?>
                             <th scope="col" class="px-space-md py-space-md font-semibold">Status</th>
                             <th scope="col" class="px-space-md py-space-md font-semibold">Ditambahkan</th>
                             <?php if ($kepala): ?>
@@ -244,11 +327,30 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
                             <?php $aktif = (int) $baris['aktif'] === 1; ?>
                             <tr class="transition-colors duration-200 hover:bg-muted/50">
                                 <td class="px-space-xl py-space-md">
-                                    <span class="font-medium text-foreground"><?= e((string) $baris['nama']) ?></span>
+                                    <div class="flex flex-wrap items-center gap-space-xs">
+                                        <span class="font-medium text-foreground"><?= e((string) $baris['nama']) ?></span>
+                                        <?php if ($punyaKelompok && (int) ($baris['waspada_menular'] ?? 0) === 1): ?>
+                                            <?= $chipPenanda('Waspada menular', 'bg-kamar-bg text-kamar-fg') ?>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <?php if ($punyaDosis): ?>
                                     <td class="px-space-md py-space-md text-muted-foreground">
                                         <?= $baris['dosis'] !== null && $baris['dosis'] !== '' ? e((string) $baris['dosis']) : '-' ?>
+                                    </td>
+                                <?php endif; ?>
+                                <?php if ($punyaKelompok): ?>
+                                    <td class="whitespace-nowrap px-space-md py-space-md text-muted-foreground">
+                                        <?= e((string) ($baris['kelompok'] ?? 'Lain')) ?>
+                                    </td>
+                                <?php endif; ?>
+                                <?php if ($punyaWajibObat): ?>
+                                    <td class="whitespace-nowrap px-space-md py-space-md">
+                                        <?php if ((int) ($baris['wajib_obat'] ?? 0) === 1): ?>
+                                            <?= $chipPenanda('Wajib obat', 'bg-uks-bg text-uks-fg') ?>
+                                        <?php else: ?>
+                                            <span class="text-muted-foreground">-</span>
+                                        <?php endif; ?>
                                     </td>
                                 <?php endif; ?>
                                 <td class="whitespace-nowrap px-space-md py-space-md"><?= $statusChip((int) $baris['aktif']) ?></td>

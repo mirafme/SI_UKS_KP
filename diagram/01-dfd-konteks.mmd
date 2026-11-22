@@ -1,0 +1,20 @@
+%% DFD KONTEKS (LEVEL 0) - SI UKS Kafila IIS
+%% Sumber kebenaran: PRD.md bagian 4-5 dan public/index.php
+%% Entitas luar: Petugas UKS dan Kepala UKS. Guru/wali tidak punya akun,
+%% sehingga tidak digambar sebagai entitas sistem.
+
+flowchart LR
+    E1["Petugas UKS"]
+    E2["Kepala UKS"]
+    P0(("SI UKS"))
+
+    E1 -->|"login, data siswa, catatan layanan,<br/>parameter laporan"| P0
+    P0 -->|"sesi, daftar/riwayat siswa,<br/>konfirmasi simpan, rekap"| E1
+
+    E2 -->|"data akun, verifikasi siswa,<br/>void + alasan, data master"| P0
+    P0 -->|"kelola akun, antrean verifikasi,<br/>rekap, berkas Excel/CSV"| E2
+
+    classDef entitas fill:#e8f1fb,stroke:#2f5d8a,stroke-width:1.5px,color:#12324f
+    classDef proses fill:#fff4e5,stroke:#b26a00,stroke-width:2px,color:#4a2b00
+    class E1,E2 entitas
+    class P0 proses

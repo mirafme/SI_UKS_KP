@@ -16,21 +16,34 @@ INSERT INTO `pengguna` (`nama`, `username`, `password_hash`, `role`) VALUES
 ('Petugas UKS', 'petugas', '$2y$10$j0ECHrNsZ81TgYj3LjEZ8OirmMEWWH2tXb4y9sAF9uTRcMlGNWQe2', 'petugas_uks');
 
 -- Contoh awal (sisanya diisi lewat aplikasi)
-INSERT INTO `tindakan` (`nama`) VALUES ('P3K luka ringan'), ('Kompres');
+INSERT INTO `tindakan` (`nama`, `wajib_obat`) VALUES
+  ('P3K luka ringan', 0),
+  ('Kompres', 0),
+  ('Obat', 1);
 INSERT INTO `obat` (`nama`, `dosis`) VALUES ('Paracetamol', '500 mg'), ('Antasida', '1 tablet');
 
 -- Kategori keluhan (keluhan utama) - kunci untuk analisis trend.
 -- Sengaja dibatasi supaya setiap kategori cukup sering terpakai; kategori
 -- yang terlalu banyak membuat analisis kembali berserakan.
-INSERT INTO `kategori_keluhan` (`nama`) VALUES
-  ('Demam'),
-  ('Batuk / pilek'),
-  ('Sakit kepala / pusing'),
-  ('Nyeri perut / mual'),
-  ('Luka / lecet / benturan'),
-  ('Terkilir / nyeri otot'),
-  ('Lemas / pingsan'),
-  ('Sesak napas'),
-  ('Alergi / gatal'),
-  ('Sakit gigi / mulut'),
-  ('Lain-lain');
+--
+-- Dua kategori lama tetap ada dengan aktif = 0 karena sudah digantikan:
+-- 'Nyeri perut / mual' -> maag, mual/muntah, diare; 'Alergi / gatal' -> ruam, alergi.
+INSERT INTO `kategori_keluhan` (`nama`, `kelompok`, `waspada_menular`, `aktif`) VALUES
+  ('Demam',                  'Demam',           1, 1),
+  ('Batuk / pilek',          'Pernapasan',      1, 1),
+  ('Sakit tenggorokan',      'Pernapasan',      1, 1),
+  ('Sesak napas',            'Pernapasan',      0, 1),
+  ('Nyeri perut / maag',     'Pencernaan',      0, 1),
+  ('Mual / muntah',          'Pencernaan',      1, 1),
+  ('Diare',                  'Pencernaan',      1, 1),
+  ('Nyeri perut / mual',     'Pencernaan',      0, 0),
+  ('Sakit kepala / pusing',  'Neurologis/umum', 0, 1),
+  ('Lemas / pingsan',        'Neurologis/umum', 0, 1),
+  ('Ruam / gatal kulit',     'Kulit',           1, 1),
+  ('Alergi',                 'Kulit',           0, 1),
+  ('Alergi / gatal',         'Kulit',           0, 0),
+  ('Luka / lecet / benturan', 'Cedera',         0, 1),
+  ('Terkilir / nyeri otot',  'Cedera',          0, 1),
+  ('Sakit mata / telinga',   'Mata & telinga',  1, 1),
+  ('Sakit gigi / mulut',     'Gigi',            0, 1),
+  ('Lain-lain',              'Lain',            0, 1);

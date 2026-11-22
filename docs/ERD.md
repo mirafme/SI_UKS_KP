@@ -81,6 +81,7 @@ erDiagram
         int      id PK
         varchar  nama UK
         tinyint  aktif
+        tinyint  wajib_obat "1 = memilih tindakan ini mewajibkan minimal satu obat"
         datetime created_at
     }
 
@@ -100,6 +101,8 @@ erDiagram
     KATEGORI_KELUHAN {
         int      id PK
         varchar  nama UK
+        varchar  kelompok "Demam | Pernapasan | ... | Lain"
+        tinyint  waspada_menular "layak dipantau bila berkelompok, bukan diagnosis"
         tinyint  aktif
         datetime created_at
     }
@@ -163,6 +166,7 @@ Table tindakan {
   id         int      [pk, increment]
   nama       varchar  [unique]
   aktif      tinyint  [default: 1]
+  wajib_obat tinyint  [default: 0, note: '1 = memilih tindakan ini mewajibkan minimal satu obat']
   created_at datetime
 }
 
@@ -188,10 +192,12 @@ Table layanan_obat {
 }
 
 Table kategori_keluhan {
-  id         int      [pk, increment]
-  nama       varchar  [unique]
-  aktif      tinyint  [default: 1]
-  created_at datetime
+  id               int      [pk, increment]
+  nama             varchar  [unique]
+  kelompok         varchar  [null, note: 'Demam | Pernapasan | Pencernaan | Neurologis/umum | Kulit | Cedera | Mata & telinga | Gigi | Lain']
+  waspada_menular  tinyint  [default: 0, note: 'layak dipantau bila muncul berkelompok; bukan klaim diagnosis menular']
+  aktif            tinyint  [default: 1]
+  created_at       datetime
 }
 ```
 
@@ -216,6 +222,8 @@ Cara paling otentik untuk laporan KP (diagram dibuat dari database yang benar-be
 - Tabel `_seed_demo` **bukan** bagian skema produk. Itu tabel pembukuan yang dibuat `tools/seed-demo.php` untuk menandai data contoh, dan dibuang sebelum aplikasi dipakai untuk data sungguhan.
 - `suhu` dan `kategori_keluhan_id` diwajibkan aplikasi untuk catatan baru/perbaikan. Kolom tetap nullable untuk mempertahankan data lama yang belum lengkap; constraint database belum dipasang.
 - Kategori yang tidak dipakai lagi **dinonaktifkan** lewat kolom `aktif`, tidak dihapus, karena `ON DELETE RESTRICT`.
+- `kategori_keluhan.kelompok` dan `kategori_keluhan.waspada_menular` ditambahkan lewat migrasi `002`. `kelompok` boleh `NULL` hanya untuk baris yang belum sempat dirapikan; migrasi mengisi kategori yang sudah ada dan aplikasi selalu mengisi nilai untuk kategori baru. `waspada_menular` adalah penanda pemantauan, bukan diagnosis. Artinya ada di `docs/PEDOMAN-KATEGORI-KELUHAN.md`.
+- `tindakan.wajib_obat` menggantikan deteksi nama tindakan `Obat`. Bila bernilai `1`, memilih tindakan itu di form layanan mewajibkan minimal satu obat; dosis tetap opsional.
 - `kelas_saat_itu` pada `layanan` adalah salinan kelas siswa **pada saat layanan dicatat**, sengaja diduplikasi dari `siswa.kelas`. Tanpanya, rekap "kunjungan per kelas" akan menampilkan kelas terkini dan jadi salah begitu ada kenaikan kelas. Baris lama diisi ulang satu kali lewat migrasi; baris baru diisi otomatis saat menyimpan dan **tidak pernah** diubah saat catatan diperbaiki, karena nilainya harus tetap menggambarkan keadaan saat layanan terjadi.
 
 ## 7. Rekomendasi

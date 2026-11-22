@@ -1,0 +1,259 @@
+%% CLASS DIAGRAM - SI UKS Kafila IIS
+%% Sumber: src/*.php dan public/index.php.
+%% Kelas layanan (Auth, Akun, Siswa, dst.) adalah class PHP sungguhan.
+%% Kelas <<entity>> adalah representasi baris tabel; di aplikasi ini data
+%% dikembalikan sebagai array, bukan objek ORM. Nama diberi akhiran Data
+%% supaya tidak bentrok dengan class layanan bernama sama.
+
+classDiagram
+    direction LR
+
+    class IndexPhp {
+        <<front controller>>
+    }
+
+    class Database {
+        +pdo() PDO
+    }
+
+    class Auth {
+        +attempt(username, password) bool
+        +user() array
+        +check() bool
+        +status() array
+        +isKepala() bool
+        +roleLabel(role) string
+        +logout() void
+    }
+
+    class Akun {
+        +daftar() array
+        +ringkasan() array
+        +cari(id) array
+        +ubahSandiSendiri(id, lama, baru, ulangi) void
+        +resetSandi(id, baru, ulangi) void
+        +tambah(nama, username, role, sandi, ulangi) int
+        +setAktif(id, aktif, olehId) void
+    }
+
+    class Siswa {
+        +daftar(filter, halaman) array
+        +detail(id) array
+        +riwayat(siswaId) array
+        +kelasTersedia() array
+        +ringkasan() array
+        +tambah(data) int
+        +perbarui(id, data) void
+        +verifikasi(id, nisn) void
+        +ubahStatus(id, status) void
+        +rapikan(input) array
+        +validasi(bersih, idKecuali) array
+        +galatNisn(nisn, idKecuali) string
+        +nisnDipakaiOleh(nisn, idKecuali) array
+        +kandidatDuplikat(nama, idKecuali) array
+        +statusLabel(status) string
+    }
+
+    class Layanan {
+        +masterObat(hanyaAktif) array
+        +masterTindakan(hanyaAktif) array
+        +masterKategori(hanyaAktif) array
+        +detail(id) array
+        +obatCatatan(layananId) array
+        +tindakanCatatan(layananId) array
+        +bolehUbah(layanan, penggunaId, kepala) bool
+        +alasanTidakBolehUbah(layanan, penggunaId, kepala) string
+        +rapikan(input) array
+        +validasi(bersih, periksaSiswa) array
+        +simpan(bersih, oleh) int
+        +perbarui(id, bersih, oleh) void
+        +batalkan(id, oleh, alasan) void
+        +tambahCepat(jenis, nama, dosis) array
+    }
+
+    class Master {
+        +jenisValid(jenis) bool
+        +label(jenis) string
+        +labelTunggal(jenis) string
+        +punyaDosis(jenis) bool
+        +daftar(jenis) array
+        +ringkasan(jenis) array
+        +cari(jenis, id) array
+        +tambah(jenis, nama, dosis) int
+        +ubah(jenis, id, nama, dosis) void
+        +setAktif(jenis, id, aktif) void
+    }
+
+    class Laporan {
+        +periode(awal, akhir) array
+        +ringkasPeriode(awal, akhir) array
+        +rekapKategori(awal, akhir) array
+        +tahunTersedia() array
+        +rekapBulanan(awal, akhir) array
+    }
+
+    class LaporanWhatsApp {
+        +susun(tanggal, layanan, obat, tindakan) string
+    }
+
+    class Ekspor {
+        +excelPeriode(data, periode) string
+        +zipAnalitik(data, periode) string
+        +zipStarSchema(data, periode) string
+        +csvPembatalan(data) string
+        +kamus(periode) string
+        +csvLayanan(data) string
+        +csvObat(data) string
+        +csvTindakan(data) string
+        +kirim(namaBerkas, isi, tipe) never
+        +judul(periode) string
+    }
+
+    class Analitik {
+        +periode(jenis, nilai) array
+        +opsiPeriode(periode) array
+        +all(jenis, nilai, filters) array
+        +filterOptions() array
+    }
+
+    class Dashboard {
+        +all() array
+    }
+
+    class Chart {
+        +bars(series, average, steps) string
+        +columns(series, average, steps, judul) string
+    }
+
+    class Xlsx {
+        +readSheets(path) array
+    }
+
+    class SiswaImport {
+        +extract(sheets) array
+        +save(records, dryRun) array
+    }
+
+    class Icons {
+        +render(name, class) string
+        +has(name) bool
+    }
+
+    class Pengguna {
+        <<entity>>
+        +int id
+        +string nama
+        +string username
+        +string role
+        +bool aktif
+        +bool harus_ganti_sandi
+    }
+
+    class SiswaData {
+        <<entity>>
+        +int id
+        +string nisn
+        +string nama
+        +string kelas
+        +string status
+        +bool terverifikasi
+    }
+
+    class LayananData {
+        <<entity>>
+        +int id
+        +int siswa_id
+        +date tanggal_layanan
+        +string kelas_saat_itu
+        +string keluhan
+        +int kategori_keluhan_id
+        +decimal suhu
+        +string status
+        +string keterangan_tindak_lanjut
+        +int dicatat_oleh
+        +int diubah_oleh
+        +bool void
+    }
+
+    class ObatData {
+        <<entity>>
+        +int id
+        +string nama
+        +string dosis
+        +bool aktif
+    }
+
+    class TindakanData {
+        <<entity>>
+        +int id
+        +string nama
+        +bool aktif
+    }
+
+    class KategoriKeluhanData {
+        <<entity>>
+        +int id
+        +string nama
+        +bool aktif
+    }
+
+    class LayananObat {
+        <<entity>>
+        +int layanan_id
+        +int obat_id
+        +string dosis
+    }
+
+    class LayananTindakan {
+        <<entity>>
+        +int layanan_id
+        +int tindakan_id
+    }
+
+    %% Front controller memakai kelas layanan
+    IndexPhp ..> Auth
+    IndexPhp ..> Akun
+    IndexPhp ..> Siswa
+    IndexPhp ..> Layanan
+    IndexPhp ..> Master
+    IndexPhp ..> Laporan
+    IndexPhp ..> LaporanWhatsApp
+    IndexPhp ..> Ekspor
+    IndexPhp ..> Analitik
+    IndexPhp ..> Dashboard
+    IndexPhp ..> Chart
+    IndexPhp ..> Icons
+
+    %% Ketergantungan ke lapisan database
+    Auth ..> Database
+    Akun ..> Database
+    Siswa ..> Database
+    Layanan ..> Database
+    Master ..> Database
+    Laporan ..> Database
+    Analitik ..> Database
+    Dashboard ..> Database
+    SiswaImport ..> Database
+    SiswaImport ..> Xlsx
+
+    %% Relasi data (kardinalitas mengikuti sql/schema.sql)
+    Pengguna "1" --> "0..*" LayananData : dicatat_oleh
+    Pengguna "0..1" --> "0..*" LayananData : diubah_oleh
+    Pengguna "0..1" --> "0..*" LayananData : void_oleh
+    SiswaData "1" --> "0..*" LayananData : memiliki
+    KategoriKeluhanData "0..1" --> "0..*" LayananData : mengelompokkan
+
+    LayananData "1" --> "0..*" LayananObat : memberi
+    ObatData "1" --> "0..*" LayananObat : diberikan
+    LayananData "1" --> "0..*" LayananTindakan : mencakup
+    TindakanData "1" --> "0..*" LayananTindakan : dipakai
+
+    note for IndexPhp "public/index.php: rute, CSRF, otorisasi, PRG. Prosedural, bukan class."
+    note for Layanan "Konstanta STATUS, SUHU_MIN, SUHU_MAX, JENIS_CEPAT. Semua method static."
+    note for Akun "Konstanta SANDI_MIN, SANDI_MAX, SANDI_BAWAAN, ROLE."
+    note for Siswa "Konstanta PER_HALAMAN dan STATUS."
+    note for Master "Konstanta JENIS berisi obat, tindakan, kategori."
+    note for LayananData "Baris tabel layanan dikembalikan sebagai array, bukan objek."
+    note for Ekspor "Menghasilkan string berkas; pengiriman HTTP lewat method kirim()."
+    note for SiswaImport "Dipakai tools/impor-siswa.php, bukan rute web harian."
+    note for Chart "Helper SVG; dipanggil dari template, bukan dari controller."

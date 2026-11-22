@@ -1,0 +1,21 @@
+A.	Definisi Masalah dan Penyelesaian
+1.	Definisi Masalah	
+2.	Penyelesaian Masalah	
+3.	Data Flow Diagram	
+4.	Rancangan Basis Data	
+5.	Status FJP	
+B.	Pemodelan Perangkat Lunak	
+1.	Use Case Diagram	
+2.	Activity Diagram	
+3.	Sequence Diagram	
+4.	Class Diagram	
+5.	Perancangan Antarmuka	
+6.	Tampilan Layar	
+7.	Kelebihan dan Kekurangan Sistem	
+8.	Spesifikasi Elemen Layar	
+9.	Matriks Hak Akses	
+10.	Arsitektur Logis Sistem	
+11.	Keamanan dan Penanganan Berkas	
+12.	Keluaran Laporan dan Rekap	
+13.	Matriks Keterkaitan Kebutuhan	
+C.	Rencana Pengujian Penerimaan	

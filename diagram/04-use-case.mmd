@@ -1,0 +1,86 @@
+%% USE CASE DIAGRAM - SI UKS Kafila IIS
+%% Mermaid tidak punya notasi resmi UML use case; diagram ini memakai
+%% flowchart dengan aktor (stadium), batas sistem (subgraph), dan use case
+%% (lingkaran/elips). Arti panah:
+%%   ---        asosiasi aktor dengan use case
+%%   -.->       include / extend
+%%   mewarisi   Kepala UKS dapat melakukan semua use case Petugas UKS
+
+flowchart LR
+    P(["Petugas UKS"])
+    K(["Kepala UKS"])
+
+    K -.->|"mewarisi"| P
+
+    subgraph SISTEM["SI UKS"]
+        direction TB
+
+        subgraph AKUN["Akun & Akses"]
+            direction TB
+            UC01((Masuk))
+            UC02((Keluar))
+            UC03((Ganti Sandi))
+            UC18((Kelola Akun))
+        end
+
+        subgraph SISWA["Data Siswa"]
+            direction TB
+            UC04((Cari Siswa))
+            UC05((Tambah Siswa))
+            UC06((Verifikasi Siswa))
+            UC07((Lihat Riwayat))
+        end
+
+        subgraph PELAYANAN["Pelayanan UKS"]
+            direction TB
+            UC08((Catat Layanan))
+            UC09((Perbaiki Layanan))
+            UC10((Void Layanan))
+            UC17((Tambah Cepat Master))
+        end
+
+        subgraph LAPORAN["Dashboard, Master & Laporan"]
+            direction TB
+            UC11((Lihat Dashboard))
+            UC12((Lihat Analitik))
+            UC13((Lihat Laporan))
+            UC14((Ekspor Excel))
+            UC15((Ekspor CSV))
+            UC16((Kelola Master))
+            UC19((Lihat Master))
+        end
+    end
+
+    %% Petugas UKS
+    P --- UC01
+    P --- UC02
+    P --- UC03
+    P --- UC04
+    P --- UC05
+    P --- UC07
+    P --- UC08
+    P --- UC09
+    P --- UC11
+    P --- UC12
+    P --- UC13
+    P --- UC17
+    P --- UC19
+
+    %% Kepala UKS: tambahan di luar kemampuan Petugas
+    K --- UC06
+    K --- UC10
+    K --- UC14
+    K --- UC15
+    K --- UC16
+    K --- UC18
+
+    %% Relasi include / extend
+    UC08 -.->|"«include»"| UC04
+    UC17 -.->|"«extend»"| UC08
+    UC14 -.->|"«extend»"| UC13
+    UC15 -.->|"«extend»"| UC13
+
+    classDef aktor fill:#e8f1fb,stroke:#2f5d8a,stroke-width:1.5px,color:#12324f
+    classDef usecase fill:#fff4e5,stroke:#b26a00,stroke-width:1.5px,color:#4a2b00
+    class P,K aktor
+    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10,UC11,UC12,UC13,UC14,UC15,UC16,UC17,UC18,UC19 usecase

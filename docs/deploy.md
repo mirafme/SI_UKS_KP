@@ -48,6 +48,10 @@ bawaan (`127.0.0.1:3306`, database `uks`, user `root`, tanpa kata sandi).
 Berkas ini **tidak ikut di-commit** (lihat `.gitignore`), jadi aman memuat
 kredensial khusus komputer ini.
 
+Untuk pemakaian sehari-hari **jangan memakai `root` tanpa kata sandi**. Buat
+user basis data khusus aplikasi (dan user terpisah untuk migrasi) seperti pada
+bagian E, lalu isi `username`/`password` di `config/config.local.php`.
+
 ### 4. Buat basis data (hanya sekali, saat masih kosong)
 
 > **PERINGATAN.** Langkah ini hanya untuk basis data yang **masih kosong**.
@@ -99,7 +103,7 @@ Skrip itu mengatur Apache XAMPP supaya SI UKS melayani port 80 (arah
 `DocumentRoot` ke folder **`public/`**, bukan akar repo), memasang Apache +
 MariaDB sebagai layanan Windows yang menyala sendiri saat komputer dinyalakan,
 membuka firewall, lalu mencetak alamat untuk perangkat lain di WiFi yang sama.
-Detailnya di bagian F. Contoh konfigurasi manualnya ada di `README.md` bagian
+Detailnya di bagian G. Contoh konfigurasi manualnya ada di `README.md` bagian
 "Dipasang permanen di komputer UKS".
 
 ---
@@ -144,17 +148,46 @@ sandinya diganti. Ini disengaja karena sandi `uks12345` tertulis di repo.
 
 ---
 
-## C. Mencadangkan data (lakukan berkala)
+## C. Mencadangkan data dan menguji restore (lakukan berkala)
 
 Data ada di MariaDB, bukan di dalam repo. Cara paling aman adalah **ekspor**
-lewat halaman Laporan, atau dump basis data:
+lewat halaman Laporan, atau dump basis data. Lakukan **sebelum** menjalankan
+migrasi apa pun.
+
+### C.1 Membuat cadangan
+
+Buka Command Prompt / PowerShell di komputer UKS, lalu:
 
 ```sh
-"C:\xampp\mysql\bin\mysqldump.exe" -u root uks > "storage\backup\uks-%DATE%.sql"
+mkdir storage\backup
+"C:\xampp\mysql\bin\mysqldump.exe" -u root --single-transaction --routines --triggers uks > "storage\backup\uks-2026-11-21.sql"
 ```
 
-Simpan salinan dump di luar komputer UKS (mis. flashdisk) supaya data siswa
-tidak ikut hilang bila PC rusak.
+Ganti tanggal pada nama berkas. `--single-transaction` membuat dump konsisten
+tanpa mengunci tabel InnoDB; `--routines --triggers` ikut menyertakan objek
+basis data bila ada. Simpan salinan dump di luar komputer UKS (mis. flashdisk)
+supaya data siswa tidak ikut hilang bila PC rusak.
+
+### C.2 Menguji restore ke basis data uji
+
+**Jangan pernah** me-restore dump ke `uks` saat aplikasi sedang dipakai: semua
+data yang lebih baru akan tertimpa. Uji restore selalu ke basis data terpisah,
+misalnya `uks_uji`:
+
+```sh
+"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks_uji CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_uji < "storage\backup\uks-2026-11-21.sql"
+```
+
+Periksa hasilnya:
+
+```sh
+"C:\xampp\mysql\bin\mysql.exe" -u root -e "SELECT COUNT(*) AS layanan FROM uks_uji.layanan; SELECT COUNT(*) AS siswa FROM uks_uji.siswa;"
+```
+
+Angka `layanan` dan `siswa` harus sama dengan `uks`. Setelah yakin, basis data
+uji boleh dibiarkan (untuk pengujian berikutnya) atau dihapus dengan
+`DROP DATABASE uks_uji;`. Jangan menghapus `uks`.
 
 ---
 
@@ -163,22 +196,84 @@ tidak ikut hilang bila PC rusak.
 Jangan pernah menjalankan ulang `sql/schema.sql` pada basis data yang sudah
 terisi. Untuk mengubah struktur setelah aplikasi dipakai:
 
-1. **Cadangkan** basis data dulu (bagian C).
+1. **Cadangkan** basis data dulu dan uji restore-nya (bagian C).
 2. Tambahkan berkas baru di `sql/migrasi/` dengan nama `NNN-deskripsi.sql`
    (lihat `sql/migrasi/README.md` untuk aturannya).
 3. Jalankan **hanya berkas itu**:
 
    ```sh
-   "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\001-wajib-ganti-sandi.sql
+   "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\002-master-keluhan.sql
    ```
 
    Ganti nama berkas pada contoh di atas dengan migrasi yang sedang dipakai.
    Berkas migrasi bersifat idempoten bila ditulis dengan `IF NOT EXISTS`, tetapi
    tetap jalankan **hanya** berkas yang baru - bukan seluruh folder.
 
+4. Jalankan sekali lagi untuk membuktikan idempoten (tidak boleh ada galat dan
+   tidak boleh ada data ganda). Migrasi **tidak** mengubah baris `layanan`,
+   jadi angka Dashboard/Laporan harus tetap sama.
+
+**Catatan MariaDB.** Migrasi di repo ini ditujukan untuk **MariaDB** (XAMPP),
+bukan MySQL 8.0. Beberapa berkas memakai `ADD COLUMN IF NOT EXISTS` dan
+`INSERT IGNORE` yang didukung MariaDB 10.4 tetapi tidak selalu tersedia di
+MySQL. Jika suatu saat pindah ke MySQL, tulis ulang migrasinya.
+
+**Rollback.** Setiap berkas migrasi menuliskan perintah rollback di komentar
+kepalanya. Rollback migrasi `002` **tidak** boleh menghapus kategori baru bila
+sudah dipakai `layanan` (FK `ON DELETE RESTRICT`); dalam keadaan itu,
+nonaktifkan saja kategorinya. Selalu cadangkan dulu sebelum rollback.
+
 ---
 
-## E. Aturan yang tidak boleh dilanggar
+## E. Akun basis data aplikasi dan migrasi
+
+Jangan memakai `root` tanpa kata sandi untuk aplikasi sehari-hari. Buat dua
+akun terpisah: satu untuk aplikasi (hak baca/tulis data) dan satu untuk
+migrasi (hak mengubah struktur). Jalankan perintah berikut **sekali** sebagai
+`root`, lalu simpan kata sandinya di `config/config.local.php`.
+
+### E.1 User aplikasi
+
+Aplikasi hanya perlu membaca dan menulis **baris**, bukan mengubah struktur.
+Hak `DELETE` tetap diberikan karena `Layanan::perbarui` menulis ulang baris
+relasi obat/tindakan di dalam transaksi.
+
+```sql
+CREATE USER 'uks_app'@'localhost' IDENTIFIED BY '<SANDI_APP_KUAT>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON uks.* TO 'uks_app'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+### E.2 User migrasi
+
+User ini dipakai hanya saat menjalankan berkas di `sql/migrasi/`. Hak `INDEX`
+dibutuhkan untuk migrasi yang menambah indeks; `REFERENCES` dibutuhkan bila
+migrasi menambah foreign key.
+
+```sql
+CREATE USER 'uks_migrasi'@'localhost' IDENTIFIED BY '<SANDI_MIGRASI_KUAT>';
+GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CREATE, INDEX, REFERENCES ON uks.* TO 'uks_migrasi'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+### E.3 Mengarahkan aplikasi ke user aplikasi
+
+Salin `config/config.local.php.example` menjadi `config/config.local.php`,
+lalu isi:
+
+```php
+'db' => [
+    'username' => 'uks_app',
+    'password' => '<SANDI_APP_KUAT>',
+],
+```
+
+Jangan menulis kata sandi asli ke berkas yang masuk repo. Berkas
+`config/config.local.php` sudah diabaikan git.
+
+---
+
+## F. Aturan yang tidak boleh dilanggar
 
 - **Jangan commit data siswa.** Berkas daftar siswa berada di `DATA/`, yang
   **tidak dilacak git** (lihat `.gitignore`). Jangan `git add -f` berkas itu.
@@ -191,7 +286,7 @@ terisi. Untuk mengubah struktur setelah aplikasi dipakai:
 
 ---
 
-## F. Dapat diakses dari perangkat lain di WiFi sekolah
+## G. Dapat diakses dari perangkat lain di WiFi sekolah
 
 `tools\pasang-apache.ps1` (dijalankan sekali, sebagai Administrator) mengubah
 cara aplikasi disajikan di komputer UKS:

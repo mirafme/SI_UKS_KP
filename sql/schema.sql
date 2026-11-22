@@ -72,6 +72,9 @@ CREATE TABLE `tindakan` (
   `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nama`       VARCHAR(120) NOT NULL,
   `aktif`      TINYINT(1)   NOT NULL DEFAULT 1,
+  -- Penanda bahwa tindakan ini mewajibkan pemilihan obat. Menggantikan
+  -- pencocokan nama "Obat" di kode aplikasi.
+  `wajib_obat` TINYINT(1)   NOT NULL DEFAULT 0,
   `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_tindakan_nama` (`nama`)
@@ -101,6 +104,11 @@ CREATE TABLE `obat` (
 CREATE TABLE `kategori_keluhan` (
   `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nama`       VARCHAR(120) NOT NULL,
+  -- Kelompok analitik (Demam, Pernapasan, Pencernaan, ...). Nullable agar
+  -- baris lama tetap utuh; migrasi 002 mengisi kategori yang sudah ada.
+  `kelompok`   VARCHAR(60)  DEFAULT NULL,
+  -- "Layak dipantau bila muncul berkelompok", bukan klaim diagnosis menular.
+  `waspada_menular` TINYINT(1) NOT NULL DEFAULT 0,
   `aktif`      TINYINT(1)   NOT NULL DEFAULT 1,
   `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

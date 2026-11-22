@@ -1,0 +1,27 @@
+%% STATE DIAGRAM - siklus catatan layanan
+%% Aturan bisnis: BR-02 (status = keadaan lokasi, bukan alur proses),
+%% BR-04 (tanpa hard delete: catatan dibatalkan lewat void + alasan).
+%% Status lokasi (di_uks / di_kamar / dirujuk) adalah ATRIBUT catatan,
+%% bukan state proses. Perubahan status dilakukan lewat edit catatan yang sama.
+
+stateDiagram-v2
+    [*] --> Dicatat : simpan layanan baru
+
+    Dicatat --> Diperbaiki : edit oleh pembuat pada hari yang sama
+    Dicatat --> Diperbaiki : edit oleh Kepala UKS
+    Diperbaiki --> Diperbaiki : edit ulang
+
+    Dicatat --> Dibatalkan : void + alasan oleh Kepala UKS
+    Diperbaiki --> Dibatalkan : void + alasan oleh Kepala UKS
+
+    Dibatalkan --> [*]
+
+    note right of Dicatat
+        Field status berisi di_uks, di_kamar, atau dirujuk.
+        Nilainya boleh diubah lewat edit, tanpa state baru.
+    end note
+
+    note right of Dibatalkan
+        Baris tidak dihapus. void = 1, alasan_void, void_oleh,
+        dan void_pada tetap tersimpan sebagai jejak audit.
+    end note

@@ -51,7 +51,7 @@ final class Layanan
      */
     public static function masterTindakan(bool $hanyaAktif = true): array
     {
-        $sql = 'SELECT id, nama, aktif FROM tindakan'
+        $sql = 'SELECT id, nama, aktif, wajib_obat FROM tindakan'
             . ($hanyaAktif ? ' WHERE aktif = 1' : '')
             . ' ORDER BY nama ASC';
 
@@ -63,11 +63,70 @@ final class Layanan
      */
     public static function masterKategori(bool $hanyaAktif = true): array
     {
-        $sql = 'SELECT id, nama, aktif FROM kategori_keluhan'
+        $sql = 'SELECT id, nama, aktif, kelompok, waspada_menular FROM kategori_keluhan'
             . ($hanyaAktif ? ' WHERE aktif = 1' : '')
             . ' ORDER BY nama ASC';
 
-        return Database::pdo()->query($sql)->fetchAll();
+        return self::urutKategori(Database::pdo()->query($sql)->fetchAll());
+    }
+
+    /**
+     * Kategori untuk dropdown form layanan.
+     *
+     * Bawaannya hanya kategori aktif. Saat memperbaiki catatan lama, kategori
+     * yang sudah melekat pada catatan itu ikut disertakan walau sudah
+     * nonaktif. Tanpa ini, catatan lama bisa kehilangan kategorinya hanya
+     * karena master-nya dinonaktifkan, dan riwayatnya berubah diam-diam.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function masterKategoriForm(?int $layananId = null): array
+    {
+        $pdo     = Database::pdo();
+        $melekat = null;
+
+        if ($layananId !== null && $layananId > 0) {
+            $stmt = $pdo->prepare('SELECT kategori_keluhan_id FROM layanan WHERE id = ? LIMIT 1');
+            $stmt->execute([$layananId]);
+            $nilai = $stmt->fetchColumn();
+
+            $melekat = $nilai === false || $nilai === null ? null : (int) $nilai;
+        }
+
+        $sql    = 'SELECT id, nama, aktif, kelompok, waspada_menular FROM kategori_keluhan';
+        $params = [];
+
+        if ($melekat !== null) {
+            $sql      .= ' WHERE aktif = 1 OR id = ?';
+            $params[]  = $melekat;
+        } else {
+            $sql .= ' WHERE aktif = 1';
+        }
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return self::urutKategori($stmt->fetchAll());
+    }
+
+    /**
+     * Mengurutkan kategori menurut kelompok tetap, lalu nama.
+     *
+     * @param list<array<string,mixed>> $baris
+     * @return list<array<string,mixed>>
+     */
+    private static function urutKategori(array $baris): array
+    {
+        usort($baris, static function (array $a, array $b): int {
+            $urutan = Master::urutanKelompok(isset($a['kelompok']) ? (string) $a['kelompok'] : null)
+                <=> Master::urutanKelompok(isset($b['kelompok']) ? (string) $b['kelompok'] : null);
+
+            return $urutan !== 0
+                ? $urutan
+                : strcasecmp((string) $a['nama'], (string) $b['nama']);
+        });
+
+        return $baris;
     }
 
     /**
@@ -279,10 +338,14 @@ final class Layanan
      * @param array<string,mixed> $bersih hasil rapikan()
      * @param bool $periksaSiswa false saat mengubah catatan, karena siswanya
      *                           sudah menempel dan tidak diubah dari form
+     * @param int|null $kategoriMelekat id kategori yang sudah tersimpan pada
+     *                           catatan yang sedang diubah. Kategori nonaktif
+     *                           hanya boleh dipertahankan bila id-nya sama
+     *                           dengan nilai ini; catatan baru selalu null.
      *
      * @return array<string,string> pesan galat per field (kosong bila lolos)
      */
-    public static function validasi(array $bersih, bool $periksaSiswa = true): array
+    public static function validasi(array $bersih, bool $periksaSiswa = true, ?int $kategoriMelekat = null): array
     {
         $galat = [];
 
@@ -317,7 +380,17 @@ final class Layanan
         } else {
             $kategori = self::masterById('kategori', (int) $bersih['kategori_keluhan_id']);
 
-            if ($kategori === null || (int) $kategori['aktif'] !== 1) {
+            /*
+             | Kategori nonaktif tetap boleh dipertahankan bila itulah kategori
+             | yang sudah melekat pada catatan lama. Untuk catatan baru,
+             | $kategoriMelekat selalu null sehingga hanya kategori aktif yang
+             | lolos. Ini mencegah edit status pada catatan lama memaksa
+             | pengguna mengganti kategori dan mengubah riwayat.
+             */
+            $bolehNonaktif = $kategoriMelekat !== null
+                && (int) $bersih['kategori_keluhan_id'] === $kategoriMelekat;
+
+            if ($kategori === null || ((int) $kategori['aktif'] !== 1 && !$bolehNonaktif)) {
                 $galat['kategori_keluhan_id'] = 'Kategori keluhan tidak tersedia. Pilih dari daftar aktif.';
             }
         }
@@ -340,7 +413,7 @@ final class Layanan
 
             if ($tindakan === null || (int) $tindakan['aktif'] !== 1) {
                 $galat['tindakan'] = 'Ada tindakan yang tidak tersedia. Pilih dari daftar aktif.';
-            } elseif (mb_strtolower(trim((string) $tindakan['nama'])) === 'obat') {
+            } elseif ((int) ($tindakan['wajib_obat'] ?? 0) === 1) {
                 $obatDipilihSebagaiTindakan = true;
             }
         }
@@ -356,7 +429,7 @@ final class Layanan
         }
 
         if ($obatDipilihSebagaiTindakan && $bersih['obat'] === []) {
-            $galat['obat'] = 'Obat wajib dipilih jika tindakan Obat dipilih.';
+            $galat['obat'] = 'Obat wajib dipilih untuk tindakan yang mewajibkan obat.';
         }
 
         return $galat;
@@ -497,7 +570,15 @@ final class Layanan
      * Nama master bersifat UNIQUE, jadi pencarian lebih dulu mencegah entri
      * kembar seperti "Paracetamol" dan "paracetamol".
      *
-     * @return array{id:int,nama:string,dosis:?string,baru:bool}
+     * @return array{
+     *     id:int,
+     *     nama:string,
+     *     dosis:?string,
+     *     wajib_obat:int,
+     *     kelompok:string,
+     *     waspada_menular:int,
+     *     baru:bool
+     * }
      */
     public static function tambahCepat(string $jenis, string $nama, ?string $dosis = null): array
     {
@@ -524,22 +605,29 @@ final class Layanan
                 $pdo->prepare("UPDATE `{$tabel}` SET aktif = 1 WHERE id = ?")->execute([(int) $ada['id']]);
             }
 
-            return [
-                'id'    => (int) $ada['id'],
-                'nama'  => (string) $ada['nama'],
-                'dosis' => isset($ada['dosis']) && $ada['dosis'] !== null ? (string) $ada['dosis'] : null,
-                'baru'  => false,
-            ];
+            return self::hasilCepat($ada, false);
         }
 
-        $dosis = $jenis === 'obat' && $dosis !== null && trim($dosis) !== '' ? trim($dosis) : null;
+        $dosis      = $jenis === 'obat' && $dosis !== null && trim($dosis) !== '' ? trim($dosis) : null;
+        $wajibObat  = 0;
+        $kelompok   = 'Lain';
+        $waspada    = 0;
 
         try {
             if ($jenis === 'obat') {
                 $stmt = $pdo->prepare('INSERT INTO obat (nama, dosis) VALUES (?, ?)');
                 $stmt->execute([$nama, $dosis]);
+            } elseif ($jenis === 'tindakan') {
+                // Tindakan baru tidak otomatis mewajibkan obat; Kepala UKS
+                // dapat mengubahnya lewat halaman Master.
+                $stmt = $pdo->prepare('INSERT INTO tindakan (nama, wajib_obat) VALUES (?, 0)');
+                $stmt->execute([$nama]);
             } else {
-                $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama) VALUES (?)");
+                // Kategori baru dari jalur cepat masuk kelompok "Lain" agar
+                // input tetap cepat; Kepala UKS dapat memindahkannya nanti.
+                $stmt = $pdo->prepare(
+                    "INSERT INTO kategori_keluhan (nama, kelompok, waspada_menular) VALUES (?, 'Lain', 0)"
+                );
                 $stmt->execute([$nama]);
             }
 
@@ -558,11 +646,45 @@ final class Layanan
                 throw $e;
             }
 
-            $id    = (int) $ada['id'];
-            $dosis = isset($ada['dosis']) && $ada['dosis'] !== null ? (string) $ada['dosis'] : null;
+            return self::hasilCepat($ada, false);
         }
 
-        return ['id' => $id, 'nama' => $nama, 'dosis' => $dosis, 'baru' => true];
+        return [
+            'id'              => $id,
+            'nama'            => $nama,
+            'dosis'           => $dosis,
+            'wajib_obat'      => $wajibObat,
+            'kelompok'        => $kelompok,
+            'waspada_menular' => $waspada,
+            'baru'            => true,
+        ];
+    }
+
+    /**
+     * Bentuk jawaban tambah-cepat dari satu baris master.
+     *
+     * @param array<string,mixed> $baris
+     * @return array{
+     *     id:int,
+     *     nama:string,
+     *     dosis:?string,
+     *     wajib_obat:int,
+     *     kelompok:string,
+     *     waspada_menular:int,
+     *     baru:bool
+     * }
+     */
+    private static function hasilCepat(array $baris, bool $baru): array
+    {
+        return [
+            'id'              => (int) $baris['id'],
+            'nama'            => (string) $baris['nama'],
+            'dosis'           => isset($baris['dosis']) && $baris['dosis'] !== null ? (string) $baris['dosis'] : null,
+            'wajib_obat'      => (int) ($baris['wajib_obat'] ?? 0),
+            'kelompok'        => (string) ($baris['kelompok'] ?? 'Lain'),
+            'waspada_menular' => (int) ($baris['waspada_menular'] ?? 0),
+            'baru'            => $baru,
+        ];
     }
 
     // -----------------------------------------------------------------

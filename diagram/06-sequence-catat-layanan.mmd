@@ -1,0 +1,64 @@
+%% SEQUENCE DIAGRAM - Catat Layanan
+%% Sumber: public/index.php baris 912-936, src/Layanan.php simpan/validasi,
+%% src/Auth.php, src/Database.php.
+%% Diagram ini menunjukkan jalur sukses dan dua jalur gagal yang nyata:
+%% token CSRF tidak valid dan validasi server gagal.
+
+sequenceDiagram
+    autonumber
+    actor P as Petugas UKS
+    participant B as Browser
+    participant I as public/index.php
+    participant A as Auth
+    participant L as Layanan
+    participant D as Database
+    participant M as MySQL
+
+    P->>B: Isi form catat layanan
+    B->>I: POST /layanan/baru + token CSRF
+    I->>A: status()
+    A->>D: pdo()
+    D->>M: SELECT pengguna WHERE id = ?
+    M-->>D: baris pengguna
+    D-->>A: status akun
+    A-->>I: sesi valid
+
+    alt Sesi tidak valid atau wajib ganti sandi
+        I-->>B: redirect /login atau /akun?wajib=1
+    else Sesi valid
+        I->>I: csrf_verify()
+        alt Token CSRF tidak valid
+            I-->>B: flash galat + redirect /layanan/baru
+        else Token valid
+            I->>L: rapikan($_POST)
+            L-->>I: array bersih
+            I->>L: validasi(bersih)
+            L->>D: pdo()
+            D->>M: SELECT siswa, obat, tindakan, kategori
+            M-->>D: baris referensi
+            D-->>L: data
+            L-->>I: daftar galat
+
+            alt Ada galat validasi
+                I-->>B: render form + pesan galat
+            else Valid
+                I->>L: simpan(bersih, id_pengguna)
+                L->>D: beginTransaction()
+                L->>M: INSERT layanan (kelas_saat_itu via subquery)
+                M-->>L: lastInsertId
+                L->>M: INSERT layanan_obat / layanan_tindakan
+                L->>D: commit()
+                L-->>I: id layanan
+                I-->>B: flash sukses + redirect /siswa/id
+
+                B->>I: GET /siswa/id
+                I->>D: Siswa::detail + Siswa::riwayat
+                D->>M: SELECT siswa + layanan
+                M-->>D: data
+                D-->>I: data
+                I-->>B: HTML detail + riwayat
+            end
+        end
+    end
+
+    Note over I,L: Validasi dan otorisasi dilakukan di server,<br/>bukan hanya di form.

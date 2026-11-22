@@ -1,0 +1,95 @@
+%% ERD - SI UKS Kafila IIS
+%% Sumber kebenaran: sql/schema.sql
+%% Semua foreign key ON DELETE RESTRICT dan ON UPDATE CASCADE.
+%% Tabel _seed_demo sengaja tidak digambar karena bukan bagian skema produk;
+%% tabel itu hanya dipakai tools/seed-demo.php untuk menandai data contoh.
+
+erDiagram
+    PENGGUNA ||--o{ LAYANAN : "dicatat_oleh"
+    PENGGUNA |o--o{ LAYANAN : "diubah_oleh"
+    PENGGUNA |o--o{ LAYANAN : "void_oleh"
+    SISWA ||--o{ LAYANAN : "memiliki"
+    KATEGORI_KELUHAN |o--o{ LAYANAN : "mengelompokkan"
+    LAYANAN ||--o{ LAYANAN_TINDAKAN : "mencakup"
+    TINDAKAN ||--o{ LAYANAN_TINDAKAN : "dipakai"
+    LAYANAN ||--o{ LAYANAN_OBAT : "memberi"
+    OBAT ||--o{ LAYANAN_OBAT : "diberikan"
+
+    PENGGUNA {
+        int      id PK
+        varchar  nama
+        varchar  username UK
+        varchar  password_hash
+        enum     role "kepala_uks | petugas_uks"
+        tinyint  aktif
+        tinyint  harus_ganti_sandi
+        datetime created_at
+        datetime updated_at
+    }
+
+    SISWA {
+        int      id PK
+        varchar  nisn UK "NULL bila hasil entri cepat"
+        varchar  nama
+        varchar  kelas "rombel, mis. 7A"
+        enum     status "aktif | lulus | pindah | nonaktif"
+        tinyint  terverifikasi "0 = belum diverifikasi Kepala UKS"
+        datetime created_at
+        datetime updated_at
+    }
+
+    LAYANAN {
+        int      id PK
+        int      siswa_id FK
+        date     tanggal_layanan "kapan layanan terjadi"
+        varchar  kelas_saat_itu "salinan kelas saat dicatat, dibekukan"
+        text     keluhan "NULL, teks asli"
+        int      kategori_keluhan_id FK "wajib pada catatan baru; NULL untuk data lama"
+        decimal  suhu "wajib 34.0-42.0 pada catatan baru; NULL untuk data lama"
+        enum     status "di_uks | di_kamar | dirujuk"
+        text     keterangan_tindak_lanjut "NULL"
+        int      dicatat_oleh FK
+        int      diubah_oleh FK "NULL"
+        tinyint  void "1 = dibatalkan, bukan dihapus"
+        text     alasan_void "NULL"
+        int      void_oleh FK "NULL"
+        datetime void_pada "NULL"
+        datetime created_at "kapan dicatat"
+        datetime updated_at
+    }
+
+    OBAT {
+        int      id PK
+        varchar  nama UK
+        varchar  dosis "NULL, dosis bawaan master"
+        tinyint  aktif
+        datetime created_at
+    }
+
+    TINDAKAN {
+        int      id PK
+        varchar  nama UK
+        tinyint  aktif
+        tinyint  wajib_obat "1 = mewajibkan minimal satu obat"
+        datetime created_at
+    }
+
+    KATEGORI_KELUHAN {
+        int      id PK
+        varchar  nama UK
+        varchar  kelompok "Demam | Pernapasan | ... | Lain"
+        tinyint  waspada_menular "layak dipantau bila berkelompok, bukan diagnosis"
+        tinyint  aktif
+        datetime created_at
+    }
+
+    LAYANAN_OBAT {
+        int     layanan_id PK, FK
+        int     obat_id PK, FK
+        varchar dosis "NULL, boleh beda untuk layanan ini"
+    }
+
+    LAYANAN_TINDAKAN {
+        int layanan_id PK, FK
+        int tindakan_id PK, FK
+    }

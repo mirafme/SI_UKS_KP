@@ -66,7 +66,8 @@ final class DemoSeed
             $ref['siswa'],
             array_map('strval', array_keys($ref['kategori'])),
             array_map('strval', array_keys($ref['tindakan'])),
-            array_map('strval', array_keys($ref['obat']))
+            array_map('strval', array_keys($ref['obat'])),
+            $ref['tindakanWajib']
         );
     }
 
@@ -166,7 +167,8 @@ final class DemoSeed
                 $ref['siswa'],
                 array_map('strval', array_keys($ref['kategori'])),
                 array_map('strval', array_keys($ref['tindakan'])),
-                array_map('strval', array_keys($ref['obat']))
+                array_map('strval', array_keys($ref['obat'])),
+                $ref['tindakanWajib']
             );
 
             $insLayanan = $pdo->prepare(
@@ -295,6 +297,7 @@ final class DemoSeed
      * @return array{
      *     siswa:array<string,array{id:int,kelas:string}>,
      *     tindakan:array<string,int>,
+     *     tindakanWajib:array<string,bool>,
      *     obat:array<string,int>,
      *     dosis:array<string,string>,
      *     kategori:array<string,int>,
@@ -312,9 +315,13 @@ final class DemoSeed
             ];
         }
 
-        $tindakan = [];
-        foreach ($pdo->query('SELECT `id`, `nama` FROM `tindakan` WHERE `aktif` = 1')->fetchAll() as $row) {
-            $tindakan[(string) $row['nama']] = (int) $row['id'];
+        $tindakan      = [];
+        $tindakanWajib = [];
+        foreach ($pdo->query('SELECT `id`, `nama`, `wajib_obat` FROM `tindakan` WHERE `aktif` = 1')->fetchAll() as $row) {
+            $nama = (string) $row['nama'];
+
+            $tindakan[$nama]      = (int) $row['id'];
+            $tindakanWajib[$nama] = (int) ($row['wajib_obat'] ?? 0) === 1;
         }
 
         $obat  = [];
@@ -349,13 +356,14 @@ final class DemoSeed
         }
 
         return [
-            'siswa'    => $siswa,
-            'tindakan' => $tindakan,
-            'obat'     => $obat,
-            'dosis'    => $dosis,
-            'kategori' => $kategori,
-            'petugas'  => $petugas,
-            'kepala'   => $kepala,
+            'siswa'         => $siswa,
+            'tindakan'      => $tindakan,
+            'tindakanWajib' => $tindakanWajib,
+            'obat'          => $obat,
+            'dosis'         => $dosis,
+            'kategori'      => $kategori,
+            'petugas'       => $petugas,
+            'kepala'        => $kepala,
         ];
     }
 
@@ -366,13 +374,15 @@ final class DemoSeed
      * @param list<string> $kategoriTersedia
      * @param list<string> $tindakanTersedia
      * @param list<string> $obatTersedia
+     * @param array<string,bool> $tindakanWajib
      * @return list<array<string,mixed>>
      */
     private static function bangunEntri(
         array $siswa,
         array $kategoriTersedia,
         array $tindakanTersedia,
-        array $obatTersedia
+        array $obatTersedia,
+        array $tindakanWajib
     ): array {
         if ($siswa === []) {
             return [];
@@ -448,7 +458,8 @@ final class DemoSeed
                     $musimHujan,
                     $profil,
                     $tindakanTersedia,
-                    $obatTersedia
+                    $obatTersedia,
+                    $tindakanWajib
                 );
             }
         }
@@ -460,6 +471,7 @@ final class DemoSeed
      * Satu baris layanan demo yang konsisten dengan profil kategorinya.
      *
      * @param list<array<string,mixed>> $profil
+     * @param array<string,bool> $tindakanWajib
      * @return array<string,mixed>
      */
     private static function buatEntri(
@@ -468,7 +480,8 @@ final class DemoSeed
         bool $musimHujan,
         array $profil,
         array $tindakanTersedia,
-        array $obatTersedia
+        array $obatTersedia,
+        array $tindakanWajib
     ): array {
         $bobot = [];
         foreach ($profil as $p) {
@@ -477,8 +490,11 @@ final class DemoSeed
             $nilai *= match ($p['kategori']) {
                 'Demam'                    => $musimHujan ? 1.55 : 0.75,
                 'Batuk / pilek'            => $musimHujan ? 1.45 : 0.80,
+                'Sakit tenggorokan'        => $musimHujan ? 1.35 : 0.85,
                 'Sesak napas'              => $musimHujan ? 1.25 : 0.85,
-                'Alergi / gatal'           => $musimHujan ? 0.75 : 1.30,
+                'Diare'                    => $musimHujan ? 0.90 : 1.20,
+                'Ruam / gatal kulit'       => $musimHujan ? 0.80 : 1.25,
+                'Alergi'                   => $musimHujan ? 0.75 : 1.30,
                 'Luka / lecet / benturan'  => $musimHujan ? 0.95 : 1.15,
                 'Terkilir / nyeri otot'    => $musimHujan ? 0.95 : 1.10,
                 default                    => 1.00,
@@ -521,29 +537,38 @@ final class DemoSeed
         )));
 
         if ($tindakan === []) {
+            // Utamakan tindakan yang tidak mewajibkan obat supaya entri demo
+            // tidak memaksa relasi obat. Penanda diambil dari kolom
+            // wajib_obat, bukan dari nama tindakan.
             $tindakanLain = array_values(array_filter(
                 $tindakanTersedia,
-                static fn (string $nama): bool => mb_strtolower($nama) !== 'obat'
+                static fn (string $nama): bool => ($tindakanWajib[$nama] ?? false) === false
             ));
 
             if ($tindakanLain !== []) {
                 $tindakan[] = $tindakanLain[0];
             } elseif ($obatTersedia !== []) {
-                $tindakanObat = array_values(array_filter(
+                $tindakanWajibPertama = array_values(array_filter(
                     $tindakanTersedia,
-                    static fn (string $nama): bool => mb_strtolower($nama) === 'obat'
+                    static fn (string $nama): bool => ($tindakanWajib[$nama] ?? false) === true
                 ));
-                $tindakan[] = $tindakanObat[0];
-                $obat[] = $obatTersedia[0];
+
+                if ($tindakanWajibPertama !== []) {
+                    $tindakan[] = $tindakanWajibPertama[0];
+                    $obat[]     = $obatTersedia[0];
+                }
             }
         }
 
-        $obatSebagaiTindakan = array_filter(
-            $tindakan,
-            static fn (string $nama): bool => mb_strtolower($nama) === 'obat'
-        ) !== [];
+        $butuhObat = false;
+        foreach ($tindakan as $nama) {
+            if (($tindakanWajib[$nama] ?? false) === true) {
+                $butuhObat = true;
+                break;
+            }
+        }
 
-        if ($obatSebagaiTindakan && $obat === [] && $obatTersedia !== []) {
+        if ($butuhObat && $obat === [] && $obatTersedia !== []) {
             $obat[] = $obatTersedia[0];
         }
 
@@ -594,9 +619,15 @@ final class DemoSeed
                 'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
             ],
             [
-                'kategori' => 'Batuk / pilek', 'bobot' => 16,
+                'kategori' => 'Batuk / pilek', 'bobot' => 14,
                 'suhu' => [36.4, 37.7], 'status' => ['di_uks' => 78, 'di_kamar' => 18, 'dirujuk' => 4],
                 'keluhan' => ['Batuk berdahak sejak dua hari', 'Pilek dan bersin-bersin', 'Batuk kering saat malam', 'Tenggorokan gatal dan pilek'],
+                'tindakan' => [], 'obat' => ['Paracetamol'],
+            ],
+            [
+                'kategori' => 'Sakit tenggorokan', 'bobot' => 6,
+                'suhu' => [36.6, 38.0], 'status' => ['di_uks' => 80, 'di_kamar' => 15, 'dirujuk' => 5],
+                'keluhan' => ['Tenggorokan nyeri saat menelan', 'Radang tenggorokan sejak semalam', 'Tenggorokan kering dan perih', 'Nyeri tenggorokan disertai demam ringan'],
                 'tindakan' => [], 'obat' => ['Paracetamol'],
             ],
             [
@@ -606,10 +637,22 @@ final class DemoSeed
                 'tindakan' => ['Kompres'], 'obat' => ['Paracetamol'],
             ],
             [
-                'kategori' => 'Nyeri perut / mual', 'bobot' => 14,
+                'kategori' => 'Nyeri perut / maag', 'bobot' => 8,
                 'suhu' => [36.4, 37.6], 'status' => ['di_uks' => 76, 'di_kamar' => 20, 'dirujuk' => 4],
-                'keluhan' => ['Mual setelah makan', 'Nyeri perut bagian atas', 'Perut kembung dan mual', 'Sakit perut sejak pagi'],
+                'keluhan' => ['Nyeri perut bagian atas', 'Perut kembung dan nyeri', 'Sakit perut sejak pagi', 'Nyeri ulu hati setelah makan'],
                 'tindakan' => [], 'obat' => ['Antasida'],
+            ],
+            [
+                'kategori' => 'Mual / muntah', 'bobot' => 5,
+                'suhu' => [36.3, 37.6], 'status' => ['di_uks' => 70, 'di_kamar' => 25, 'dirujuk' => 5],
+                'keluhan' => ['Mual setelah makan', 'Muntah sekali setelah sarapan', 'Perut mual dan pusing', 'Mual sejak bangun pagi'],
+                'tindakan' => [], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Diare', 'bobot' => 4,
+                'suhu' => [36.5, 38.2], 'status' => ['di_uks' => 55, 'di_kamar' => 35, 'dirujuk' => 10],
+                'keluhan' => ['Buang air besar cair sejak semalam', 'Diare lebih dari tiga kali', 'Perut mulas dan diare', 'Diare disertai lemas'],
+                'tindakan' => [], 'obat' => [],
             ],
             [
                 'kategori' => 'Luka / lecet / benturan', 'bobot' => 12,
@@ -636,9 +679,21 @@ final class DemoSeed
                 'tindakan' => [], 'obat' => [],
             ],
             [
-                'kategori' => 'Alergi / gatal', 'bobot' => 6,
+                'kategori' => 'Ruam / gatal kulit', 'bobot' => 4,
+                'suhu' => [36.4, 37.6], 'status' => ['di_uks' => 84, 'di_kamar' => 13, 'dirujuk' => 3],
+                'keluhan' => ['Gatal dan ruam di lengan', 'Kulit gatal sejak malam', 'Bentol merah di leher', 'Ruam kemerahan di punggung'],
+                'tindakan' => [], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Alergi', 'bobot' => 3,
                 'suhu' => [36.4, 37.4], 'status' => ['di_uks' => 86, 'di_kamar' => 11, 'dirujuk' => 3],
-                'keluhan' => ['Gatal dan ruam di lengan', 'Alergi setelah makan', 'Kulit gatal sejak malam', 'Bentol merah di leher'],
+                'keluhan' => ['Alergi setelah makan', 'Biduran setelah kegiatan luar', 'Gatal akibat debu', 'Alergi ringan, perlu antihistamin'],
+                'tindakan' => [], 'obat' => [],
+            ],
+            [
+                'kategori' => 'Sakit mata / telinga', 'bobot' => 3,
+                'suhu' => [36.4, 37.8], 'status' => ['di_uks' => 78, 'di_kamar' => 12, 'dirujuk' => 10],
+                'keluhan' => ['Mata merah dan berair', 'Telinga nyeri sejak semalam', 'Mata perih setelah kegiatan luar', 'Telinga terasa penuh'],
                 'tindakan' => [], 'obat' => [],
             ],
             [

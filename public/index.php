@@ -141,10 +141,19 @@ if (in_array($path, ['/master', '/master/tambah', '/master/ubah', '/master/statu
 
         if ($nilai === null) {
             $nilai = $ubah === null
-                ? ['nama' => '', 'dosis' => '']
+                ? [
+                    'nama'            => '',
+                    'dosis'           => '',
+                    'kelompok'        => 'Lain',
+                    'waspada_menular' => false,
+                    'wajib_obat'      => false,
+                ]
                 : [
-                    'nama'  => (string) $ubah['nama'],
-                    'dosis' => (string) ($ubah['dosis'] ?? ''),
+                    'nama'            => (string) $ubah['nama'],
+                    'dosis'           => (string) ($ubah['dosis'] ?? ''),
+                    'kelompok'        => (string) ($ubah['kelompok'] ?? 'Lain'),
+                    'waspada_menular' => (int) ($ubah['waspada_menular'] ?? 0) === 1,
+                    'wajib_obat'      => (int) ($ubah['wajib_obat'] ?? 0) === 1,
                 ];
         }
 
@@ -191,18 +200,32 @@ if (in_array($path, ['/master', '/master/tambah', '/master/ubah', '/master/statu
                 return ['nama' => $pesan];
             }
 
+            if (str_starts_with($pesan, 'Kelompok')) {
+                return ['kelompok' => $pesan];
+            }
+
             return ['umum' => $pesan];
         };
 
         // --- Tambah ---
         if ($path === '/master/tambah') {
             $nilai = [
-                'nama'  => (string) ($_POST['nama'] ?? ''),
-                'dosis' => (string) ($_POST['dosis'] ?? ''),
+                'nama'            => (string) ($_POST['nama'] ?? ''),
+                'dosis'           => (string) ($_POST['dosis'] ?? ''),
+                'kelompok'        => (string) ($_POST['kelompok'] ?? 'Lain'),
+                'waspada_menular' => (string) ($_POST['waspada_menular'] ?? '') === '1',
+                'wajib_obat'      => (string) ($_POST['wajib_obat'] ?? '') === '1',
             ];
 
             try {
-                Master::tambah($jenis, $nilai['nama'], $nilai['dosis']);
+                Master::tambah(
+                    $jenis,
+                    $nilai['nama'],
+                    $nilai['dosis'],
+                    $nilai['kelompok'],
+                    $nilai['waspada_menular'],
+                    $nilai['wajib_obat']
+                );
                 flash(Master::label($jenis) . ' "' . trim($nilai['nama']) . '" ditambahkan.');
                 redirect($tautanMaster);
             } catch (InvalidArgumentException $e) {
@@ -215,12 +238,23 @@ if (in_array($path, ['/master', '/master/tambah', '/master/ubah', '/master/statu
         if ($path === '/master/ubah') {
             $id    = (int) ($_POST['id'] ?? 0);
             $nilai = [
-                'nama'  => (string) ($_POST['nama'] ?? ''),
-                'dosis' => (string) ($_POST['dosis'] ?? ''),
+                'nama'            => (string) ($_POST['nama'] ?? ''),
+                'dosis'           => (string) ($_POST['dosis'] ?? ''),
+                'kelompok'        => (string) ($_POST['kelompok'] ?? 'Lain'),
+                'waspada_menular' => (string) ($_POST['waspada_menular'] ?? '') === '1',
+                'wajib_obat'      => (string) ($_POST['wajib_obat'] ?? '') === '1',
             ];
 
             try {
-                Master::ubah($jenis, $id, $nilai['nama'], $nilai['dosis']);
+                Master::ubah(
+                    $jenis,
+                    $id,
+                    $nilai['nama'],
+                    $nilai['dosis'],
+                    $nilai['kelompok'],
+                    $nilai['waspada_menular'],
+                    $nilai['wajib_obat']
+                );
                 flash(Master::label($jenis) . ' "' . trim($nilai['nama']) . '" diperbarui.');
                 redirect($tautanMaster);
             } catch (InvalidArgumentException $e) {
@@ -818,7 +852,9 @@ if (str_starts_with($path, '/layanan')) {
             'mode'           => $mode,
             'obatMaster'     => Layanan::masterObat(),
             'tindakanMaster' => Layanan::masterTindakan(),
-            'kategoriMaster' => Layanan::masterKategori(),
+            // Kategori nonaktif yang sudah melekat pada catatan lama ikut
+            // ditampilkan agar riwayatnya tidak berubah saat diedit.
+            'kategoriMaster' => Layanan::masterKategoriForm($layananId > 0 ? $layananId : null),
             // Membatalkan catatan adalah wewenang Kepala UKS (FR-08).
             'boleh_void'     => $mode === 'ubah' && Auth::isKepala(),
             'layananId'      => $layananId,
@@ -970,8 +1006,14 @@ if (str_starts_with($path, '/layanan')) {
             }
 
             // Siswa tidak diubah dari form perbaikan, jadi tidak diperiksa lagi.
+            // Kategori yang sudah melekat dioper supaya kategori nonaktif
+            // boleh dipertahankan tanpa memaksa mengganti riwayat.
             $bersih = Layanan::rapikan($_POST);
-            $galat  = Layanan::validasi($bersih, false);
+            $galat  = Layanan::validasi(
+                $bersih,
+                false,
+                $layanan['kategori_keluhan_id'] !== null ? (int) $layanan['kategori_keluhan_id'] : null
+            );
 
             if ($galat === []) {
                 Layanan::perbarui($idLayanan, $bersih, (int) $pengguna['id']);
@@ -1078,7 +1120,7 @@ if ($path === '/laporan') {
     exit;
 }
 
-if ($path === '/laporan/excel' || $path === '/laporan/csv') {
+if (in_array($path, ['/laporan/excel', '/laporan/csv', '/laporan/csv-star'], true)) {
     if (!Auth::check()) {
         flash('Silakan masuk terlebih dahulu.');
         redirect('/');
@@ -1100,6 +1142,14 @@ if ($path === '/laporan/excel' || $path === '/laporan/csv') {
             nama_berkas_unduhan($periode['awalan_berkas'], $periode['label_berkas'], 'xls'),
             Ekspor::excelPeriode($data, $periode),
             Ekspor::tipeExcel()
+        );
+    }
+
+    if ($path === '/laporan/csv-star') {
+        Ekspor::kirim(
+            nama_berkas_unduhan('star-schema', $periode['label_berkas'], 'zip'),
+            Ekspor::zipStarSchema($data, $periode),
+            Ekspor::tipeZip()
         );
     }
 

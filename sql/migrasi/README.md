@@ -8,17 +8,24 @@ sudah ada.
 
 **JANGAN menjalankan ulang `sql/schema.sql` ke basis data `uks` yang sudah
 terpakai.** Berkas itu membuat ulang tabel dari nol dan akan **menghapus data**
-(termasuk 52 siswa). `sql/schema.sql` hanya dipakai sekali, saat pertama kali
-membuat basis data di komputer baru.
+(termasuk seluruh siswa). `sql/schema.sql` hanya dipakai sekali, saat pertama
+kali membuat basis data di komputer baru.
 
 Untuk mengubah skema setelah aplikasi dipakai, tambahkan berkas migrasi di
 sini, lalu jalankan **hanya berkas itu**:
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql/migrasi/001-tambah-kolom-contoh.sql
+"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql/migrasi/002-master-keluhan.sql
 ```
 
 Selalu **cadangkan dulu** basis data sebelum menjalankan migrasi apa pun.
+
+## Catatan MariaDB
+
+Migrasi di folder ini ditujukan untuk **MariaDB** (XAMPP), bukan MySQL 8.0.
+Berkas boleh memakai `ADD COLUMN IF NOT EXISTS`, `INSERT IGNORE`, dan sintaks
+MariaDB lain yang belum tentu tersedia di MySQL. Bila suatu saat pindah ke
+MySQL, tulis ulang migrasinya dan uji di basis data salinan.
 
 ## Penamaan
 
@@ -60,3 +67,10 @@ daftar ini hanya penanda sejarah, bukan daftar berkas migrasi yang ada:
 - `001-wajib-ganti-sandi.sql` - menambah kolom `pengguna.harus_ganti_sandi`
   (PRD no. 34). Wajib dijalankan pada basis data yang sudah terisi sebelum
   rilis modul Akun dipakai.
+- `002-master-keluhan.sql` - menambah `kategori_keluhan.kelompok`,
+  `kategori_keluhan.waspada_menular`, dan `tindakan.wajib_obat`; mengisi
+  kelompok kategori lama; menambah kategori baru; menonaktifkan dua kategori
+  yang digantikan; serta menandai tindakan `Obat` sebagai `wajib_obat = 1`.
+  Tidak mengubah baris `layanan`.
+- `002-verifikasi-angka.sql` - **bukan migrasi**. Kueri baca untuk membandingkan
+  angka Dashboard/Laporan sebelum dan sesudah `002`.

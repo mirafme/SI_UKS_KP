@@ -44,11 +44,20 @@ $barisTindakan = $nilai['tindakan'] !== [] ? $nilai['tindakan'] : [null];
 $tindakanObatTerpilih = false;
 foreach ($barisTindakan as $tindakanId) {
     foreach ($tindakanMaster as $t) {
-        if ((int) $t['id'] === (int) $tindakanId && mb_strtolower(trim((string) $t['nama'])) === 'obat') {
+        if ((int) $t['id'] === (int) $tindakanId && (int) ($t['wajib_obat'] ?? 0) === 1) {
             $tindakanObatTerpilih = true;
             break 2;
         }
     }
+}
+
+// Kategori sudah diurutkan per kelompok oleh Layanan::masterKategoriForm().
+// Dikelompokkan di sini supaya dropdown memakai <optgroup> yang sama dengan
+// urutan di halaman Master.
+$kategoriPerKelompok = [];
+foreach ($kategoriMaster as $k) {
+    $kelompok = trim((string) ($k['kelompok'] ?? '')) ?: 'Lain';
+    $kategoriPerKelompok[$kelompok][] = $k;
 }
 $obatTerpilih = array_filter($barisObat, static fn (array $row): bool => (int) ($row['id'] ?? 0) > 0) !== [];
 $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
@@ -140,10 +149,14 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                             aria-describedby="galat-kategori_keluhan_id"
                             class="<?= e($inp) ?> pilih-kategori">
                             <option value="" <?= $nilai['kategori_keluhan_id'] === null ? 'selected' : '' ?>>Pilih kategori</option>
-                            <?php foreach ($kategoriMaster as $k): ?>
-                                <option value="<?= (int) $k['id'] ?>" <?= (int) $nilai['kategori_keluhan_id'] === (int) $k['id'] ? 'selected' : '' ?>>
-                                    <?= e((string) $k['nama']) ?>
-                                </option>
+                            <?php foreach ($kategoriPerKelompok as $kelompok => $daftarKategori): ?>
+                                <optgroup label="<?= e((string) $kelompok) ?>" data-kelompok="<?= e((string) $kelompok) ?>">
+                                    <?php foreach ($daftarKategori as $k): ?>
+                                        <option value="<?= (int) $k['id'] ?>" <?= (int) $nilai['kategori_keluhan_id'] === (int) $k['id'] ? 'selected' : '' ?>>
+                                            <?= e((string) $k['nama']) ?><?= (int) ($k['aktif'] ?? 1) !== 1 ? ' (nonaktif)' : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </optgroup>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -207,7 +220,7 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
         <select class="hidden" data-sumber="tindakan" aria-hidden="true" tabindex="-1">
             <option value="">Belum dipilih</option>
             <?php foreach ($tindakanMaster as $t): ?>
-                <option value="<?= (int) $t['id'] ?>"><?= e((string) $t['nama']) ?></option>
+                <option value="<?= (int) $t['id'] ?>" data-wajib-obat="<?= (int) ($t['wajib_obat'] ?? 0) ?>"><?= e((string) $t['nama']) ?></option>
             <?php endforeach; ?>
         </select>
 
@@ -221,7 +234,7 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                         class="<?= e($inp) ?> pilih-tindakan">
                         <option value="">Belum dipilih</option>
                         <?php foreach ($tindakanMaster as $t): ?>
-                            <option value="<?= (int) $t['id'] ?>" <?= (int) $tindakanId === (int) $t['id'] ? 'selected' : '' ?>>
+                            <option value="<?= (int) $t['id'] ?>" data-wajib-obat="<?= (int) ($t['wajib_obat'] ?? 0) ?>" <?= (int) $tindakanId === (int) $t['id'] ? 'selected' : '' ?>>
                                 <?= e((string) $t['nama']) ?>
                             </option>
                         <?php endforeach; ?>
@@ -265,7 +278,7 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                 <h2 class="text-headline-sm text-foreground">
                     Obat <span data-obat-wajib-mark class="text-destructive" aria-hidden="true" <?= $obatWajib ? '' : 'hidden' ?>>*</span>
                 </h2>
-                <p class="text-body-sm text-muted-foreground">Pilih obat jika tindakan Obat dipilih. Dosis tetap opsional.</p>
+                <p class="text-body-sm text-muted-foreground">Pilih obat jika tindakan yang dipilih mewajibkan obat. Dosis tetap opsional.</p>
             </div>
             <button type="button" data-tambah="obat"
                 class="inline-flex h-[38px] items-center gap-space-xs self-start rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
@@ -286,7 +299,7 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                 <div class="grid grid-cols-1 gap-space-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_42px]">
                     <select name="obat[<?= (int) ($row['id'] ?? $n) ?>]"
                         <?= $obatWajib && $n === array_key_first($barisObat) ? 'required' : '' ?>
-                        data-galat-field="obat" data-pesan-wajib="Obat wajib dipilih jika tindakan Obat dipilih."
+                        data-galat-field="obat" data-pesan-wajib="Obat wajib dipilih untuk tindakan yang mewajibkan obat."
                         aria-describedby="galat-obat"
                         class="<?= e($inp) ?> pilih-obat">
                         <option value="">Belum dipilih</option>
