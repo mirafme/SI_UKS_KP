@@ -883,7 +883,36 @@ final class Analitik
               ORDER BY jumlah DESC, s.nama ASC'
         );
         $stmt->execute($params);
-        $barisSiswa = $stmt->fetchAll();
+        $kelompokKelas = $stmt->fetchAll();
+        $barisSiswa = [];
+
+        foreach ($kelompokKelas as $baris) {
+            $siswaId = (int) $baris['siswa_id'];
+            if (!isset($barisSiswa[$siswaId])) {
+                $barisSiswa[$siswaId] = [
+                    'siswa_id' => $siswaId,
+                    'nama' => (string) $baris['nama'],
+                    'jumlah' => 0,
+                    'kelas' => [],
+                ];
+            }
+
+            $barisSiswa[$siswaId]['jumlah'] += (int) $baris['jumlah'];
+            $kelas = trim((string) ($baris['kelas'] ?? ''));
+            $barisSiswa[$siswaId]['kelas'][$kelas !== '' ? $kelas : 'Tanpa kelas'] = true;
+        }
+
+        $barisSiswa = array_values($barisSiswa);
+        usort(
+            $barisSiswa,
+            static function (array $a, array $b): int {
+                if ($a['jumlah'] !== $b['jumlah']) {
+                    return $b['jumlah'] <=> $a['jumlah'];
+                }
+
+                return [$a['nama'], $a['siswa_id']] <=> [$b['nama'], $b['siswa_id']];
+            }
+        );
 
         $distribusi = [
             'sekali'   => 0,
@@ -904,7 +933,7 @@ final class Analitik
             if ($n > 1 && count($top) < 3) {
                 $top[] = [
                     'nama' => (string) $baris['nama'],
-                    'kelas' => (string) ($baris['kelas'] ?: 'Tanpa kelas'),
+                    'kelas' => implode(', ', array_keys($baris['kelas'])),
                     'jumlah' => $n,
                 ];
             }
@@ -977,6 +1006,7 @@ final class Analitik
         $tinggi = (int) ($baris['tinggi'] ?? 0);
         $kosong = (int) ($baris['kosong'] ?? 0);
         $terukur = $normal + $sedang + $tinggi;
+        $total = $terukur + $kosong;
 
         $daftar = [
             ['kunci' => 'normal', 'label' => '< 37,5 °C', 'jumlah' => $normal, 'kelas' => 'bg-primary'],
@@ -986,9 +1016,7 @@ final class Analitik
         ];
 
         foreach ($daftar as $index => $satu) {
-            $daftar[$index]['persen'] = $terukur > 0 && $satu['kunci'] !== 'kosong'
-                ? $satu['jumlah'] / $terukur * 100
-                : 0.0;
+            $daftar[$index]['persen'] = $total > 0 ? $satu['jumlah'] / $total * 100 : 0.0;
         }
 
         return [
@@ -996,7 +1024,7 @@ final class Analitik
             'terukur'   => $terukur,
             'kosong'    => $kosong,
             'rata'      => $baris['rata'] !== null ? (float) $baris['rata'] : null,
-            'persen_tinggi' => $terukur > 0 ? $tinggi / $terukur * 100 : 0.0,
+            'persen_tinggi' => $total > 0 ? $tinggi / $total * 100 : 0.0,
         ];
     }
 

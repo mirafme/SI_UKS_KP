@@ -241,10 +241,11 @@ final class Laporan
     private static function layanan(string $awal, string $akhir): array
     {
         $stmt = Database::pdo()->prepare(
-            'SELECT l.id, l.tanggal_layanan, l.created_at, l.keluhan, l.suhu, l.status,
+            'SELECT l.id, l.tanggal_layanan, l.created_at, l.keluhan, l.kategori_keluhan_id,
+                    l.kelas_saat_itu, l.suhu, l.status,
                     l.keterangan_tindak_lanjut,
                     s.id AS siswa_id, s.nisn, s.nama, s.terverifikasi,
-                    COALESCE(l.kelas_saat_itu, s.kelas) AS kelas,
+                    COALESCE(NULLIF(l.kelas_saat_itu, \'\'), s.kelas) AS kelas,
                     k.nama AS kategori
                FROM layanan l
                JOIN siswa s ON s.id = l.siswa_id
@@ -260,21 +261,22 @@ final class Laporan
     /**
      * Layanan yang dibatalkan (void) pada rentang tersebut.
      *
-     * Berkas analitik utama menyaring `void = 0`, jadi tanpa daftar ini jejak
-     * pembatalan hilang sepenuhnya dari arsip. Baris dikelompokkan menurut
-     * tanggal layanan yang dibatalkan, supaya sejalan dengan berkas layanan.
+     * CSV lama menyimpan detail pembatalan secara terpisah. Baris dikelompokkan
+     * menurut tanggal layanan agar sejalan dengan berkas kunjungan.
      *
      * @return list<array<string,mixed>>
      */
     private static function pembatalan(string $awal, string $akhir): array
     {
         $stmt = Database::pdo()->prepare(
-            'SELECT l.id, l.tanggal_layanan, l.siswa_id, l.alasan_void,
-                    l.void_pada, u.nama AS void_oleh,
-                    COALESCE(l.kelas_saat_itu, s.kelas) AS kelas,
-                    s.nama
+            'SELECT l.id, l.tanggal_layanan, l.siswa_id, l.kategori_keluhan_id,
+                    l.kelas_saat_itu, l.status, l.suhu, l.void_pada, l.alasan_void,
+                    COALESCE(NULLIF(l.kelas_saat_itu, \'\'), s.kelas) AS kelas,
+                    s.nama, s.terverifikasi, k.nama AS kategori,
+                    u.nama AS void_oleh
                FROM layanan l
                JOIN siswa s ON s.id = l.siswa_id
+          LEFT JOIN kategori_keluhan k ON k.id = l.kategori_keluhan_id
           LEFT JOIN pengguna u ON u.id = l.void_oleh
               WHERE l.void = 1 AND l.tanggal_layanan BETWEEN ? AND ?
               ORDER BY l.tanggal_layanan ASC, l.id ASC'
@@ -294,16 +296,16 @@ final class Laporan
     private static function relasi(string $awal, string $akhir, string $jenis): array
     {
         if ($jenis === 'obat') {
-            $sql = 'SELECT lo.layanan_id, o.nama, lo.dosis,
-                           l.tanggal_layanan
+            $sql = 'SELECT lo.layanan_id, lo.obat_id, o.nama, lo.dosis,
+                           l.siswa_id, l.tanggal_layanan
                       FROM layanan_obat lo
                       JOIN obat o ON o.id = lo.obat_id
                       JOIN layanan l ON l.id = lo.layanan_id
                      WHERE l.void = 0 AND l.tanggal_layanan BETWEEN ? AND ?
                      ORDER BY l.tanggal_layanan ASC, lo.layanan_id ASC, o.nama ASC';
         } else {
-            $sql = 'SELECT lt.layanan_id, t.nama, NULL AS dosis,
-                           l.tanggal_layanan
+            $sql = 'SELECT lt.layanan_id, lt.tindakan_id, t.nama, NULL AS dosis,
+                           l.siswa_id, l.tanggal_layanan
                       FROM layanan_tindakan lt
                       JOIN tindakan t ON t.id = lt.tindakan_id
                       JOIN layanan l ON l.id = lt.layanan_id

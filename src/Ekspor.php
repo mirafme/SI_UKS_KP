@@ -150,6 +150,306 @@ final class Ekspor
     }
 
     /**
+     * Ekspor dimensional untuk Excel Data Model, BigQuery, Pandas, dan BI.
+     *
+     * Fact kunjungan memuat layanan sah maupun void. Fact obat/tindakan hanya
+     * memuat relasi dari layanan sah, mengikuti definisi metrik dashboard.
+     */
+    public static function zipStarSchema(array $data, array $periode): string
+    {
+        $layanan = $data['layanan'];
+        $pembatalan = $data['pembatalan'];
+        $siswa = [];
+        $kategori = [0 => 'Belum dikategorikan'];
+
+        foreach (array_merge($layanan, $pembatalan) as $baris) {
+            $siswaId = (int) $baris['siswa_id'];
+            $siswa[$siswaId] = [
+                'siswa_id' => $siswaId,
+                'nama' => (string) $baris['nama'],
+                'terverifikasi' => (int) $baris['terverifikasi'],
+            ];
+
+            $kategoriId = $baris['kategori_keluhan_id'] !== null
+                ? (int) $baris['kategori_keluhan_id']
+                : 0;
+            $namaKategori = trim((string) ($baris['kategori'] ?? ''));
+            if ($kategoriId !== 0 && $namaKategori !== '') {
+                $kategori[$kategoriId] = $namaKategori;
+            }
+
+        }
+
+        $status = [
+            'di_uks' => 'Di UKS',
+            'di_kamar' => 'Di kamar',
+            'dirujuk' => 'Dirujuk',
+        ];
+        $barisKunjungan = [];
+
+        foreach ($layanan as $baris) {
+            $barisKunjungan[] = self::barisFactKunjungan($baris, false);
+        }
+        foreach ($pembatalan as $baris) {
+            $barisKunjungan[] = self::barisFactKunjungan($baris, true);
+        }
+
+        usort(
+            $barisKunjungan,
+            static fn (array $a, array $b): int => [$a[1], $a[0]] <=> [$b[1], $b[0]]
+        );
+
+        $obat = [];
+        $barisObat = [];
+        foreach ($data['obat'] as $baris) {
+            $obatId = (int) $baris['obat_id'];
+            $obat[$obatId] = (string) $baris['nama'];
+            $barisObat[] = [
+                (int) $baris['layanan_id'],
+                (string) $baris['tanggal_layanan'],
+                (int) $baris['siswa_id'],
+                $obatId,
+                1,
+            ];
+        }
+
+        $tindakan = [];
+        $barisTindakan = [];
+        foreach ($data['tindakan'] as $baris) {
+            $tindakanId = (int) $baris['tindakan_id'];
+            $tindakan[$tindakanId] = (string) $baris['nama'];
+            $barisTindakan[] = [
+                (int) $baris['layanan_id'],
+                (string) $baris['tanggal_layanan'],
+                (int) $baris['siswa_id'],
+                $tindakanId,
+                1,
+            ];
+        }
+
+        ksort($siswa);
+        ksort($kategori);
+        ksort($obat);
+        ksort($tindakan);
+
+        $akhir = (string) $periode['label_berkas'];
+        $isi = [
+            "FACT_KUNJUNGAN-{$akhir}.csv" => self::csv(
+                ['id_layanan', 'tanggal_layanan', 'siswa_id', 'kategori_keluhan_id', 'status_code', 'kelas_saat_itu', 'kelas_analisis', 'kelas_sumber', 'suhu_c', 'is_void', 'jumlah_layanan', 'jumlah_kunjungan_sah', 'void_pada'],
+                $barisKunjungan,
+            ),
+            "FACT_PEMBERIAN_OBAT-{$akhir}.csv" => self::csv(
+                ['id_layanan', 'tanggal_layanan', 'siswa_id', 'obat_id', 'jumlah_relasi'],
+                $barisObat,
+            ),
+            "FACT_TINDAKAN-{$akhir}.csv" => self::csv(
+                ['id_layanan', 'tanggal_layanan', 'siswa_id', 'tindakan_id', 'jumlah_relasi'],
+                $barisTindakan,
+            ),
+            "DIM_WAKTU-{$akhir}.csv" => self::csv(
+                ['tanggal', 'tahun', 'kuartal', 'bulan', 'nama_bulan', 'tanggal_ke', 'hari_dalam_minggu', 'nama_hari', 'minggu_iso', 'is_akhir_pekan', 'semester', 'tahun_ajaran'],
+                self::barisDimWaktu((string) $periode['awal'], (string) $periode['akhir']),
+            ),
+            "DIM_SISWA-{$akhir}.csv" => self::csv(
+                ['siswa_id', 'nama', 'terverifikasi'],
+                array_map(
+                    static fn (array $row): array => [$row['siswa_id'], $row['nama'], $row['terverifikasi']],
+                    array_values($siswa),
+                ),
+            ),
+            "DIM_KATEGORI_KELUHAN-{$akhir}.csv" => self::csv(
+                ['kategori_keluhan_id', 'nama_kategori'],
+                array_map(
+                    static fn (int|string $id, string $nama): array => [$id, $nama],
+                    array_keys($kategori),
+                    array_values($kategori),
+                ),
+            ),
+            "DIM_STATUS-{$akhir}.csv" => self::csv(
+                ['status_code', 'nama_status'],
+                array_map(
+                    static fn (string $code, string $name): array => [$code, $name],
+                    array_keys($status),
+                    array_values($status),
+                ),
+            ),
+            "DIM_OBAT-{$akhir}.csv" => self::csv(
+                ['obat_id', 'nama_obat'],
+                array_map(
+                    static fn (int|string $id, string $nama): array => [$id, $nama],
+                    array_keys($obat),
+                    array_values($obat),
+                ),
+            ),
+            "DIM_TINDAKAN-{$akhir}.csv" => self::csv(
+                ['tindakan_id', 'nama_tindakan'],
+                array_map(
+                    static fn (int|string $id, string $nama): array => [$id, $nama],
+                    array_keys($tindakan),
+                    array_values($tindakan),
+                ),
+            ),
+            'KAMUS_DATA.txt' => self::kamusStarSchema((string) $periode['label']),
+        ];
+
+        return self::buatZip($isi);
+    }
+
+    /**
+     * @param array<string,mixed> $baris
+     * @return list<mixed>
+     */
+    private static function barisFactKunjungan(array $baris, bool $void): array
+    {
+        $status = trim((string) ($baris['status'] ?? ''));
+        if ($status === '') {
+            $status = 'di_uks';
+        }
+        $kelasSaatItu = trim((string) ($baris['kelas_saat_itu'] ?? ''));
+        $kelasAnalisis = trim((string) ($baris['kelas'] ?? ''));
+        $kelasSumber = $kelasSaatItu !== ''
+            ? 'historis'
+            : ($kelasAnalisis !== '' ? 'fallback_kelas_terkini' : 'tidak_tersedia');
+
+        return [
+            (int) $baris['id'],
+            (string) $baris['tanggal_layanan'],
+            (int) $baris['siswa_id'],
+            $baris['kategori_keluhan_id'] !== null ? (int) $baris['kategori_keluhan_id'] : 0,
+            $status,
+            $kelasSaatItu,
+            $kelasAnalisis,
+            $kelasSumber,
+            $baris['suhu'] !== null ? (string) $baris['suhu'] : '',
+            $void ? 1 : 0,
+            1,
+            $void ? 0 : 1,
+            $void ? (string) ($baris['void_pada'] ?? '') : '',
+        ];
+    }
+
+    /**
+     * @return list<list<int|string>>
+     */
+    private static function barisDimWaktu(string $awal, string $akhir): array
+    {
+        $namaBulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $namaHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $mulai = new DateTimeImmutable($awal);
+        $batas = new DateTimeImmutable($akhir);
+        $rows = [];
+
+        for ($tanggal = $mulai; $tanggal <= $batas; $tanggal = $tanggal->modify('+1 day')) {
+            $bulan = (int) $tanggal->format('n');
+            $tahun = (int) $tanggal->format('Y');
+            $semester = $bulan >= 7 ? 'ganjil' : 'genap';
+            $tahunAjaran = $bulan >= 7
+                ? $tahun . '/' . ($tahun + 1)
+                : ($tahun - 1) . '/' . $tahun;
+
+            $rows[] = [
+                $tanggal->format('Y-m-d'),
+                $tahun,
+                (int) ceil($bulan / 3),
+                $bulan,
+                $namaBulan[$bulan - 1],
+                (int) $tanggal->format('j'),
+                (int) $tanggal->format('N'),
+                $namaHari[(int) $tanggal->format('N') - 1],
+                (int) $tanggal->format('W'),
+                (int) $tanggal->format('N') >= 6 ? 1 : 0,
+                $semester,
+                $tahunAjaran,
+            ];
+        }
+
+        return $rows;
+    }
+
+    private static function kamusStarSchema(string $periode): string
+    {
+        return implode("\n", [
+            'STAR SCHEMA EXPORT - ' . $periode,
+            '',
+            'Semua CSV memakai UTF-8 tanpa BOM, koma sebagai pemisah, titik desimal,',
+            'newline LF, tanggal ISO YYYY-MM-DD, dan nilai NULL sebagai sel kosong.',
+            'File ini adalah snapshot periode; ID sumber dipakai sebagai key alami.',
+            '',
+            'FACT_KUNJUNGAN: satu baris per layanan, termasuk yang dibatalkan.',
+            '  PK: id_layanan. FK: tanggal_layanan, siswa_id, kategori_keluhan_id, status_code.',
+            '  kategori_keluhan_id=0 berarti Belum dikategorikan.',
+            '  jumlah_layanan selalu 1; jumlah_kunjungan_sah=1 hanya jika is_void=0.',
+            '  kelas_saat_itu adalah snapshot sumber; kelas_analisis memakai fallback kelas siswa',
+            '  saat snapshot historis tidak tersedia, agar mengikuti dashboard saat ini.',
+            '  kelas_sumber menandai apakah nilai berasal dari historis, fallback, atau kosong.',
+            '  nama siswa ada di DIM_SISWA untuk mendukung metrik siswa berulang; NISN dan',
+            '  teks keluhan bebas tidak diekspor.',
+            '',
+            'FACT_PEMBERIAN_OBAT: satu baris per pasangan layanan_id + obat_id.',
+            'FACT_TINDAKAN: satu baris per pasangan layanan_id + tindakan_id.',
+            '  id_layanan hanya untuk penelusuran; jangan join antar-fact untuk menghitung',
+            '  kunjungan. Agregasikan tiap fact pada grain sendiri. jumlah_relasi=1.',
+            '  Dosis tidak diekspor karena dashboard hanya menganalisis frekuensi relasi.',
+            '',
+            'DIM_WAKTU: satu baris per tanggal; minggu_iso mengikuti ISO-8601.',
+            '  is_akhir_pekan hanya menandai Sabtu/Minggu kalender, bukan hari libur operasional.',
+            'DIM_SISWA: satu baris per siswa yang muncul pada fact periode ini.',
+            'DIM_KATEGORI_KELUHAN: kategori yang muncul ditambah anggota 0 (belum dikategorikan).',
+            'DIM_STATUS: kode status aktual; nilai status kosong dinormalisasi ke di_uks.',
+            'DIM_OBAT dan DIM_TINDAKAN: master yang muncul pada fact periode ini.',
+            'Tidak ada DIM_KELAS: kelas historis disimpan pada fact dan belum ada master kelas.',
+            '',
+            'Kunjungan sah = SUM(FACT_KUNJUNGAN.jumlah_kunjungan_sah).',
+            'Obat/tindakan = SUM(FACT_PEMBERIAN_OBAT/FACT_TINDAKAN.jumlah_relasi).',
+            '  Jumlah ini menghitung relasi yang dicatat, bukan dosis atau pemberian fisik.',
+            'Baris obat/tindakan untuk layanan void tidak disertakan.',
+            '',
+            'CSV lama tetap tersedia pada unduhan "CSV analitik" dan tetap memuat',
+            'detail pembatalan. Berkas dimensional ini tidak memuat alasan void atau NISN.',
+        ]);
+    }
+
+    /**
+     * @param array<string,string> $files
+     */
+    private static function buatZip(array $files): string
+    {
+        $sementara = tempnam(sys_get_temp_dir(), 'uks-star-');
+        if ($sementara === false) {
+            throw new RuntimeException('Gagal membuat berkas sementara untuk .zip.');
+        }
+
+        try {
+            $zip = new ZipArchive();
+            if ($zip->open($sementara, ZipArchive::OVERWRITE) !== true) {
+                throw new RuntimeException('Gagal membuka arsip .zip.');
+            }
+
+            foreach ($files as $nama => $isi) {
+                if (!$zip->addFromString($nama, $isi)) {
+                    $zip->close();
+                    throw new RuntimeException("Gagal menambahkan {$nama} ke arsip .zip.");
+                }
+            }
+
+            if (!$zip->close()) {
+                throw new RuntimeException('Gagal menyelesaikan arsip .zip.');
+            }
+
+            $biner = file_get_contents($sementara);
+            if ($biner === false) {
+                throw new RuntimeException('Gagal membaca arsip .zip sementara.');
+            }
+
+            return $biner;
+        } finally {
+            if (is_file($sementara)) {
+                unlink($sementara);
+            }
+        }
+    }
+
+    /**
      * CSV pembatalan: satu baris per layanan yang dibatalkan (void).
      *
      * Sengaja berkas terpisah, bukan kolom tambahan di berkas layanan, supaya

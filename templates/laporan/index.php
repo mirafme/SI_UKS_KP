@@ -19,6 +19,7 @@ $nilai = (string) $periode['nilai'];
 
 $tautanExcel = base_url('laporan/excel?periode=' . urlencode($nilai));
 $tautanCsv   = base_url('laporan/csv?periode=' . urlencode($nilai));
+$tautanStar  = base_url('laporan/csv-star?periode=' . urlencode($nilai));
 
 $labelMode = ['harian' => 'Harian', 'bulanan' => 'Bulanan', 'tahunan' => 'Tahunan'][$mode] ?? 'Tahunan';
 
@@ -88,6 +89,13 @@ if ($mode === 'tahunan') {
                     >
                         <?= icon('download', 'size-[18px]') ?>
                         CSV analitik
+                    </a>
+                    <a
+                        href="<?= e($tautanStar) ?>"
+                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-muted"
+                    >
+                        <?= icon('download', 'size-[18px]') ?>
+                        CSV Star Schema
                     </a>
                 </div>
             </div>
