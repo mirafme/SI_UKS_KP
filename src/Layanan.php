@@ -20,12 +20,21 @@ final class Layanan
     /** Status tindak lanjut yang sah. */
     public const STATUS = ['di_uks', 'di_kamar', 'dirujuk'];
 
+    /**
+     * Hasil akhir penutupan kasus. Ini BUKAN diagnosis dan tidak mengubah
+     * `status`; `tuntas` berarti tertangani lalu kembali beraktivitas.
+     */
+    public const HASIL_AKHIR = ['tuntas', 'membaik', 'dirujuk', 'lainnya'];
+
+    /** Jenis peristiwa kasus yang dicatat otomatis. */
+    public const PERISTIWA = ['dibuat', 'status_diubah', 'selesai', 'dibuka_kembali', 'dibatalkan'];
+
     /** Rentang suhu tubuh yang diterima (derajat Celsius). */
     public const SUHU_MIN = 34.0;
     public const SUHU_MAX = 42.0;
 
     /** Jenis master yang boleh ditambah-cepat dari form. */
-    public const JENIS_CEPAT = ['obat', 'tindakan', 'kategori'];
+    public const JENIS_CEPAT = ['obat', 'tindakan', 'kategori', 'gejala'];
 
     // -----------------------------------------------------------------
     // Master
@@ -107,6 +116,59 @@ final class Layanan
         $stmt->execute($params);
 
         return self::urutKategori($stmt->fetchAll());
+    }
+
+    /**
+     * Daftar gejala. Bawaannya hanya yang aktif.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function masterGejala(bool $hanyaAktif = true): array
+    {
+        $sql = 'SELECT id, nama, aktif FROM gejala'
+            . ($hanyaAktif ? ' WHERE aktif = 1' : '')
+            . ' ORDER BY nama ASC';
+
+        return Database::pdo()->query($sql)->fetchAll();
+    }
+
+    /**
+     * Gejala untuk checkbox form layanan.
+     *
+     * Sama seperti kategori: gejala nonaktif hanya ikut bila sudah melekat
+     * pada catatan yang sedang diperbaiki, supaya edit catatan lama tidak
+     * diam-diam membuang gejala yang sudah tercatat.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function masterGejalaForm(?int $layananId = null): array
+    {
+        $pdo     = Database::pdo();
+        $melekat = [];
+
+        if ($layananId !== null && $layananId > 0) {
+            $stmt = $pdo->prepare('SELECT gejala_id FROM layanan_gejala WHERE layanan_id = ?');
+            $stmt->execute([$layananId]);
+            $melekat = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+
+        $sql    = 'SELECT id, nama, aktif FROM gejala';
+        $params = [];
+
+        if ($melekat !== []) {
+            $tanda   = implode(',', array_fill(0, count($melekat), '?'));
+            $sql    .= " WHERE aktif = 1 OR id IN ({$tanda})";
+            $params  = $melekat;
+        } else {
+            $sql .= ' WHERE aktif = 1';
+        }
+
+        $sql .= ' ORDER BY nama ASC';
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
     }
 
     /**
@@ -218,6 +280,60 @@ final class Layanan
         return $stmt->fetchAll();
     }
 
+    /**
+     * Baris gejala sebuah catatan, urut nama.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function gejalaCatatan(int $layananId): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT lg.gejala_id, g.nama, g.aktif
+               FROM layanan_gejala lg
+               JOIN gejala g ON g.id = lg.gejala_id
+              WHERE lg.layanan_id = ?
+              ORDER BY g.nama ASC'
+        );
+        $stmt->execute([$layananId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Seluruh peristiwa sebuah kasus, urut waktu.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function peristiwa(int $layananId): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT p.id, p.jenis, p.dari_status, p.ke_status, p.keterangan,
+                    p.terjadi_pada, p.created_at, p.dicatat_oleh,
+                    u.nama AS oleh
+               FROM layanan_peristiwa p
+               JOIN pengguna u ON u.id = p.dicatat_oleh
+              WHERE p.layanan_id = ?
+              ORDER BY p.terjadi_pada ASC, p.id ASC'
+        );
+        $stmt->execute([$layananId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Hasil akhir bawaan dari status tindak lanjut.
+     *
+     * Ini hanya usulan di form; pengguna boleh menggantinya.
+     */
+    public static function hasilDefault(string $status): string
+    {
+        return match ($status) {
+            'dirujuk'  => 'dirujuk',
+            'di_kamar' => 'membaik',
+            default    => 'tuntas',
+        };
+    }
+
     // -----------------------------------------------------------------
     // Aturan koreksi
     // -----------------------------------------------------------------
@@ -275,7 +391,7 @@ final class Layanan
      *
      * @param array<string,mixed> $input
      *
-     * @return array{siswa_id:?int,tanggal_layanan:?string,keluhan:string,kategori_keluhan_id:?int,suhu:?float,suhu_input:string,status:string,keterangan:string,tindakan:list<int>,obat:array<int,?string>}
+     * @return array{siswa_id:?int,tanggal_layanan:?string,keluhan:string,kategori_keluhan_id:?int,suhu:?float,suhu_input:string,status:string,keterangan:string,tindakan:list<int>,obat:array<int,?string>,gejala:list<int>}
      */
     public static function rapikan(array $input): array
     {
@@ -315,6 +431,21 @@ final class Layanan
 
         $kategoriId = self::idPositif($input['kategori_keluhan_id'] ?? null);
 
+        // Gejala opsional dan boleh lebih dari satu. Nilai dikirim sebagai
+        // checkbox `gejala[]`, jadi deduplikasi tetap dilakukan di server.
+        $gejala = [];
+        foreach ((array) ($input['gejala'] ?? []) as $nilai) {
+            if ($nilai === null || $nilai === '') {
+                continue;
+            }
+
+            $id = self::idPositif($nilai) ?? 0;
+
+            if ($id > 0 && !in_array($id, $gejala, true)) {
+                $gejala[] = $id;
+            }
+        }
+
         return [
             'siswa_id'            => $siswaId,
             'tanggal_layanan'     => tanggal_valid(trim((string) ($input['tanggal_layanan'] ?? ''))),
@@ -326,6 +457,7 @@ final class Layanan
             'keterangan'          => trim((string) ($input['keterangan'] ?? '')),
             'tindakan'            => $tindakan,
             'obat'                => $obat,
+            'gejala'              => $gejala,
         ];
     }
 
@@ -342,11 +474,19 @@ final class Layanan
      *                           catatan yang sedang diubah. Kategori nonaktif
      *                           hanya boleh dipertahankan bila id-nya sama
      *                           dengan nilai ini; catatan baru selalu null.
+     * @param list<int> $gejalaMelekat id gejala yang sudah melekat pada
+     *                           catatan yang sedang diubah. Gejala nonaktif
+     *                           hanya boleh dipertahankan bila id-nya ada di
+     *                           daftar ini.
      *
      * @return array<string,string> pesan galat per field (kosong bila lolos)
      */
-    public static function validasi(array $bersih, bool $periksaSiswa = true, ?int $kategoriMelekat = null): array
-    {
+    public static function validasi(
+        array $bersih,
+        bool $periksaSiswa = true,
+        ?int $kategoriMelekat = null,
+        array $gejalaMelekat = []
+    ): array {
         $galat = [];
 
         if ($periksaSiswa && $bersih['siswa_id'] === null) {
@@ -428,6 +568,18 @@ final class Layanan
             }
         }
 
+        foreach ($bersih['gejala'] as $id) {
+            $gejala = self::masterById('gejala', (int) $id);
+
+            $bolehNonaktif = in_array((int) $id, $gejalaMelekat, true);
+
+            if ($gejala === null || ((int) $gejala['aktif'] !== 1 && !$bolehNonaktif)) {
+                $galat['gejala'] = 'Ada gejala yang tidak tersedia. Pilih dari daftar aktif.';
+
+                break;
+            }
+        }
+
         if ($obatDipilihSebagaiTindakan && $bersih['obat'] === []) {
             $galat['obat'] = 'Obat wajib dipilih untuk tindakan yang mewajibkan obat.';
         }
@@ -449,10 +601,7 @@ final class Layanan
      */
     public static function simpan(array $bersih, int $oleh): int
     {
-        $pdo = Database::pdo();
-        $pdo->beginTransaction();
-
-        try {
+        return self::transaksi(static function (PDO $pdo) use ($bersih, $oleh): int {
             /*
              | `kelas_saat_itu` disalin dari kelas siswa pada saat menyimpan,
              | lewat subkueri (bukan diambil lebih dulu ke PHP) supaya nilai
@@ -483,15 +632,10 @@ final class Layanan
             $id = (int) $pdo->lastInsertId();
 
             self::simpanRelasi($id, $bersih);
-
-            $pdo->commit();
+            self::catatPeristiwa($id, 'dibuat', null, (string) $bersih['status'], null, $oleh);
 
             return $id;
-        } catch (Throwable $e) {
-            $pdo->rollBack();
-
-            throw $e;
-        }
+        });
     }
 
     /**
@@ -510,10 +654,11 @@ final class Layanan
      */
     public static function perbarui(int $id, array $bersih, int $oleh): void
     {
-        $pdo = Database::pdo();
-        $pdo->beginTransaction();
+        self::transaksi(static function (PDO $pdo) use ($id, $bersih, $oleh): void {
+            $lama = $pdo->prepare('SELECT status FROM layanan WHERE id = ? LIMIT 1');
+            $lama->execute([$id]);
+            $statusLama = $lama->fetchColumn();
 
-        try {
             $stmt = $pdo->prepare(
                 'UPDATE layanan
                     SET tanggal_layanan = ?, keluhan = ?, kategori_keluhan_id = ?,
@@ -534,15 +679,21 @@ final class Layanan
 
             $pdo->prepare('DELETE FROM layanan_obat WHERE layanan_id = ?')->execute([$id]);
             $pdo->prepare('DELETE FROM layanan_tindakan WHERE layanan_id = ?')->execute([$id]);
+            $pdo->prepare('DELETE FROM layanan_gejala WHERE layanan_id = ?')->execute([$id]);
 
             self::simpanRelasi($id, $bersih);
 
-            $pdo->commit();
-        } catch (Throwable $e) {
-            $pdo->rollBack();
-
-            throw $e;
-        }
+            if ($statusLama !== false && (string) $statusLama !== (string) $bersih['status']) {
+                self::catatPeristiwa(
+                    $id,
+                    'status_diubah',
+                    (string) $statusLama,
+                    (string) $bersih['status'],
+                    null,
+                    $oleh
+                );
+            }
+        });
     }
 
     /**
@@ -551,12 +702,153 @@ final class Layanan
      */
     public static function batalkan(int $id, int $oleh, string $alasan): void
     {
-        $stmt = Database::pdo()->prepare(
-            'UPDATE layanan
-                SET void = 1, alasan_void = ?, void_oleh = ?, void_pada = NOW()
-              WHERE id = ? AND void = 0'
-        );
-        $stmt->execute([$alasan, $oleh, $id]);
+        self::transaksi(static function (PDO $pdo) use ($id, $oleh, $alasan): void {
+            $cari = $pdo->prepare('SELECT status, void FROM layanan WHERE id = ? LIMIT 1');
+            $cari->execute([$id]);
+            $baris = $cari->fetch();
+
+            if ($baris === false) {
+                throw new InvalidArgumentException('Catatan layanan tidak ditemukan.');
+            }
+
+            if ((int) $baris['void'] === 1) {
+                return;
+            }
+
+            $stmt = $pdo->prepare(
+                'UPDATE layanan
+                    SET void = 1, alasan_void = ?, void_oleh = ?, void_pada = NOW()
+                  WHERE id = ? AND void = 0'
+            );
+            $stmt->execute([$alasan, $oleh, $id]);
+
+            if ($stmt->rowCount() > 0) {
+                self::catatPeristiwa(
+                    $id,
+                    'dibatalkan',
+                    (string) $baris['status'],
+                    null,
+                    $alasan,
+                    $oleh
+                );
+            }
+        });
+    }
+
+    /**
+     * Menutup kasus tanpa mengubah `status` maupun `tanggal_layanan`.
+     *
+     * Boleh dilakukan semua pengguna yang sudah masuk. `$hasilAkhir` kosong
+     * berarti memakai usulan dari status saat ini. Menutup kasus yang sudah
+     * ditutup atau sudah dibatalkan ditolak supaya tidak ada dua penutupan.
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function tutup(int $id, int $oleh, string $hasilAkhir = '', string $keterangan = ''): void
+    {
+        $hasilAkhir = trim($hasilAkhir);
+        $keterangan = trim($keterangan);
+
+        if (mb_strlen($keterangan) > 255) {
+            throw new InvalidArgumentException('Keterangan penutupan terlalu panjang (maksimal 255 karakter).');
+        }
+
+        self::transaksi(static function (PDO $pdo) use ($id, $oleh, $hasilAkhir, $keterangan): void {
+            $cari = $pdo->prepare('SELECT status, void, selesai_pada FROM layanan WHERE id = ? LIMIT 1');
+            $cari->execute([$id]);
+            $baris = $cari->fetch();
+
+            if ($baris === false) {
+                throw new InvalidArgumentException('Catatan layanan tidak ditemukan.');
+            }
+
+            if ((int) $baris['void'] === 1) {
+                throw new InvalidArgumentException('Catatan yang sudah dibatalkan tidak dapat ditutup.');
+            }
+
+            if ($baris['selesai_pada'] !== null) {
+                throw new InvalidArgumentException('Kasus ini sudah ditutup sebelumnya.');
+            }
+
+            $hasil = $hasilAkhir === '' ? self::hasilDefault((string) $baris['status']) : $hasilAkhir;
+
+            if (!in_array($hasil, self::HASIL_AKHIR, true)) {
+                throw new InvalidArgumentException('Hasil akhir tidak dikenal.');
+            }
+
+            $stmt = $pdo->prepare(
+                'UPDATE layanan
+                    SET hasil_akhir = ?, selesai_pada = NOW(), ditutup_oleh = ?
+                  WHERE id = ? AND void = 0 AND selesai_pada IS NULL'
+            );
+            $stmt->execute([$hasil, $oleh, $id]);
+
+            if ($stmt->rowCount() === 0) {
+                throw new InvalidArgumentException('Kasus ini sudah ditutup sebelumnya.');
+            }
+
+            $pesan = 'Hasil akhir: ' . $hasil;
+
+            if ($keterangan !== '') {
+                $pesan .= ' - ' . $keterangan;
+            }
+
+            self::catatPeristiwa(
+                $id,
+                'selesai',
+                (string) $baris['status'],
+                (string) $baris['status'],
+                $pesan,
+                $oleh
+            );
+        });
+    }
+
+    /**
+     * Membuka kembali kasus yang sudah ditutup. Wewenang Kepala UKS dijaga
+     * di lapis rute; method ini hanya memastikan keadaannya masuk akal.
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function buka(int $id, int $oleh): void
+    {
+        self::transaksi(static function (PDO $pdo) use ($id, $oleh): void {
+            $cari = $pdo->prepare('SELECT status, void, selesai_pada FROM layanan WHERE id = ? LIMIT 1');
+            $cari->execute([$id]);
+            $baris = $cari->fetch();
+
+            if ($baris === false) {
+                throw new InvalidArgumentException('Catatan layanan tidak ditemukan.');
+            }
+
+            if ((int) $baris['void'] === 1) {
+                throw new InvalidArgumentException('Catatan yang sudah dibatalkan tidak dapat dibuka kembali.');
+            }
+
+            if ($baris['selesai_pada'] === null) {
+                throw new InvalidArgumentException('Kasus ini memang belum ditutup.');
+            }
+
+            $stmt = $pdo->prepare(
+                'UPDATE layanan
+                    SET hasil_akhir = NULL, selesai_pada = NULL, ditutup_oleh = NULL
+                  WHERE id = ? AND void = 0 AND selesai_pada IS NOT NULL'
+            );
+            $stmt->execute([$id]);
+
+            if ($stmt->rowCount() === 0) {
+                throw new InvalidArgumentException('Kasus ini memang belum ditutup.');
+            }
+
+            self::catatPeristiwa(
+                $id,
+                'dibuka_kembali',
+                (string) $baris['status'],
+                (string) $baris['status'],
+                'Kasus dibuka kembali',
+                $oleh
+            );
+        });
     }
 
     // -----------------------------------------------------------------
@@ -622,12 +914,15 @@ final class Layanan
                 // dapat mengubahnya lewat halaman Master.
                 $stmt = $pdo->prepare('INSERT INTO tindakan (nama, wajib_obat) VALUES (?, 0)');
                 $stmt->execute([$nama]);
-            } else {
+            } elseif ($jenis === 'kategori') {
                 // Kategori baru dari jalur cepat masuk kelompok "Lain" agar
                 // input tetap cepat; Kepala UKS dapat memindahkannya nanti.
                 $stmt = $pdo->prepare(
                     "INSERT INTO kategori_keluhan (nama, kelompok, waspada_menular) VALUES (?, 'Lain', 0)"
                 );
+                $stmt->execute([$nama]);
+            } else {
+                $stmt = $pdo->prepare('INSERT INTO gejala (nama) VALUES (?)');
                 $stmt->execute([$nama]);
             }
 
@@ -692,7 +987,64 @@ final class Layanan
     // -----------------------------------------------------------------
 
     /**
-     * Menyimpan baris relasi obat dan tindakan untuk sebuah catatan.
+     * Menjalankan pekerjaan tulis dalam transaksi.
+     *
+     * Bila pemanggil sudah membuka transaksi (mis. pengujian), transaksi
+     * milik pemanggil dipakai apa adanya; method ini tidak melakukan commit
+     * atau rollback di tengahnya. Di aplikasi biasa, method ini yang membuka
+     * dan menutup transaksi.
+     *
+     * @template T
+     * @param callable(PDO):T $kerja
+     * @return T
+     */
+    private static function transaksi(callable $kerja): mixed
+    {
+        $pdo   = Database::pdo();
+        $milik = !$pdo->inTransaction();
+
+        if ($milik) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $hasil = $kerja($pdo);
+
+            if ($milik) {
+                $pdo->commit();
+            }
+
+            return $hasil;
+        } catch (Throwable $e) {
+            if ($milik && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Mencatat satu peristiwa kasus. Append-only: tidak ada update/hapus.
+     */
+    private static function catatPeristiwa(
+        int $layananId,
+        string $jenis,
+        ?string $dariStatus,
+        ?string $keStatus,
+        ?string $keterangan,
+        int $oleh
+    ): void {
+        $stmt = Database::pdo()->prepare(
+            'INSERT INTO layanan_peristiwa
+                (layanan_id, jenis, dari_status, ke_status, keterangan, dicatat_oleh, terjadi_pada)
+             VALUES (?, ?, ?, ?, ?, ?, NOW())'
+        );
+        $stmt->execute([$layananId, $jenis, $dariStatus, $keStatus, $keterangan, $oleh]);
+    }
+
+    /**
+     * Menyimpan baris relasi obat, tindakan, dan gejala untuk sebuah catatan.
      *
      * @param array<string,mixed> $bersih
      */
@@ -717,6 +1069,16 @@ final class Layanan
 
             foreach ($bersih['tindakan'] as $tindakanId) {
                 $stmt->execute([$layananId, $tindakanId]);
+            }
+        }
+
+        if (($bersih['gejala'] ?? []) !== []) {
+            $stmt = $pdo->prepare(
+                'INSERT INTO layanan_gejala (layanan_id, gejala_id) VALUES (?, ?)'
+            );
+
+            foreach ($bersih['gejala'] as $gejalaId) {
+                $stmt->execute([$layananId, (int) $gejalaId]);
             }
         }
     }

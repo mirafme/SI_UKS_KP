@@ -107,12 +107,15 @@ final class Siswa
      */
     public static function riwayat(int $siswaId): array
     {
-        $stmt = Database::pdo()->prepare(
+        $pdo  = Database::pdo();
+        $stmt = $pdo->prepare(
             'SELECT l.id, l.tanggal_layanan, l.keluhan, l.suhu, l.status,
+                    l.hasil_akhir, l.selesai_pada,
                     l.keterangan_tindak_lanjut, l.void, l.alasan_void,
                     l.created_at, l.dicatat_oleh AS pencatat_id,
                     p.nama AS dicatat_oleh,
                     q.nama AS diubah_oleh,
+                    r.nama AS ditutup_oleh,
                     k.nama AS kategori,
                     (SELECT GROUP_CONCAT(o.nama ORDER BY o.nama SEPARATOR ", ")
                        FROM layanan_obat lo
@@ -121,17 +124,52 @@ final class Siswa
                     (SELECT GROUP_CONCAT(t.nama ORDER BY t.nama SEPARATOR ", ")
                        FROM layanan_tindakan lt
                        JOIN tindakan t ON t.id = lt.tindakan_id
-                      WHERE lt.layanan_id = l.id) AS tindakan
+                      WHERE lt.layanan_id = l.id) AS tindakan,
+                    (SELECT GROUP_CONCAT(g.nama ORDER BY g.nama SEPARATOR ", ")
+                       FROM layanan_gejala lg
+                       JOIN gejala g ON g.id = lg.gejala_id
+                      WHERE lg.layanan_id = l.id) AS gejala
                FROM layanan l
                JOIN pengguna p ON p.id = l.dicatat_oleh
           LEFT JOIN pengguna q ON q.id = l.diubah_oleh
+          LEFT JOIN pengguna r ON r.id = l.ditutup_oleh
           LEFT JOIN kategori_keluhan k ON k.id = l.kategori_keluhan_id
               WHERE l.siswa_id = ?
               ORDER BY l.tanggal_layanan DESC, l.created_at DESC, l.id DESC'
         );
         $stmt->execute([$siswaId]);
 
-        return $stmt->fetchAll();
+        $baris = $stmt->fetchAll();
+
+        if ($baris === []) {
+            return [];
+        }
+
+        // Peristiwa diambil sekali untuk semua baris, bukan satu kueri per
+        // baris, supaya riwayat tetap ringan saat catatannya banyak.
+        $ids  = array_map(static fn (array $r): int => (int) $r['id'], $baris);
+        $tanda = implode(',', array_fill(0, count($ids), '?'));
+        $stmtPeristiwa = $pdo->prepare(
+            "SELECT p.layanan_id, p.jenis, p.dari_status, p.ke_status,
+                    p.keterangan, p.terjadi_pada, u.nama AS oleh
+               FROM layanan_peristiwa p
+               JOIN pengguna u ON u.id = p.dicatat_oleh
+              WHERE p.layanan_id IN ({$tanda})
+              ORDER BY p.terjadi_pada ASC, p.id ASC"
+        );
+        $stmtPeristiwa->execute($ids);
+
+        $peristiwa = [];
+        foreach ($stmtPeristiwa->fetchAll() as $p) {
+            $peristiwa[(int) $p['layanan_id']][] = $p;
+        }
+
+        foreach ($baris as &$r) {
+            $r['peristiwa'] = $peristiwa[(int) $r['id']] ?? [];
+        }
+        unset($r);
+
+        return $baris;
     }
 
     /**

@@ -67,7 +67,8 @@ final class DemoSeed
             array_map('strval', array_keys($ref['kategori'])),
             array_map('strval', array_keys($ref['tindakan'])),
             array_map('strval', array_keys($ref['obat'])),
-            $ref['tindakanWajib']
+            $ref['tindakanWajib'],
+            array_map('strval', array_keys($ref['gejala']))
         );
     }
 
@@ -95,6 +96,8 @@ final class DemoSeed
 
         $tanda = implode(',', array_fill(0, count($ids), '?'));
 
+        $pdo->prepare("DELETE FROM `layanan_gejala`   WHERE `layanan_id` IN ({$tanda})")->execute($ids);
+        $pdo->prepare("DELETE FROM `layanan_peristiwa` WHERE `layanan_id` IN ({$tanda})")->execute($ids);
         $pdo->prepare("DELETE FROM `layanan_obat`    WHERE `layanan_id` IN ({$tanda})")->execute($ids);
         $pdo->prepare("DELETE FROM `layanan_tindakan` WHERE `layanan_id` IN ({$tanda})")->execute($ids);
         $pdo->prepare("DELETE FROM `layanan`          WHERE `id`         IN ({$tanda})")->execute($ids);
@@ -119,17 +122,20 @@ final class DemoSeed
     /**
      * Bersihkan lalu isi ulang data contoh.
      *
-     * @return array{dihapus:int,layanan:int,tindakan:int,obat:int,void:int,dilewati:list<string>}
+     * @return array{dihapus:int,layanan:int,tindakan:int,obat:int,gejala:int,peristiwa:int,ditutup:int,void:int,dilewati:list<string>}
      */
     public static function jalankan(PDO $pdo, bool $dryRun = false, bool $izinkanDataLain = false): array
     {
         $hasil = [
-            'dihapus'  => 0,
-            'layanan'  => 0,
-            'tindakan' => 0,
-            'obat'     => 0,
-            'void'     => 0,
-            'dilewati' => [],
+            'dihapus'   => 0,
+            'layanan'   => 0,
+            'tindakan'  => 0,
+            'obat'      => 0,
+            'gejala'    => 0,
+            'peristiwa' => 0,
+            'ditutup'   => 0,
+            'void'      => 0,
+            'dilewati'  => [],
         ];
 
         if ($dryRun) {
@@ -140,11 +146,17 @@ final class DemoSeed
                 if (($baris['void'] ?? false) === true) {
                     $hasil['void']++;
                 }
+                if (($baris['hasil_akhir'] ?? null) !== null) {
+                    $hasil['ditutup']++;
+                }
                 foreach ((array) $baris['tindakan'] as $_) {
                     $hasil['tindakan']++;
                 }
                 foreach ((array) $baris['obat'] as $_) {
                     $hasil['obat']++;
+                }
+                foreach ((array) $baris['gejala'] as $_) {
+                    $hasil['gejala']++;
                 }
             }
 
@@ -168,22 +180,32 @@ final class DemoSeed
                 array_map('strval', array_keys($ref['kategori'])),
                 array_map('strval', array_keys($ref['tindakan'])),
                 array_map('strval', array_keys($ref['obat'])),
-                $ref['tindakanWajib']
+                $ref['tindakanWajib'],
+                array_map('strval', array_keys($ref['gejala']))
             );
 
             $insLayanan = $pdo->prepare(
                 'INSERT INTO `layanan`
                    (`siswa_id`, `tanggal_layanan`, `kelas_saat_itu`, `keluhan`,
                     `kategori_keluhan_id`, `suhu`, `status`, `keterangan_tindak_lanjut`,
+                    `hasil_akhir`, `selesai_pada`, `ditutup_oleh`,
                     `dicatat_oleh`, `created_at`, `updated_at`,
                     `void`, `alasan_void`, `void_oleh`, `void_pada`)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $insTindakan = $pdo->prepare(
                 'INSERT INTO `layanan_tindakan` (`layanan_id`, `tindakan_id`) VALUES (?, ?)'
             );
             $insObat = $pdo->prepare(
                 'INSERT INTO `layanan_obat` (`layanan_id`, `obat_id`, `dosis`) VALUES (?, ?, ?)'
+            );
+            $insGejala = $pdo->prepare(
+                'INSERT INTO `layanan_gejala` (`layanan_id`, `gejala_id`) VALUES (?, ?)'
+            );
+            $insPeristiwa = $pdo->prepare(
+                'INSERT INTO `layanan_peristiwa`
+                    (`layanan_id`, `jenis`, `dari_status`, `ke_status`, `keterangan`, `dicatat_oleh`, `terjadi_pada`)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)'
             );
             $insCatat = $pdo->prepare(
                 'INSERT INTO `' . self::TABEL . '` (`layanan_id`) VALUES (?)'
@@ -211,6 +233,19 @@ final class DemoSeed
                     $voidPada = date('Y-m-d H:i:s', strtotime($waktu . ' +' . (2 + (int) $baris['void_jam']) . ' hours'));
                 }
 
+                $selesaiPada = null;
+                if (($baris['hasil_akhir'] ?? null) !== null) {
+                    $selesaiPada = date(
+                        'Y-m-d H:i:s',
+                        strtotime($waktu . ' +' . (int) $baris['selesai_jam'] . ' hours')
+                    );
+                }
+
+                $statusDiubahPada = null;
+                if (($baris['status_diubah'] ?? false) === true) {
+                    $statusDiubahPada = date('Y-m-d H:i:s', strtotime($waktu . ' +1 hour'));
+                }
+
                 $insLayanan->execute([
                     $ref['siswa'][$nisn]['id'],
                     $tanggal,
@@ -220,6 +255,9 @@ final class DemoSeed
                     $baris['suhu'] === null ? null : (float) $baris['suhu'],
                     (string) $baris['status'],
                     (string) $baris['keterangan'],
+                    $baris['hasil_akhir'] ?? null,
+                    $selesaiPada,
+                    $selesaiPada !== null ? $ref['petugas'] : null,
                     $ref['petugas'],
                     $waktu,
                     $waktu,
@@ -235,6 +273,63 @@ final class DemoSeed
 
                 if ($void) {
                     $hasil['void']++;
+                }
+
+                if ($selesaiPada !== null) {
+                    $hasil['ditutup']++;
+                }
+
+                // Timeline kasus selalu dimulai dari "dibuat", lalu peristiwa
+                // lain mengikuti waktunya masing-masing.
+                $insPeristiwa->execute([
+                    $layananId, 'dibuat', null, (string) $baris['status'], null, $ref['petugas'], $waktu,
+                ]);
+                $hasil['peristiwa']++;
+
+                if ($statusDiubahPada !== null) {
+                    $insPeristiwa->execute([
+                        $layananId,
+                        'status_diubah',
+                        'di_uks',
+                        (string) $baris['status'],
+                        'Status tindak lanjut diperbarui',
+                        $ref['petugas'],
+                        $statusDiubahPada,
+                    ]);
+                    $hasil['peristiwa']++;
+                }
+
+                if ($selesaiPada !== null) {
+                    $insPeristiwa->execute([
+                        $layananId,
+                        'selesai',
+                        (string) $baris['status'],
+                        (string) $baris['status'],
+                        'Hasil akhir: ' . (string) $baris['hasil_akhir'],
+                        $ref['petugas'],
+                        $selesaiPada,
+                    ]);
+                    $hasil['peristiwa']++;
+                }
+
+                if ($void) {
+                    $insPeristiwa->execute([
+                        $layananId,
+                        'dibatalkan',
+                        (string) $baris['status'],
+                        null,
+                        (string) $baris['alasan_void'],
+                        $ref['kepala'],
+                        $voidPada,
+                    ]);
+                    $hasil['peristiwa']++;
+                }
+
+                foreach ((array) $baris['gejala'] as $nama) {
+                    if (isset($ref['gejala'][$nama])) {
+                        $insGejala->execute([$layananId, $ref['gejala'][$nama]]);
+                        $hasil['gejala']++;
+                    }
                 }
 
                 foreach ((array) $baris['tindakan'] as $nama) {
@@ -301,12 +396,15 @@ final class DemoSeed
      *     obat:array<string,int>,
      *     dosis:array<string,string>,
      *     kategori:array<string,int>,
+     *     gejala:array<string,int>,
      *     petugas:int,
      *     kepala:int
      * }
      */
     private static function siapkanAcuan(PDO $pdo): array
     {
+        self::pastikanTabelFase2($pdo);
+
         $siswa = [];
         foreach ($pdo->query('SELECT `id`, `nisn`, `kelas` FROM `siswa` WHERE `nisn` IS NOT NULL AND `status` = \'aktif\'')->fetchAll() as $row) {
             $siswa[(string) $row['nisn']] = [
@@ -336,6 +434,11 @@ final class DemoSeed
             $kategori[(string) $row['nama']] = (int) $row['id'];
         }
 
+        $gejala = [];
+        foreach ($pdo->query('SELECT `id`, `nama` FROM `gejala` WHERE `aktif` = 1')->fetchAll() as $row) {
+            $gejala[(string) $row['nama']] = (int) $row['id'];
+        }
+
         $petugas = (int) $pdo->query("SELECT `id` FROM `pengguna` WHERE `username` = 'petugas'")->fetchColumn();
         $kepala  = (int) $pdo->query("SELECT `id` FROM `pengguna` WHERE `username` IN ('kepala', 'admin') ORDER BY `id` LIMIT 1")->fetchColumn();
 
@@ -362,9 +465,30 @@ final class DemoSeed
             'obat'          => $obat,
             'dosis'         => $dosis,
             'kategori'      => $kategori,
+            'gejala'        => $gejala,
             'petugas'       => $petugas,
             'kepala'        => $kepala,
         ];
+    }
+
+    /**
+     * Memastikan tabel Fase 2 sudah ada sebelum data demo ditulis.
+     *
+     * Pesan galatnya sengaja menyebut berkas migrasi supaya operator tahu
+     * langkah berikutnya, bukan hanya melihat galat SQL mentah.
+     */
+    private static function pastikanTabelFase2(PDO $pdo): void
+    {
+        foreach (['gejala', 'layanan_gejala', 'layanan_peristiwa'] as $tabel) {
+            $stmt = $pdo->query("SHOW TABLES LIKE '{$tabel}'");
+
+            if ($stmt === false || $stmt->fetchColumn() === false) {
+                throw new RuntimeException(
+                    'Tabel ' . $tabel . ' belum ada. Jalankan migrasi '
+                    . 'sql/migrasi/003-siklus-kasus-gejala.sql lebih dulu.'
+                );
+            }
+        }
     }
 
     /**
@@ -375,6 +499,7 @@ final class DemoSeed
      * @param list<string> $tindakanTersedia
      * @param list<string> $obatTersedia
      * @param array<string,bool> $tindakanWajib
+     * @param list<string> $gejalaTersedia
      * @return list<array<string,mixed>>
      */
     private static function bangunEntri(
@@ -382,7 +507,8 @@ final class DemoSeed
         array $kategoriTersedia,
         array $tindakanTersedia,
         array $obatTersedia,
-        array $tindakanWajib
+        array $tindakanWajib,
+        array $gejalaTersedia
     ): array {
         if ($siswa === []) {
             return [];
@@ -459,7 +585,8 @@ final class DemoSeed
                     $profil,
                     $tindakanTersedia,
                     $obatTersedia,
-                    $tindakanWajib
+                    $tindakanWajib,
+                    $gejalaTersedia
                 );
             }
         }
@@ -472,6 +599,7 @@ final class DemoSeed
      *
      * @param list<array<string,mixed>> $profil
      * @param array<string,bool> $tindakanWajib
+     * @param list<string> $gejalaTersedia
      * @return array<string,mixed>
      */
     private static function buatEntri(
@@ -481,7 +609,8 @@ final class DemoSeed
         array $profil,
         array $tindakanTersedia,
         array $obatTersedia,
-        array $tindakanWajib
+        array $tindakanWajib,
+        array $gejalaTersedia
     ): array {
         $bobot = [];
         foreach ($profil as $p) {
@@ -576,23 +705,116 @@ final class DemoSeed
 
         $void = self::acak() < 0.02;
 
+        $gejala = self::pilihGejala($kategori, $gejalaTersedia);
+
+        // Kasus hari ini dibiarkan terbuka supaya demo "kasus berjalan"
+        // tetap ada; kasus lama sebagian besar sudah ditutup.
+        $tutup = !$void && $hariLalu > 0 && self::acak() < 0.62;
+        $hasil = $tutup ? self::pilihHasil($status) : null;
+        $selesaiJam = $tutup ? self::acakInt(2, 48) : null;
+
+        // Sebagian kasus pernah berubah status sebelum ditutup. Kejadiannya
+        // selalu setelah dibuat, jadi status tidak "berubah" di masa lalu.
+        $statusDiubah = !$void && $status !== 'di_uks' && self::acak() < 0.20;
+
         return [
-            'hari_lalu'    => $hariLalu,
-            'nisn'         => $nisn,
-            'jam'          => $jam,
-            'keluhan'      => self::pilihKeluhan($p),
-            'kategori'     => $kategori,
-            'suhu'         => $suhu,
-            'status'       => $status,
-            'keterangan'   => self::keterangan($status, $p),
-            'tindakan'     => array_values(array_unique($tindakan)),
-            'obat'         => array_values(array_unique($obat)),
-            'void'         => $void,
-            'void_jam'     => self::acakInt(1, 30),
-            'alasan_void'  => $void
+            'hari_lalu'     => $hariLalu,
+            'nisn'          => $nisn,
+            'jam'           => $jam,
+            'keluhan'       => self::pilihKeluhan($p),
+            'kategori'      => $kategori,
+            'suhu'          => $suhu,
+            'status'        => $status,
+            'keterangan'    => self::keterangan($status, $p),
+            'tindakan'      => array_values(array_unique($tindakan)),
+            'obat'          => array_values(array_unique($obat)),
+            'gejala'        => $gejala,
+            'hasil_akhir'   => $hasil,
+            'selesai_jam'   => $selesaiJam,
+            'status_diubah' => $statusDiubah,
+            'void'          => $void,
+            'void_jam'      => self::acakInt(1, 30),
+            'alasan_void'   => $void
                 ? ['Duplikat entri', 'Salah pilih siswa', 'Catatan uji dibatalkan'][self::acakInt(0, 2)]
                 : null,
         ];
+    }
+
+    /**
+     * Gejala yang masuk akal untuk tiap kategori.
+     *
+     * Semua nama harus ada di master gejala. Nama yang tidak tersedia
+     * otomatis dilewati saat penyisipan.
+     *
+     * @return array<string,list<string>>
+     */
+    private static function petaGejala(): array
+    {
+        return [
+            'Demam'                   => ['Demam', 'Lemas', 'Sakit kepala'],
+            'Batuk / pilek'           => ['Batuk', 'Pilek', 'Sakit tenggorokan'],
+            'Sakit tenggorokan'       => ['Sakit tenggorokan', 'Demam'],
+            'Sakit kepala / pusing'   => ['Sakit kepala', 'Pusing', 'Mual'],
+            'Nyeri perut / maag'      => ['Nyeri perut', 'Kembung', 'Mual'],
+            'Mual / muntah'           => ['Mual', 'Muntah', 'Pusing'],
+            'Diare'                   => ['Diare', 'Nyeri perut', 'Lemas'],
+            'Luka / lecet / benturan' => ['Luka', 'Bengkak', 'Nyeri otot'],
+            'Terkilir / nyeri otot'   => ['Nyeri otot', 'Bengkak'],
+            'Lemas / pingsan'         => ['Lemas', 'Pusing'],
+            'Sesak napas'             => ['Sesak napas', 'Batuk'],
+            'Ruam / gatal kulit'      => ['Ruam', 'Gatal'],
+            'Alergi'                  => ['Gatal', 'Ruam'],
+            'Sakit mata / telinga'    => ['Sakit mata', 'Sakit telinga'],
+            'Sakit gigi / mulut'      => ['Sakit gigi'],
+            'Lain-lain'               => ['Demam', 'Lemas', 'Sakit kepala'],
+        ];
+    }
+
+    /**
+     * Satu sampai dua gejala untuk sebuah kunjungan.
+     *
+     * @param list<string> $tersedia
+     * @return list<string>
+     */
+    private static function pilihGejala(string $kategori, array $tersedia): array
+    {
+        $kandidat = self::petaGejala()[$kategori] ?? [];
+        $kandidat = array_values(array_filter(
+            $kandidat,
+            static fn (string $nama): bool => in_array($nama, $tersedia, true)
+        ));
+
+        if ($kandidat === []) {
+            return [];
+        }
+
+        $hasil  = [];
+        $jumlah = (self::acak() < 0.35 && count($kandidat) > 1) ? 2 : 1;
+
+        for ($i = 0; $i < $jumlah; $i++) {
+            $pilih    = self::acakInt(0, count($kandidat) - 1);
+            $hasil[]  = $kandidat[$pilih];
+
+            array_splice($kandidat, $pilih, 1);
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Hasil akhir penutupan, sedikit bervariasi dari status tindak lanjut.
+     */
+    private static function pilihHasil(string $status): string
+    {
+        $bobot = match ($status) {
+            'dirujuk'  => ['dirujuk' => 82, 'membaik' => 10, 'lainnya' => 8],
+            'di_kamar' => ['membaik' => 68, 'tuntas' => 27, 'lainnya' => 5],
+            default    => ['tuntas' => 84, 'membaik' => 13, 'lainnya' => 3],
+        };
+
+        $nama = array_keys($bobot);
+
+        return (string) $nama[self::pilihBobot(array_map('floatval', array_values($bobot)))];
     }
 
     /**

@@ -22,6 +22,30 @@ INSERT INTO `tindakan` (`nama`, `wajib_obat`) VALUES
   ('Obat', 1);
 INSERT INTO `obat` (`nama`, `dosis`) VALUES ('Paracetamol', '500 mg'), ('Antasida', '1 tablet');
 
+-- Gejala terstruktur (opsional, boleh lebih dari satu per kunjungan).
+INSERT INTO `gejala` (`nama`) VALUES
+  ('Demam'),
+  ('Batuk'),
+  ('Pilek'),
+  ('Sakit tenggorokan'),
+  ('Sesak napas'),
+  ('Sakit kepala'),
+  ('Pusing'),
+  ('Mual'),
+  ('Muntah'),
+  ('Diare'),
+  ('Nyeri perut'),
+  ('Kembung'),
+  ('Ruam'),
+  ('Gatal'),
+  ('Luka'),
+  ('Bengkak'),
+  ('Nyeri otot'),
+  ('Lemas'),
+  ('Sakit mata'),
+  ('Sakit telinga'),
+  ('Sakit gigi');
+
 -- Kategori keluhan (keluhan utama) - kunci untuk analisis trend.
 -- Sengaja dibatasi supaya setiap kategori cukup sering terpakai; kategori
 -- yang terlalu banyak membuat analisis kembali berserakan.

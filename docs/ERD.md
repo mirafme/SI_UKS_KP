@@ -12,13 +12,21 @@ Nama tabel dan kolom di sini **harus sama** dengan `sql/schema.sql`.
 | `pengguna` → `layanan` (`dicatat_oleh`) | 1 : N | Petugas yang mencatat layanan |
 | `pengguna` → `layanan` (`diubah_oleh`) | 1 : N | Petugas yang terakhir mengubah catatan |
 | `pengguna` → `layanan` (`void_oleh`) | 1 : N | Kepala UKS yang membatalkan catatan |
+| `pengguna` → `layanan` (`ditutup_oleh`) | 1 : N | Pengguna yang menutup kasus |
 | `kategori_keluhan` → `layanan` | 1 : N | Kategori wajib untuk catatan baru/perbaikan; data lama boleh `NULL` |
 | `layanan` ↔ `tindakan` | N : N | Lewat tabel `layanan_tindakan` |
 | `layanan` ↔ `obat` | N : N | Lewat tabel `layanan_obat` (menyimpan `dosis`) |
+| `layanan` ↔ `gejala` | N : N | Lewat tabel `layanan_gejala` (opsional, boleh lebih dari satu) |
+| `layanan` → `layanan_peristiwa` | 1 : N | Jejak append-only: dibuat, status diubah, ditutup, dibuka kembali, dibatalkan |
+| `pengguna` → `layanan_peristiwa` | 1 : N | Pengguna yang menulis peristiwa |
 
 Semua foreign key memakai `ON DELETE RESTRICT`. `siswa.nisn` `UNIQUE` tetapi boleh `NULL` (untuk hasil entri cepat yang belum terverifikasi).
 
 `layanan.kategori_keluhan_id` **tunggal**, bukan relasi banyak-ke-banyak. Satu kunjungan punya satu keluhan utama, supaya saat direkap satu kunjungan tidak terhitung dua kali. Teks asli keluhan tetap disimpan di `layanan.keluhan`; kategori hanya menambah kunci pengelompokan agar "Sakit perut", "Nyeri perut", dan "Mual" bisa dihitung sebagai satu kelompok.
+
+**Gejala terstruktur** ditambahkan sebagai relasi banyak-ke-banyak yang **opsional**: satu kunjungan boleh punya nol sampai banyak gejala, sedangkan kategori tetap tunggal. Ini memberi data mentah yang lebih kaya tanpa mengubah arti `kategori_keluhan_id`.
+
+**Siklus kasus** disimpan pada `layanan` (`hasil_akhir`, `selesai_pada`, `ditutup_oleh`) dan `layanan_peristiwa`. Menutup kasus **tidak** mengubah `status` maupun `tanggal_layanan`; `status` tetap berarti tindak lanjut saat layanan dicatat. `hasil_akhir` bukan diagnosis. Peristiwa ditulis otomatis oleh aplikasi dan tidak pernah diubah/dihapus (append-only); data lama tidak di-backfill, timeline-nya dibentuk virtual dari `layanan.created_at`.
 
 ## 2. Mermaid — tampil langsung di Markdown
 
@@ -27,12 +35,17 @@ Diagram di bawah ini dirender otomatis di editor yang mendukung Mermaid (mis. VS
 ```mermaid
 erDiagram
     PENGGUNA ||--o{ LAYANAN : "mencatat / mengubah / membatalkan"
+    PENGGUNA |o--o{ LAYANAN : "menutup kasus"
     SISWA    ||--o{ LAYANAN : "memiliki"
     LAYANAN  ||--o{ LAYANAN_TINDAKAN : "mencakup"
     TINDAKAN ||--o{ LAYANAN_TINDAKAN : "dipakai"
     LAYANAN  ||--o{ LAYANAN_OBAT : "memberi"
     OBAT     ||--o{ LAYANAN_OBAT : "diberikan"
     KATEGORI_KELUHAN |o--o{ LAYANAN : "mengelompokkan"
+    LAYANAN  ||--o{ LAYANAN_GEJALA : "memiliki"
+    GEJALA   ||--o{ LAYANAN_GEJALA : "dipakai"
+    LAYANAN  ||--o{ LAYANAN_PERISTIWA : "mencatat peristiwa"
+    PENGGUNA ||--o{ LAYANAN_PERISTIWA : "menulis"
 
     PENGGUNA {
         int      id PK
@@ -65,8 +78,11 @@ erDiagram
         text     keluhan "NULL, teks asli"
         int      kategori_keluhan_id FK "wajib pada catatan baru/perbaikan; NULL untuk data lama"
         decimal  suhu "wajib 34.0–42.0 pada catatan baru/perbaikan; NULL untuk data lama"
-        enum     status "di_uks | di_kamar | dirujuk"
+        enum     status "di_uks | di_kamar | dirujuk; tindak lanjut saat dicatat"
         text     keterangan_tindak_lanjut "NULL"
+        enum     hasil_akhir "tuntas | membaik | dirujuk | lainnya; NULL bila belum ditutup"
+        datetime selesai_pada "NULL bila kasus masih terbuka"
+        int      ditutup_oleh FK "NULL bila belum ditutup"
         int      dicatat_oleh FK
         int      diubah_oleh FK "NULL"
         tinyint  void "1 = dibatalkan, bukan dihapus"
@@ -112,6 +128,30 @@ erDiagram
         int     obat_id PK, FK
         varchar dosis "NULL, boleh beda untuk layanan ini"
     }
+
+    GEJALA {
+        int      id PK
+        varchar  nama UK
+        tinyint  aktif
+        datetime created_at
+    }
+
+    LAYANAN_GEJALA {
+        int layanan_id PK, FK
+        int gejala_id PK, FK
+    }
+
+    LAYANAN_PERISTIWA {
+        bigint   id PK
+        int      layanan_id FK
+        enum     jenis "dibuat | status_diubah | selesai | dibuka_kembali | dibatalkan"
+        enum     dari_status "NULL bila tidak relevan"
+        enum     ke_status "NULL bila tidak relevan"
+        varchar  keterangan "NULL"
+        int      dicatat_oleh FK
+        datetime terjadi_pada
+        datetime created_at
+    }
 ```
 
 ## 3. DBML — untuk dbdiagram.io (paling cepat jadi diagram cantik)
@@ -150,8 +190,11 @@ Table layanan {
   keluhan                   text     [null, note: 'teks asli apa adanya']
   kategori_keluhan_id       int      [ref: > kategori_keluhan.id, null, note: 'wajib pada catatan baru/perbaikan; nullable untuk data lama']
   suhu                      decimal  [null, note: '34.0–42.0 °C wajib pada catatan baru/perbaikan; nullable untuk data lama']
-  status                    varchar  [note: 'di_uks | di_kamar | dirujuk', default: 'di_uks']
+  status                    varchar  [note: 'di_uks | di_kamar | dirujuk; tindak lanjut saat dicatat', default: 'di_uks']
   keterangan_tindak_lanjut  text     [null]
+  hasil_akhir               varchar  [null, note: 'tuntas | membaik | dirujuk | lainnya; NULL bila kasus belum ditutup']
+  selesai_pada              datetime [null, note: 'NULL bila kasus masih terbuka']
+  ditutup_oleh              int      [ref: > pengguna.id, null, note: 'NULL bila belum ditutup']
   dicatat_oleh              int      [ref: > pengguna.id]
   diubah_oleh               int      [ref: > pengguna.id, null]
   void                      tinyint  [default: 0, note: '1 = dibatalkan, bukan dihapus']
@@ -199,6 +242,35 @@ Table kategori_keluhan {
   aktif            tinyint  [default: 1]
   created_at       datetime
 }
+
+Table gejala {
+  id         int      [pk, increment]
+  nama       varchar  [unique]
+  aktif      tinyint  [default: 1, note: '0 = tidak dipakai untuk catatan baru, tetap tampil pada riwayat lama']
+  created_at datetime
+}
+
+Table layanan_gejala {
+  layanan_id int [ref: > layanan.id]
+  gejala_id  int [ref: > gejala.id]
+  indexes { (layanan_id, gejala_id) [pk] }
+}
+
+Table layanan_peristiwa {
+  id            bigint   [pk, increment]
+  layanan_id    int      [ref: > layanan.id]
+  jenis         varchar  [note: 'dibuat | status_diubah | selesai | dibuka_kembali | dibatalkan']
+  dari_status   varchar  [null, note: 'di_uks | di_kamar | dirujuk']
+  ke_status     varchar  [null, note: 'di_uks | di_kamar | dirujuk']
+  keterangan    varchar  [null]
+  dicatat_oleh  int      [ref: > pengguna.id]
+  terjadi_pada  datetime
+  created_at    datetime
+  indexes {
+    (layanan_id, terjadi_pada) [name: 'idx_peristiwa_layanan']
+    (jenis) [name: 'idx_peristiwa_jenis']
+  }
+}
 ```
 
 ## 4. MySQL Workbench — EER Diagram dari database sungguhan
@@ -224,6 +296,9 @@ Cara paling otentik untuk laporan KP (diagram dibuat dari database yang benar-be
 - Kategori yang tidak dipakai lagi **dinonaktifkan** lewat kolom `aktif`, tidak dihapus, karena `ON DELETE RESTRICT`.
 - `kategori_keluhan.kelompok` dan `kategori_keluhan.waspada_menular` ditambahkan lewat migrasi `002`. `kelompok` boleh `NULL` hanya untuk baris yang belum sempat dirapikan; migrasi mengisi kategori yang sudah ada dan aplikasi selalu mengisi nilai untuk kategori baru. `waspada_menular` adalah penanda pemantauan, bukan diagnosis. Artinya ada di `docs/PEDOMAN-KATEGORI-KELUHAN.md`.
 - `tindakan.wajib_obat` menggantikan deteksi nama tindakan `Obat`. Bila bernilai `1`, memilih tindakan itu di form layanan mewajibkan minimal satu obat; dosis tetap opsional.
+- Penutupan kasus (`hasil_akhir`, `selesai_pada`, `ditutup_oleh`), tabel `layanan_peristiwa`, master `gejala`, dan relasi `layanan_gejala` ditambahkan lewat migrasi `003`. Migrasi tidak mengubah satu baris `layanan` pun: semua kolom baru nullable, dan data lama tidak di-backfill. Timeline data lama dibentuk virtual dari `layanan.created_at`.
+- `hasil_akhir` **bukan diagnosis**. Artinya: `tuntas` = tertangani dan kembali beraktivitas, `membaik` = keluhan berkurang dan masih dipantau, `dirujuk` = diteruskan ke fasilitas/pihak lain, `lainnya` = penutupan lain. Menutup kasus tidak mengubah `status` maupun `tanggal_layanan`.
+- `layanan_peristiwa` bersifat **append-only**: aplikasi hanya menambah baris, tidak pernah mengubah atau menghapusnya. Peristiwa ditulis otomatis, tanpa input manual dari petugas.
 - `kelas_saat_itu` pada `layanan` adalah salinan kelas siswa **pada saat layanan dicatat**, sengaja diduplikasi dari `siswa.kelas`. Tanpanya, rekap "kunjungan per kelas" akan menampilkan kelas terkini dan jadi salah begitu ada kenaikan kelas. Baris lama diisi ulang satu kali lewat migrasi; baris baru diisi otomatis saat menyimpan dan **tidak pernah** diubah saat catatan diperbaiki, karena nilainya harus tetap menggambarkan keadaan saat layanan terjadi.
 
 ## 7. Rekomendasi

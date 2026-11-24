@@ -146,6 +146,20 @@ Setelah migrasi, semua akun lama ditandai wajib ganti sandi. Saat masuk
 berikutnya, setiap pengguna hanya bisa membuka halaman **Akun** sampai kata
 sandinya diganti. Ini disengaja karena sandi `uks12345` tertulis di repo.
 
+**Rilis Fase 2 (siklus kasus dan gejala terstruktur).** Rilis ini menambah
+kolom `layanan.hasil_akhir`, `layanan.selesai_pada`, `layanan.ditutup_oleh`,
+tabel `layanan_peristiwa`, master `gejala`, dan relasi `layanan_gejala`.
+Cadangkan basis data (bagian C), lalu jalankan **hanya** migrasi `003`:
+
+```sh
+"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\003-siklus-kasus-gejala.sql
+```
+
+Migrasi ini idempoten, tidak mengubah baris `layanan`, dan tidak mengisi data
+lama. Setelah itu jalankan sekali lagi untuk membuktikan tidak ada galat dan
+tidak ada data ganda. Angka Dashboard/Laporan/Analitik harus tetap sama
+sebelum dan sesudah migrasi.
+
 ---
 
 ## C. Mencadangkan data dan menguji restore (lakukan berkala)
@@ -221,7 +235,11 @@ MySQL. Jika suatu saat pindah ke MySQL, tulis ulang migrasinya.
 **Rollback.** Setiap berkas migrasi menuliskan perintah rollback di komentar
 kepalanya. Rollback migrasi `002` **tidak** boleh menghapus kategori baru bila
 sudah dipakai `layanan` (FK `ON DELETE RESTRICT`); dalam keadaan itu,
-nonaktifkan saja kategorinya. Selalu cadangkan dulu sebelum rollback.
+nonaktifkan saja kategorinya. Rollback migrasi `003` menghapus tabel
+`layanan_gejala`, `layanan_peristiwa`, dan `gejala` serta kolom penutupan pada
+`layanan`; seluruh isi peristiwa, gejala, dan penutupan ikut hilang. Cadangkan
+dan pikirkan ulang sebelum menjalankannya. Selalu cadangkan dulu sebelum
+rollback.
 
 ---
 

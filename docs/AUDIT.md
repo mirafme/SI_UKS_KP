@@ -265,7 +265,7 @@ Ditemukan pada pemeriksaan susulan khusus halaman Verifikasi, memakai skill `red
 
 Ditemukan dari pengaduan langsung: sebagai petugas, Anda bingung apa yang dimaksud panel itu dan informasi apa yang harusnya diambil darinya.
 
-**Bukti.** Panel menampilkan siswa berstatus Di UKS atau Di kamar hari ini, dengan keterangan "Yang dirujuk sudah selesai di UKS". Tetapi `layanan.status` adalah **hasil sekali catat** ketika layanan dibuat. Aplikasi tidak memiliki aksi "selesai" atau "pulang" di mana pun, jadi:
+**Bukti.** Panel menampilkan siswa berstatus Di UKS atau Di kamar hari ini, dengan keterangan "Yang dirujuk sudah selesai di UKS". Tetapi `layanan.status` adalah **hasil sekali catat** ketika layanan dibuat. Pada saat audit, aplikasi tidak memiliki aksi "selesai" atau "pulang" di mana pun, jadi:
 
 - Tidak seorang pun siswa pernah dicentang selesai dari panel ini.
 - Panelnya sendiri menghilang sendiri begitu tanggal layanan berganti, walau statusnya masih "Di UKS". Daftarnya dikosongkan oleh perubahan tanggal, bukan oleh penyelesaian.
@@ -275,7 +275,7 @@ Ditemukan dari pengaduan langsung: sebagai petugas, Anda bingung apa yang dimaks
 
 **Tindakan.** Panel **dihapus dan diganti** dengan "Keluhan Terbanyak", diatur di keputusan PRD no. 29. Penggantinya tidak membuang informasi apa pun, karena isi panel lama sudah tercakup oleh kartu KPI "Di kamar - hari ini" dan "Dirujuk - hari ini" serta tabel "Layanan Terbaru" yang menampilkan status tiap kunjungan.
 
-Papan "siapa yang masih di UKS sekarang" yang sungguhan hanya bisa dibuat dengan menambah aksi **Pulangkan/Selesai** (mis. kolom `selesai_pada` atau status keempat). Ini ditolak untuk sekarang, bukan ditunda, karena berarti perubahan skema - dan kebutuhan yang ada sudah tercakup.
+Papan "siapa yang masih di UKS sekarang" yang sungguhan menuntut aksi **Pulangkan/Selesai**. Awalnya itu ditolak karena berarti perubahan skema. **Fase 2 (keputusan PRD no. 38) sudah menambahkan aksi tutup kasus** (`hasil_akhir`, `selesai_pada`, `ditutup_oleh`) dan jejak `layanan_peristiwa`, sehingga datanya kini tersedia. Meski begitu, papan kasus terbuka di Dashboard **tetap ditunda** sebagai keputusan produk; yang ada sekarang adalah aksi tutup/buka kasus dan timeline di halaman detail siswa, sedangkan panel "Keluhan Terbanyak" tetap menjadi isi Dashboard.
 
 **Terverifikasi.** Lihat bagian 11.
 
@@ -439,7 +439,7 @@ Berkas yang disentuh:
 
 Tidak ada perubahan skema basis data.
 
-**Kenapa panel lama benar-benar bermasalah.** `layanan.status` adalah hasil sekali catat, dan tidak ada aksi "selesai" atau "pulang". Jadi panel itu tidak pernah bisa menjadi papan keadaan: daftarnya hilang karena tanggal berganti, bukan karena siswa pulang.
+**Kenapa panel lama benar-benar bermasalah.** `layanan.status` adalah hasil sekali catat, dan pada saat audit tidak ada aksi "selesai" atau "pulang". Jadi panel itu tidak pernah bisa menjadi papan keadaan: daftarnya hilang karena tanggal berganti, bukan karena siswa pulang.
 
 **Kenapa memakai `Laporan::rekapKategori()`, bukan kueri baru.** Agar angka dashboard dan angka halaman Laporan berasal dari satu tempat. Uji di bawah membuktikan keduanya identik.
 

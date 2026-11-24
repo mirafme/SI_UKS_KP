@@ -8,12 +8,17 @@ erDiagram
     PENGGUNA ||--o{ LAYANAN : "dicatat_oleh"
     PENGGUNA |o--o{ LAYANAN : "diubah_oleh"
     PENGGUNA |o--o{ LAYANAN : "void_oleh"
+    PENGGUNA |o--o{ LAYANAN : "ditutup_oleh"
     SISWA ||--o{ LAYANAN : "memiliki"
     KATEGORI_KELUHAN |o--o{ LAYANAN : "mengelompokkan"
     LAYANAN ||--o{ LAYANAN_TINDAKAN : "mencakup"
     TINDAKAN ||--o{ LAYANAN_TINDAKAN : "dipakai"
     LAYANAN ||--o{ LAYANAN_OBAT : "memberi"
     OBAT ||--o{ LAYANAN_OBAT : "diberikan"
+    LAYANAN ||--o{ LAYANAN_GEJALA : "memiliki"
+    GEJALA ||--o{ LAYANAN_GEJALA : "dipakai"
+    LAYANAN ||--o{ LAYANAN_PERISTIWA : "mencatat peristiwa"
+    PENGGUNA ||--o{ LAYANAN_PERISTIWA : "menulis"
 
     PENGGUNA {
         int      id PK
@@ -48,6 +53,9 @@ erDiagram
         decimal  suhu "wajib 34.0-42.0 pada catatan baru; NULL untuk data lama"
         enum     status "di_uks | di_kamar | dirujuk"
         text     keterangan_tindak_lanjut "NULL"
+        enum     hasil_akhir "tuntas | membaik | dirujuk | lainnya; NULL bila belum ditutup"
+        datetime selesai_pada "NULL bila kasus masih terbuka"
+        int      ditutup_oleh FK "NULL bila belum ditutup"
         int      dicatat_oleh FK
         int      diubah_oleh FK "NULL"
         tinyint  void "1 = dibatalkan, bukan dihapus"
@@ -92,4 +100,28 @@ erDiagram
     LAYANAN_TINDAKAN {
         int layanan_id PK, FK
         int tindakan_id PK, FK
+    }
+
+    GEJALA {
+        int      id PK
+        varchar  nama UK
+        tinyint  aktif
+        datetime created_at
+    }
+
+    LAYANAN_GEJALA {
+        int layanan_id PK, FK
+        int gejala_id PK, FK
+    }
+
+    LAYANAN_PERISTIWA {
+        bigint   id PK
+        int      layanan_id FK
+        enum     jenis "dibuat | status_diubah | selesai | dibuka_kembali | dibatalkan"
+        enum     dari_status "NULL bila tidak relevan"
+        enum     ke_status "NULL bila tidak relevan"
+        varchar  keterangan "NULL"
+        int      dicatat_oleh FK
+        datetime terjadi_pada
+        datetime created_at
     }

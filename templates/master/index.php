@@ -18,6 +18,7 @@ $labelJenis = [
     'obat'     => ['judul' => 'Obat',             'tunggal' => 'obat'],
     'tindakan' => ['judul' => 'Tindakan',         'tunggal' => 'tindakan'],
     'kategori' => ['judul' => 'Kategori Keluhan', 'tunggal' => 'kategori keluhan'],
+    'gejala'   => ['judul' => 'Gejala',           'tunggal' => 'gejala'],
 ];
 
 $label          = $labelJenis[$jenis]['judul'] ?? 'Master';
@@ -62,7 +63,7 @@ $chipPenanda = static function (string $teks, string $kelas): string {
         . $kelas . '">' . e($teks) . '</span>';
 };
 
-$ikonJenis = ['obat' => 'pill', 'tindakan' => 'clipboard-check', 'kategori' => 'clipboard'][$jenis] ?? 'settings';
+$ikonJenis = ['obat' => 'pill', 'tindakan' => 'clipboard-check', 'kategori' => 'clipboard', 'gejala' => 'activity'][$jenis] ?? 'settings';
 $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted active:bg-accent ' . $gayaFokus;
 ?>
 
@@ -72,7 +73,7 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
         <div class="flex flex-col">
             <h1 class="text-headline-lg text-balance tracking-tight text-foreground">Master Data</h1>
             <p class="mt-space-2xs max-w-2xl text-body-md text-pretty text-muted-foreground">
-                Obat, tindakan, dan kategori keluhan dipakai berulang saat mencatat layanan.
+                Obat, tindakan, kategori keluhan, dan gejala dipakai berulang saat mencatat layanan.
                 Data lama tidak dihapus &mdash; entri yang tidak dipakai lagi cukup dinonaktifkan.
             </p>
         </div>
@@ -166,7 +167,7 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
                             autocomplete="off"
                             value="<?= e($nilaiNama) ?>"
                             class="<?= e($kelasInput('nama')) ?>"
-                            placeholder="Contoh: <?= e($jenis === 'obat' ? 'Paracetamol' : ($jenis === 'tindakan' ? 'Kompres hangat' : 'Sakit perut')) ?>"
+                            placeholder="Contoh: <?= e($jenis === 'obat' ? 'Paracetamol' : ($jenis === 'tindakan' ? 'Kompres hangat' : ($jenis === 'gejala' ? 'Batuk' : 'Sakit perut'))) ?>"
                         >
                         <?php if (isset($galat['nama'])): ?>
                             <p class="mt-space-2xs text-label-md text-destructive"><?= e($galat['nama']) ?></p>

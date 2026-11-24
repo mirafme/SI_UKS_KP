@@ -46,8 +46,10 @@ try {
     if ($dryRun) {
         fwrite(STDOUT, 'Rencana    : ' . $hasil['layanan'] . " layanan contoh (sekitar 13 bulan)\n");
         fwrite(STDOUT, 'Void       : ' . $hasil['void'] . " baris (sekitar 2%)\n");
+        fwrite(STDOUT, 'Ditutup    : ' . $hasil['ditutup'] . " kasus\n");
         fwrite(STDOUT, 'Tindakan   : ' . $hasil['tindakan'] . " relasi\n");
         fwrite(STDOUT, 'Obat       : ' . $hasil['obat'] . " relasi\n");
+        fwrite(STDOUT, 'Gejala     : ' . $hasil['gejala'] . " relasi\n");
 
         if ($hasil['dilewati'] !== []) {
             fwrite(STDOUT, 'NISN hilang: ' . implode(', ', $hasil['dilewati']) . "\n");
@@ -58,8 +60,11 @@ try {
 
     fwrite(STDOUT, 'Dibersihkan dulu : ' . $hasil['dihapus'] . " layanan demo lama\n");
     fwrite(STDOUT, 'Layanan dibuat   : ' . $hasil['layanan'] . " (void: " . $hasil['void'] . ")\n");
+    fwrite(STDOUT, 'Kasus ditutup    : ' . $hasil['ditutup'] . "\n");
     fwrite(STDOUT, 'Relasi tindakan  : ' . $hasil['tindakan'] . "\n");
     fwrite(STDOUT, 'Relasi obat      : ' . $hasil['obat'] . "\n");
+    fwrite(STDOUT, 'Relasi gejala    : ' . $hasil['gejala'] . "\n");
+    fwrite(STDOUT, 'Peristiwa kasus  : ' . $hasil['peristiwa'] . "\n");
 
     if ($hasil['dilewati'] !== []) {
         fwrite(STDOUT, 'Dilewati (NISN tidak ada): ' . implode(', ', $hasil['dilewati']) . "\n");

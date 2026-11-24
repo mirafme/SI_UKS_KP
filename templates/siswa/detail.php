@@ -35,6 +35,27 @@ $bolehUbahBaris = static function (array $r) use ($penggunaId, $kepala): bool {
 
 /** Warna latar baris riwayat yang dibatalkan. */
 $barisVoid = static fn (int $void): string => $void === 1 ? 'bg-muted/60 text-muted-foreground' : '';
+
+/**
+ * Peristiwa yang ditampilkan untuk satu baris.
+ *
+ * Catatan lama tidak di-backfill, jadi bila belum punya peristiwa, timeline
+ * virtual dibentuk dari `created_at` supaya tetap ada jejak "Dibuat".
+ */
+$peristiwaBaris = static function (array $r): array {
+    if (!empty($r['peristiwa'])) {
+        return $r['peristiwa'];
+    }
+
+    return [[
+        'jenis'        => 'dibuat',
+        'dari_status'  => null,
+        'ke_status'    => (string) $r['status'],
+        'keterangan'   => null,
+        'terjadi_pada' => (string) $r['created_at'],
+        'oleh'         => (string) $r['dicatat_oleh'],
+    ]];
+};
 ?>
 
 <div class="flex flex-col gap-space-xl">
@@ -194,7 +215,8 @@ $barisVoid = static fn (int $void): string => $void === 1 ? 'bg-muted/60 text-mu
                                     <th scope="col" class="px-space-md py-space-md font-semibold">Keluhan</th>
                                     <th scope="col" class="px-space-md py-space-md font-semibold">Obat</th>
                                     <th scope="col" class="px-space-md py-space-md font-semibold">Tindakan</th>
-                                    <th scope="col" class="px-space-xl py-space-md font-semibold">Status</th>
+                                    <th scope="col" class="px-space-md py-space-md font-semibold">Status</th>
+                                    <th scope="col" class="px-space-xl py-space-md font-semibold">Kasus</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-border text-body-sm">
@@ -224,6 +246,21 @@ $barisVoid = static fn (int $void): string => $void === 1 ? 'bg-muted/60 text-mu
                                                     </span>
                                                 </div>
                                             <?php endif; ?>
+                                            <?php
+                                            $gejalaBaris = array_values(array_filter(array_map(
+                                                'trim',
+                                                explode(',', (string) ($r['gejala'] ?? ''))
+                                            )));
+                                            ?>
+                                            <?php if (!$void && $gejalaBaris !== []): ?>
+                                                <div class="mt-space-2xs flex flex-wrap gap-1">
+                                                    <?php foreach ($gejalaBaris as $g): ?>
+                                                        <span class="inline-flex items-center rounded-full border border-border bg-card px-space-sm py-0.5 text-label-sm text-muted-foreground">
+                                                            <?= e($g) ?>
+                                                        </span>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            <?php endif; ?>
                                             <?php if ($void): ?>
                                                 <div class="mt-space-2xs rounded-[10px] border border-dashed border-destructive/40 px-space-sm py-space-2xs text-label-sm text-destructive">
                                                     Dibatalkan<?= trim((string) ($r['alasan_void'] ?? '')) !== '' ? ': ' . e((string) $r['alasan_void']) : '' ?>
@@ -239,6 +276,80 @@ $barisVoid = static fn (int $void): string => $void === 1 ? 'bg-muted/60 text-mu
                                             <?php if (!$void && trim((string) ($r['keterangan_tindak_lanjut'] ?? '')) !== ''): ?>
                                                 <div class="mt-space-2xs max-w-[14rem] text-label-sm text-muted-foreground"><?= e((string) $r['keterangan_tindak_lanjut']) ?></div>
                                             <?php endif; ?>
+                                        </td>
+                                        <td class="px-space-xl py-space-md">
+                                            <?php if ($void): ?>
+                                                <span class="text-muted-foreground">-</span>
+                                            <?php elseif ($r['selesai_pada'] !== null): ?>
+                                                <div class="flex flex-wrap items-center gap-1">
+                                                    <?= hasil_chip($r['hasil_akhir'] ?? null) ?>
+                                                </div>
+                                                <div class="mt-space-2xs text-label-sm text-muted-foreground">
+                                                    Ditutup <?= e(format_tanggal_id(date('Y-m-d', (int) strtotime((string) $r['selesai_pada'])), 'short')) ?>
+                                                    <?= trim((string) ($r['ditutup_oleh'] ?? '')) !== '' ? 'oleh ' . e((string) $r['ditutup_oleh']) : '' ?>
+                                                </div>
+
+                                                <?php if ($kepala): ?>
+                                                    <details class="mt-space-2xs">
+                                                        <summary class="cursor-pointer text-label-sm font-semibold text-primary">Buka kembali</summary>
+                                                        <form method="post" action="<?= e(base_url('layanan/' . (int) $r['id'] . '/buka')) ?>" class="mt-space-2xs">
+                                                            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                                                            <button type="submit"
+                                                                class="inline-flex h-8 items-center rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                                                                Buka kembali kasus
+                                                            </button>
+                                                        </form>
+                                                    </details>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-space-sm py-0.5 text-label-sm font-medium text-muted-foreground">
+                                                    <span class="size-1.5 shrink-0 rounded-full bg-muted-foreground"></span>Terbuka
+                                                </span>
+
+                                                <details class="mt-space-2xs">
+                                                    <summary class="cursor-pointer text-label-sm font-semibold text-primary">Tutup kasus</summary>
+                                                    <form method="post" action="<?= e(base_url('layanan/' . (int) $r['id'] . '/selesai')) ?>" class="mt-space-sm flex flex-col gap-space-2xs">
+                                                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+
+                                                        <label for="hasil-<?= (int) $r['id'] ?>" class="text-label-sm text-muted-foreground">Hasil akhir</label>
+                                                        <select id="hasil-<?= (int) $r['id'] ?>" name="hasil_akhir"
+                                                            class="h-[38px] w-full rounded-[10px] border border-input bg-card px-space-sm text-label-md text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                                                            <?php foreach (Layanan::HASIL_AKHIR as $h): ?>
+                                                                <option value="<?= e($h) ?>" <?= $h === hasil_default((string) $r['status']) ? 'selected' : '' ?>>
+                                                                    <?= e(hasil_label($h)) ?>
+                                                                </option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+
+                                                        <input type="text" name="keterangan_selesai" maxlength="255" autocomplete="off"
+                                                            placeholder="Catatan penutupan (opsional)"
+                                                            class="h-[38px] w-full rounded-[10px] border border-input bg-card px-space-sm text-label-md text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+
+                                                        <button type="submit"
+                                                            class="inline-flex h-8 items-center justify-center rounded-[10px] bg-primary px-space-md text-label-md font-semibold text-primary-foreground transition-colors hover:bg-primary-hover">
+                                                            Tutup kasus
+                                                        </button>
+                                                    </form>
+                                                </details>
+                                            <?php endif; ?>
+
+                                            <?php $daftarPeristiwa = $peristiwaBaris($r); ?>
+                                            <details class="mt-space-sm">
+                                                <summary class="cursor-pointer text-label-sm font-semibold text-primary">
+                                                    Riwayat kasus (<?= count($daftarPeristiwa) ?>)
+                                                </summary>
+                                                <ol class="mt-space-2xs flex flex-col gap-space-2xs border-l border-border pl-space-sm">
+                                                    <?php foreach ($daftarPeristiwa as $p): ?>
+                                                        <li class="text-label-sm text-muted-foreground">
+                                                            <span class="font-medium text-foreground"><?= e(peristiwa_label((string) $p['jenis'])) ?></span>
+                                                            <span>&middot; <?= e(format_tanggal_id(date('Y-m-d', (int) strtotime((string) $p['terjadi_pada'])), 'short')) ?> <?= e(format_jam((string) $p['terjadi_pada'])) ?></span>
+                                                            <div>
+                                                                <?= e((string) $p['oleh']) ?><?= trim((string) ($p['keterangan'] ?? '')) !== '' ? ' &mdash; ' . e((string) $p['keterangan']) : '' ?>
+                                                            </div>
+                                                        </li>
+                                                    <?php endforeach; ?>
+                                                </ol>
+                                            </details>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

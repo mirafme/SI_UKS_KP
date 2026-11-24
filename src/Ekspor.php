@@ -406,6 +406,10 @@ final class Ekspor
             '',
             'CSV lama tetap tersedia pada unduhan "CSV analitik" dan tetap memuat',
             'detail pembatalan. Berkas dimensional ini tidak memuat alasan void atau NISN.',
+            '',
+            'Snapshot ini belum memuat data Fase 2: hasil_akhir/selesai_pada/ditutup_oleh,',
+            'gejala (layanan_gejala), dan peristiwa kasus (layanan_peristiwa). Data itu',
+            'ada di basis data operasional; penambahannya ke ekspor masuk fase berikutnya.',
         ]);
     }
 
@@ -534,6 +538,8 @@ final class Ekspor
             '   * Kolom kelas adalah kelas SISWA SAAT LAYANAN TERJADI, bukan kelas',
             '     terkini. Jadi rekap "kunjungan per kelas" untuk tahun-tahun lalu',
             '     tetap benar walau siswa sudah naik kelas.',
+            '   * Arsip ini belum memuat gejala maupun hasil penutupan kasus; keduanya',
+            '     ada di basis data operasional dan akan masuk ekspor pada fase berikutnya.',
         ]);
     }
 

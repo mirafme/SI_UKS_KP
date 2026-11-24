@@ -501,6 +501,64 @@ function status_chip(string $status, bool $dengan_titik = true): string
 }
 
 /**
+ * Label hasil akhir penutupan kasus. Bukan diagnosis.
+ */
+function hasil_label(?string $hasil): string
+{
+    return match ((string) $hasil) {
+        'tuntas'  => 'Tuntas',
+        'membaik' => 'Membaik',
+        'dirujuk' => 'Dirujuk',
+        'lainnya' => 'Lainnya',
+        default   => '-',
+    };
+}
+
+/**
+ * Usulan hasil akhir dari status tindak lanjut. Hanya nilai awal form;
+ * pengguna boleh menggantinya saat menutup kasus.
+ */
+function hasil_default(string $status): string
+{
+    return match ($status) {
+        'dirujuk'  => 'dirujuk',
+        'di_kamar' => 'membaik',
+        default    => 'tuntas',
+    };
+}
+
+/**
+ * Chip hasil akhir penutupan kasus (HTML).
+ */
+function hasil_chip(?string $hasil): string
+{
+    $gaya = match ((string) $hasil) {
+        'tuntas'  => 'bg-uks-bg text-uks-fg',
+        'membaik' => 'bg-kamar-bg text-kamar-fg',
+        'dirujuk' => 'bg-rujuk-bg text-rujuk-fg',
+        default   => 'bg-muted text-muted-foreground',
+    };
+
+    return '<span class="inline-flex items-center whitespace-nowrap rounded-full px-space-sm py-0.5 text-label-sm font-medium '
+        . $gaya . '">' . e(hasil_label($hasil)) . '</span>';
+}
+
+/**
+ * Label peristiwa kasus.
+ */
+function peristiwa_label(string $jenis): string
+{
+    return match ($jenis) {
+        'dibuat'          => 'Dibuat',
+        'status_diubah'   => 'Status diubah',
+        'selesai'         => 'Ditutup',
+        'dibuka_kembali'  => 'Dibuka kembali',
+        'dibatalkan'      => 'Dibatalkan',
+        default           => $jenis,
+    };
+}
+
+/**
  * Penanda kecil untuk siswa yang datanya belum diverifikasi (HTML).
  *
  * Sengaja terpisah dari chip status tindak lanjut: sebelumnya status

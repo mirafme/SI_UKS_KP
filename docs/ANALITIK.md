@@ -17,7 +17,7 @@ grafik dirender sebagai SVG/HTML di server.
 |---|---|
 | Layanan sah | Hanya baris `layanan.void = 0`. Baris yang dibatalkan hanya muncul di bagian **Mutu data**. |
 | Tanggal | Semua tren dan rekap memakai `layanan.tanggal_layanan`, **bukan** `created_at`. `created_at` hanya waktu pencatatan. |
-| Dimensi | Hanya kolom yang ada di skema: kategori, kelas saat layanan, status, suhu, obat, tindakan, dan kelengkapan data. |
+| Dimensi | Hanya kolom yang ada di skema: kategori, kelas saat layanan, status, suhu, obat, tindakan, gejala, hasil akhir penutupan kasus, peristiwa kasus, dan kelengkapan data. |
 | Dimensi yang tidak ada | Jenis kelamin, usia, dan jam kunjungan tidak dicatat, jadi tidak pernah ditampilkan atau dikarang. |
 | Konsistensi kategori | Tanpa filter, angka kategori mengikuti aturan rekap Laporan (satu kunjungan satu kategori). Dengan filter, angkanya subset dan bisa berbeda. |
 
@@ -30,6 +30,29 @@ angka per kelompok, sehingga angka sebelum dan sesudah migrasi harus sama.
 Kolom baru itu disiapkan untuk ekspor/BI tahap berikutnya, bukan untuk mengubah
 metrik yang sudah ada. Arti dan aturan pengisiannya ada di
 `docs/PEDOMAN-KATEGORI-KELUHAN.md`.
+
+### Siklus kasus dan gejala terstruktur
+
+Sejak migrasi `003`, tiga sumber data mentah baru tersedia:
+
+- **Gejala** (`gejala` + `layanan_gejala`): relasi banyak-ke-banyak yang
+  **opsional**. Satu kunjungan boleh punya nol sampai banyak gejala, sedangkan
+  kategori keluhan tetap tunggal. Tidak adanya gejala berarti "tidak diisi",
+  bukan "tidak ada gejala".
+- **Penutupan kasus** (`layanan.hasil_akhir`, `selesai_pada`, `ditutup_oleh`):
+  `hasil_akhir` berisi `tuntas`, `membaik`, `dirujuk`, atau `lainnya` dan
+  **bukan diagnosis**. Kolom ini hanya terisi setelah kasus ditutup; data lama
+  dibiarkan `NULL`, bukan ditebak. Menutup kasus tidak mengubah `status` maupun
+  `tanggal_layanan`.
+- **Peristiwa kasus** (`layanan_peristiwa`): jejak append-only berisi `dibuat`,
+  `status_diubah`, `selesai`, `dibuka_kembali`, dan `dibatalkan`. Data lama
+  tidak di-backfill; timeline-nya dibentuk virtual dari `layanan.created_at`.
+
+Halaman Analitik **saat ini belum menampilkan metrik baru** ini. Angka yang
+sudah ada tetap dihitung dari sumber yang sama, sehingga tidak berubah karena
+migrasi `003`. Sumber baru disiapkan untuk ekspor/BI tahap berikutnya; sampai
+fase itu dikerjakan, jangan menganggap arsip ekspor sebagai sumber lengkap
+gejala dan penutupan kasus.
 
 ## 2. Periode, pembanding, dan filter
 
@@ -234,6 +257,13 @@ asli. Ini dijelaskan juga di bagian **Cara membaca angka ini** pada halaman.
   kelas lama untuk layanan lama.
 - Tidak ada klaim tentang jenis kelamin, usia, atau jam kunjungan karena
   datanya tidak tersedia.
+- Gejala bersifat opsional: kunjungan tanpa gejala bukan bukti tidak ada
+  gejala, hanya tidak diisi.
+- `hasil_akhir` adalah hasil penutupan kasus, bukan diagnosis, dan tidak dapat
+  disamakan dengan `status`. Kasus lama bisa tetap terbuka karena kolom baru
+  tidak di-backfill.
+- `layanan_peristiwa` adalah log operasional aplikasi (siapa mengubah apa dan
+  kapan), bukan catatan klinis.
 - Analitik tidak menggantikan pemeriksaan medis atau pencatatan manual UKS.
 
 ## 8. Ekspor Star Schema
@@ -254,6 +284,13 @@ Excel Data Model, BigQuery, Pandas, atau alat BI.
 | `DIM_STATUS` | Satu kode status yang didukung aplikasi. | PK `status_code`. |
 | `DIM_OBAT` | Satu obat yang muncul pada fact periode ini. | PK `obat_id`. |
 | `DIM_TINDAKAN` | Satu tindakan yang muncul pada fact periode ini. Belum membawa `wajib_obat`; kolom itu disiapkan pada fase ekspor berikutnya. | PK `tindakan_id`. |
+
+Ekspor CSV analitik v1 dan CSV Star Schema **belum membawa** kolom/tabel
+Fase 2: `hasil_akhir`, `selesai_pada`, `ditutup_oleh`, `layanan_gejala`, dan
+`layanan_peristiwa`. Dimensi kategori juga belum membawa `kelompok`/
+`waspada_menular`, dan dimensi tindakan belum membawa `wajib_obat`. Kolom itu
+ada di OLTP dan disiapkan untuk fase ekspor berikutnya; sampai saat itu, jangan
+memakai arsip ekspor untuk menghitung gejala atau tingkat penutupan kasus.
 
 ```mermaid
 erDiagram

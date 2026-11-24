@@ -8,7 +8,7 @@
 //   3. Atur posisi tabel, lalu Export -> PNG/PDF
 //
 // Catatan:
-//   * 8 tabel produk. Tabel _seed_demo tidak digambar karena hanya
+//   * 11 tabel produk. Tabel _seed_demo tidak digambar karena hanya
 //     pembukuan data demo dari tools/seed-demo.php.
 //   * Semua FK memakai ON DELETE RESTRICT dan ON UPDATE CASCADE.
 //   * Index non-unik (idx_*) tidak ditampilkan karena tidak terlihat
@@ -31,6 +31,13 @@ Enum status_layanan {
   di_uks
   di_kamar
   dirujuk
+}
+
+Enum hasil_akhir {
+  tuntas
+  membaik
+  dirujuk
+  lainnya
 }
 
 Table pengguna [note: 'Akun Kepala UKS dan Petugas UKS'] {
@@ -81,6 +88,13 @@ Table kategori_keluhan [note: 'Kunci pengelompokan keluhan untuk analisis tren']
   created_at      datetime     [not null, default: `now()`]
 }
 
+Table gejala [note: 'Master gejala terstruktur; opsional dan boleh lebih dari satu per kunjungan'] {
+  id         int          [pk, increment, not null]
+  nama       varchar(120) [not null, unique]
+  aktif      tinyint(1)   [not null, default: 1, note: '0 = tidak dipakai untuk catatan baru; tetap tampil pada riwayat lama']
+  created_at datetime     [not null, default: `now()`]
+}
+
 Table layanan [note: 'Satu baris = satu kunjungan atau layanan UKS'] {
   id                       int            [pk, increment, not null]
   siswa_id                 int            [not null]
@@ -89,8 +103,11 @@ Table layanan [note: 'Satu baris = satu kunjungan atau layanan UKS'] {
   keluhan                  text           [null, note: 'teks asli keluhan']
   kategori_keluhan_id      int            [null, note: 'wajib di aplikasi untuk catatan baru; NULL untuk data lama']
   suhu                     decimal(4,1)   [null, note: '34.0-42.0 C, wajib di aplikasi untuk catatan baru; NULL untuk data lama']
-  status                   status_layanan [not null, default: 'di_uks']
+  status                   status_layanan [not null, default: 'di_uks', note: 'tindak lanjut saat layanan dicatat']
   keterangan_tindak_lanjut text           [null]
+  hasil_akhir              hasil_akhir    [null, note: 'penutupan kasus; BUKAN diagnosis. NULL bila belum ditutup']
+  selesai_pada             datetime       [null, note: 'NULL bila kasus masih terbuka']
+  ditutup_oleh             int            [null]
   dicatat_oleh             int            [not null]
   diubah_oleh              int            [null]
   void                     tinyint(1)     [not null, default: 0, note: '1 = dibatalkan, bukan dihapus']
@@ -120,6 +137,32 @@ Table layanan_tindakan [note: 'Relasi N:N layanan dan tindakan'] {
   }
 }
 
+Table layanan_gejala [note: 'Relasi N:N layanan dan gejala; opsional'] {
+  layanan_id int [not null]
+  gejala_id  int [not null]
+
+  indexes {
+    (layanan_id, gejala_id) [pk]
+  }
+}
+
+Table layanan_peristiwa [note: 'Jejak kasus append-only; ditulis otomatis oleh aplikasi'] {
+  id           bigint       [pk, increment, not null]
+  layanan_id   int          [not null]
+  jenis        varchar(20)  [not null, note: 'dibuat | status_diubah | selesai | dibuka_kembali | dibatalkan']
+  dari_status  status_layanan [null]
+  ke_status    status_layanan [null]
+  keterangan   varchar(255) [null]
+  dicatat_oleh int          [not null]
+  terjadi_pada datetime     [not null]
+  created_at   datetime     [not null, default: `now()`]
+
+  indexes {
+    (layanan_id, terjadi_pada) [name: 'idx_peristiwa_layanan']
+    (jenis) [name: 'idx_peristiwa_jenis']
+  }
+}
+
 // ---------------------------------------------------------------------
 // Relasi. Nama Ref mengikuti nama constraint di sql/schema.sql.
 // ---------------------------------------------------------------------
@@ -128,10 +171,15 @@ Ref fk_layanan_kategori_keluhan: kategori_keluhan.id < layanan.kategori_keluhan_
 Ref fk_layanan_dicatat: pengguna.id < layanan.dicatat_oleh [delete: restrict, update: cascade]
 Ref fk_layanan_diubah: pengguna.id < layanan.diubah_oleh [delete: restrict, update: cascade]
 Ref fk_layanan_void_oleh: pengguna.id < layanan.void_oleh [delete: restrict, update: cascade]
+Ref fk_layanan_ditutup_oleh: pengguna.id < layanan.ditutup_oleh [delete: restrict, update: cascade]
 Ref fk_lt_layanan: layanan.id < layanan_tindakan.layanan_id [delete: restrict, update: cascade]
 Ref fk_lt_tindakan: tindakan.id < layanan_tindakan.tindakan_id [delete: restrict, update: cascade]
 Ref fk_lo_layanan: layanan.id < layanan_obat.layanan_id [delete: restrict, update: cascade]
 Ref fk_lo_obat: obat.id < layanan_obat.obat_id [delete: restrict, update: cascade]
+Ref fk_lg_layanan: layanan.id < layanan_gejala.layanan_id [delete: restrict, update: cascade]
+Ref fk_lg_gejala: gejala.id < layanan_gejala.gejala_id [delete: restrict, update: cascade]
+Ref fk_peristiwa_layanan: layanan.id < layanan_peristiwa.layanan_id [delete: restrict, update: cascade]
+Ref fk_peristiwa_pengguna: pengguna.id < layanan_peristiwa.dicatat_oleh [delete: restrict, update: cascade]
 
 // ---------------------------------------------------------------------
 // Pengelompokan visual di dbdiagram.io
@@ -145,10 +193,13 @@ TableGroup "Master" {
   obat
   tindakan
   kategori_keluhan
+  gejala
 }
 
 TableGroup "Transaksi" {
   layanan
   layanan_obat
   layanan_tindakan
+  layanan_gejala
+  layanan_peristiwa
 }

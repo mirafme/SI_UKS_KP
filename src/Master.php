@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Data dan aturan modul Master (obat, tindakan, kategori keluhan).
+ * Data dan aturan modul Master (obat, tindakan, kategori keluhan, gejala).
  *
  * Prinsip yang dipatuhi di sini:
  *   * Master TIDAK pernah dihapus. Catatan layanan lama masih menunjuk ke
@@ -20,7 +20,7 @@ declare(strict_types=1);
 final class Master
 {
     /** Jenis master yang dikenal. */
-    public const JENIS = ['obat', 'tindakan', 'kategori'];
+    public const JENIS = ['obat', 'tindakan', 'kategori', 'gejala'];
 
     /**
      * Kelompok kategori keluhan yang dikenal.
@@ -46,6 +46,7 @@ final class Master
         'obat'     => 'obat',
         'tindakan' => 'tindakan',
         'kategori' => 'kategori_keluhan',
+        'gejala'   => 'gejala',
     ];
 
     /** Label untuk tampilan. */
@@ -53,6 +54,7 @@ final class Master
         'obat'     => ['judul' => 'Obat',             'tunggal' => 'obat'],
         'tindakan' => ['judul' => 'Tindakan',         'tunggal' => 'tindakan'],
         'kategori' => ['judul' => 'Kategori Keluhan', 'tunggal' => 'kategori keluhan'],
+        'gejala'   => ['judul' => 'Gejala',           'tunggal' => 'gejala'],
     ];
 
     public static function jenisValid(string $jenis): bool
@@ -184,9 +186,12 @@ final class Master
             } elseif ($jenis === 'tindakan') {
                 $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama, wajib_obat) VALUES (?, ?)");
                 $stmt->execute([$nama, $wajib]);
-            } else {
+            } elseif ($jenis === 'kategori') {
                 $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama, kelompok, waspada_menular) VALUES (?, ?, ?)");
                 $stmt->execute([$nama, $kelompok, $waspada]);
+            } else {
+                $stmt = $pdo->prepare("INSERT INTO `{$tabel}` (nama) VALUES (?)");
+                $stmt->execute([$nama]);
             }
         } catch (PDOException $e) {
             // Bisa saja ada yang menyisipkan nama yang sama di antara
@@ -235,11 +240,14 @@ final class Master
             } elseif ($jenis === 'tindakan') {
                 $stmt = Database::pdo()->prepare("UPDATE `{$tabel}` SET nama = ?, wajib_obat = ? WHERE id = ?");
                 $stmt->execute([$nama, $wajib, $id]);
-            } else {
+            } elseif ($jenis === 'kategori') {
                 $stmt = Database::pdo()->prepare(
                     "UPDATE `{$tabel}` SET nama = ?, kelompok = ?, waspada_menular = ? WHERE id = ?"
                 );
                 $stmt->execute([$nama, $kelompok, $waspada, $id]);
+            } else {
+                $stmt = Database::pdo()->prepare("UPDATE `{$tabel}` SET nama = ? WHERE id = ?");
+                $stmt->execute([$nama, $id]);
             }
         } catch (PDOException $e) {
             if ((string) $e->getCode() === '23000') {

@@ -72,5 +72,11 @@ daftar ini hanya penanda sejarah, bukan daftar berkas migrasi yang ada:
   kelompok kategori lama; menambah kategori baru; menonaktifkan dua kategori
   yang digantikan; serta menandai tindakan `Obat` sebagai `wajib_obat = 1`.
   Tidak mengubah baris `layanan`.
+- `003-siklus-kasus-gejala.sql` - menambah kolom penutupan kasus
+  (`layanan.hasil_akhir`, `selesai_pada`, `ditutup_oleh`), tabel
+  `layanan_peristiwa` (append-only), master `gejala`, dan relasi
+  `layanan_gejala`; mengisi 21 gejala awal. Tidak mengubah baris `layanan`
+  dan tidak backfill data lama (PRD no. 38). Rollback-nya ada di komentar
+  kepala berkas dan akan menghapus seluruh isi peristiwa/gejala/penutupan.
 - `002-verifikasi-angka.sql` - **bukan migrasi**. Kueri baca untuk membandingkan
   angka Dashboard/Laporan sebelum dan sesudah `002`.

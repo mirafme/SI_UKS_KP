@@ -12,6 +12,7 @@
  * @var list<array<string,mixed>>      $obatMaster
  * @var list<array<string,mixed>>      $tindakanMaster
  * @var list<array<string,mixed>>      $kategoriMaster
+ * @var list<array<string,mixed>>      $gejalaMaster
  * @var bool                           $boleh_void
  */
 $galat          = $galat ?? [];
@@ -20,6 +21,8 @@ $boleh_void     = $boleh_void ?? false;
 $obatMaster     = $obatMaster ?? [];
 $tindakanMaster = $tindakanMaster ?? [];
 $kategoriMaster = $kategoriMaster ?? [];
+$gejalaMaster   = $gejalaMaster ?? [];
+$gejalaTerpilih = array_map('intval', (array) ($nilai['gejala'] ?? []));
 
 $ubah = $mode === 'ubah';
 
@@ -136,6 +139,47 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                     placeholder="Contoh: pusing sejak upacara, perut mual"
                     class="<?= e($inp) ?> mt-space-2xs h-auto min-h-[84px] resize-y py-space-sm"><?= e((string) $nilai['keluhan']) ?></textarea>
                 <?= $pesan($galat, 'keluhan') ?>
+            </div>
+
+            <div>
+                <span class="text-label-sm font-medium text-muted-foreground">Gejala terstruktur (opsional)</span>
+                <p class="mt-space-2xs text-label-md text-muted-foreground">
+                    Boleh lebih dari satu. Kategori di bawah tetap tunggal untuk rekap.
+                </p>
+
+                <div data-wadah-gejala class="mt-space-sm grid gap-space-sm sm:grid-cols-2 lg:grid-cols-3">
+                    <?php foreach ($gejalaMaster as $g): ?>
+                        <label class="flex cursor-pointer items-center gap-space-sm rounded-[10px] border border-input bg-card px-space-md py-space-sm text-body-md text-foreground transition-colors hover:bg-muted/60 has-[:checked]:border-primary has-[:checked]:bg-accent">
+                            <input type="checkbox" name="gejala[]" value="<?= (int) $g['id'] ?>"
+                                <?= in_array((int) $g['id'], $gejalaTerpilih, true) ? 'checked' : '' ?>
+                                class="size-4 shrink-0 accent-[#264541]">
+                            <span>
+                                <?= e((string) $g['nama']) ?><?= (int) ($g['aktif'] ?? 1) !== 1 ? ' (nonaktif)' : '' ?>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+
+                <?php if ($gejalaMaster === []): ?>
+                    <p class="mt-space-sm text-label-md text-muted-foreground">
+                        Daftar gejala masih kosong. Tambahkan lewat halaman Master.
+                    </p>
+                <?php endif; ?>
+
+                <div class="mt-space-sm border-t border-border pt-space-sm">
+                    <p class="text-label-md text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
+                    <div class="mt-space-2xs flex items-center gap-space-sm">
+                        <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="gejala"
+                            placeholder="Gejala baru"
+                            class="<?= e($inp) ?>">
+                        <button type="button" data-cepat="gejala"
+                            class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-[10px] border border-border bg-card px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-muted">
+                            Tambah
+                        </button>
+                    </div>
+                    <p data-cepat-pesan="gejala" class="mt-space-2xs text-label-md text-muted-foreground"></p>
+                </div>
+                <?= $pesan($galat, 'gejala') ?>
             </div>
 
             <div class="grid gap-space-lg sm:grid-cols-2">

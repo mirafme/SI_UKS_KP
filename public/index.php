@@ -793,6 +793,7 @@ if (str_starts_with($path, '/layanan')) {
         'keterangan'          => '',
         'tindakan'            => [],
         'obat'                => [],
+        'gejala'              => [],
     ];
 
     /** Mengembalikan isian pengguna ke bentuk nilai form (setelah galat). */
@@ -812,11 +813,12 @@ if (str_starts_with($path, '/layanan')) {
             'keterangan'          => (string) $bersih['keterangan'],
             'tindakan'            => $bersih['tindakan'],
             'obat'                => $obat,
+            'gejala'              => $bersih['gejala'],
         ];
     };
 
     /** Nilai form dari catatan yang tersimpan. */
-    $nilaiDariDb = static function (array $l, array $obat, array $tindakan): array {
+    $nilaiDariDb = static function (array $l, array $obat, array $tindakan, array $gejala): array {
         return [
             'tanggal_layanan'     => (string) $l['tanggal_layanan'],
             'keluhan'             => (string) ($l['keluhan'] ?? ''),
@@ -829,6 +831,7 @@ if (str_starts_with($path, '/layanan')) {
                 static fn (array $o): array => ['id' => (int) $o['obat_id'], 'dosis' => (string) ($o['dosis'] ?? '')],
                 $obat
             ),
+            'gejala'              => array_map(static fn (array $g): int => (int) $g['gejala_id'], $gejala),
         ];
     };
 
@@ -855,6 +858,8 @@ if (str_starts_with($path, '/layanan')) {
             // Kategori nonaktif yang sudah melekat pada catatan lama ikut
             // ditampilkan agar riwayatnya tidak berubah saat diedit.
             'kategoriMaster' => Layanan::masterKategoriForm($layananId > 0 ? $layananId : null),
+            // Gejala nonaktif yang sudah melekat juga dipertahankan.
+            'gejalaMaster'   => Layanan::masterGejalaForm($layananId > 0 ? $layananId : null),
             // Membatalkan catatan adalah wewenang Kepala UKS (FR-08).
             'boleh_void'     => $mode === 'ubah' && Auth::isKepala(),
             'layananId'      => $layananId,
@@ -990,7 +995,12 @@ if (str_starts_with($path, '/layanan')) {
         if ($method === 'GET') {
             $tampilkanForm(
                 Siswa::detail((int) $layanan['siswa_id']) ?? [],
-                $nilaiDariDb($layanan, Layanan::obatCatatan($idLayanan), Layanan::tindakanCatatan($idLayanan)),
+                $nilaiDariDb(
+                    $layanan,
+                    Layanan::obatCatatan($idLayanan),
+                    Layanan::tindakanCatatan($idLayanan),
+                    Layanan::gejalaCatatan($idLayanan)
+                ),
                 [],
                 base_url('layanan/' . $idLayanan . '/ubah'),
                 'ubah',
@@ -1006,13 +1016,18 @@ if (str_starts_with($path, '/layanan')) {
             }
 
             // Siswa tidak diubah dari form perbaikan, jadi tidak diperiksa lagi.
-            // Kategori yang sudah melekat dioper supaya kategori nonaktif
+            // Kategori dan gejala yang sudah melekat dioper supaya yang nonaktif
             // boleh dipertahankan tanpa memaksa mengganti riwayat.
             $bersih = Layanan::rapikan($_POST);
+            $gejalaMelekat = array_map(
+                static fn (array $g): int => (int) $g['gejala_id'],
+                Layanan::gejalaCatatan($idLayanan)
+            );
             $galat  = Layanan::validasi(
                 $bersih,
                 false,
-                $layanan['kategori_keluhan_id'] !== null ? (int) $layanan['kategori_keluhan_id'] : null
+                $layanan['kategori_keluhan_id'] !== null ? (int) $layanan['kategori_keluhan_id'] : null,
+                $gejalaMelekat
             );
 
             if ($galat === []) {
@@ -1032,6 +1047,67 @@ if (str_starts_with($path, '/layanan')) {
             );
             exit;
         }
+    }
+
+    // --- Tutup kasus (semua pengguna yang sudah masuk) ---
+    if (preg_match('#^/layanan/(\d+)/selesai$#', $path, $cocok) === 1 && $method === 'POST') {
+        $idLayanan = (int) $cocok[1];
+        $layanan    = Layanan::detail($idLayanan);
+
+        if ($layanan === null) {
+            $layananHilang();
+            exit;
+        }
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/siswa/' . (int) $layanan['siswa_id']);
+        }
+
+        try {
+            Layanan::tutup(
+                $idLayanan,
+                (int) $pengguna['id'],
+                (string) ($_POST['hasil_akhir'] ?? ''),
+                (string) ($_POST['keterangan_selesai'] ?? '')
+            );
+
+            flash('Kasus ditutup. Status tindak lanjut tidak diubah.');
+        } catch (InvalidArgumentException $e) {
+            flash($e->getMessage());
+        }
+
+        redirect('/siswa/' . (int) $layanan['siswa_id']);
+    }
+
+    // --- Buka kembali kasus (Kepala UKS) ---
+    if (preg_match('#^/layanan/(\d+)/buka$#', $path, $cocok) === 1 && $method === 'POST') {
+        $idLayanan = (int) $cocok[1];
+        $layanan    = Layanan::detail($idLayanan);
+
+        if ($layanan === null) {
+            $layananHilang();
+            exit;
+        }
+
+        if (!$kepala) {
+            flash('Hanya Kepala UKS yang dapat membuka kembali kasus.');
+            redirect('/siswa/' . (int) $layanan['siswa_id']);
+        }
+
+        if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/siswa/' . (int) $layanan['siswa_id']);
+        }
+
+        try {
+            Layanan::buka($idLayanan, (int) $pengguna['id']);
+            flash('Kasus dibuka kembali.');
+        } catch (InvalidArgumentException $e) {
+            flash($e->getMessage());
+        }
+
+        redirect('/siswa/' . (int) $layanan['siswa_id']);
     }
 
     // --- Batalkan catatan (Kepala UKS) ---

@@ -112,7 +112,8 @@
     var JUDUL = {
         tindakan: 'tindakan',
         obat: 'obat',
-        kategori: 'kategori keluhan'
+        kategori: 'kategori keluhan',
+        gejala: 'gejala'
     };
 
     /* Daftar pilihan untuk baris baru, diambil dari select sumber di server. */
@@ -248,6 +249,45 @@
         }
     }
 
+    /*
+     * Gejala bukan <select> melainkan deretan kotak centang. Entri baru
+     * disisipkan sebagai kotak centang yang langsung tercentang, supaya
+     * petugas tidak perlu mencarinya lagi setelah menambah cepat.
+     */
+    function sisipkanGejala(data) {
+        var wadah = form.querySelector('[data-wadah-gejala]');
+
+        if (!wadah) {
+            return;
+        }
+
+        var id = String(data.id);
+        var sudah = wadah.querySelector('input[name="gejala[]"][value="' + id + '"]');
+
+        if (sudah) {
+            sudah.checked = true;
+
+            return;
+        }
+
+        var label = document.createElement('label');
+        label.className = 'flex cursor-pointer items-center gap-space-sm rounded-[10px] border border-input bg-card px-space-md py-space-sm text-body-md text-foreground transition-colors hover:bg-muted/60 has-[:checked]:border-primary has-[:checked]:bg-accent';
+
+        var kotak = document.createElement('input');
+        kotak.type = 'checkbox';
+        kotak.name = 'gejala[]';
+        kotak.value = id;
+        kotak.checked = true;
+        kotak.className = 'size-4 shrink-0 accent-[#264541]';
+
+        var teks = document.createElement('span');
+        teks.textContent = data.nama;
+
+        label.appendChild(kotak);
+        label.appendChild(teks);
+        wadah.appendChild(label);
+    }
+
     /* Baris terakhir yang terlihat dipakai sebagai tempat memilih entri baru. */
     function pilihTerakhir(jenis, id) {
         var daftar = form.querySelectorAll('.' + KELAS[jenis]);
@@ -309,9 +349,13 @@
                     throw new Error(hasil.isi && hasil.isi.pesan ? hasil.isi.pesan : 'Gagal menyimpan.');
                 }
 
-                sisipkanPilihan(jenis, hasil.isi);
-                pilihTerakhir(jenis, hasil.isi.id);
-                syncPersyaratanPilihan();
+                if (jenis === 'gejala') {
+                    sisipkanGejala(hasil.isi);
+                } else {
+                    sisipkanPilihan(jenis, hasil.isi);
+                    pilihTerakhir(jenis, hasil.isi.id);
+                    syncPersyaratanPilihan();
+                }
 
                 if (namaEl) {
                     namaEl.value = '';
