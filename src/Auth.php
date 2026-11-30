@@ -60,6 +60,23 @@ final class Auth
         return $_SESSION['user'] ?? null;
     }
 
+    /**
+     * Id pengguna yang sedang masuk. Dipakai rute supaya identitas selalu
+     * berasal dari sesi, bukan dari masukan form.
+     *
+     * @throws RuntimeException
+     */
+    public static function id(): int
+    {
+        $id = self::user()['id'] ?? null;
+
+        if ($id === null) {
+            throw new RuntimeException('Tidak ada pengguna yang masuk.');
+        }
+
+        return (int) $id;
+    }
+
     public static function check(): bool
     {
         return isset($_SESSION['user']);

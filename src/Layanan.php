@@ -634,6 +634,14 @@ final class Layanan
             self::simpanRelasi($id, $bersih);
             self::catatPeristiwa($id, 'dibuat', null, (string) $bersih['status'], null, $oleh);
 
+            /*
+             | Layanan baru mengubah isi laporan harian petugas. Hook ini
+             | berada di dalam transaksi yang sama dengan INSERT layanan,
+             | sehingga semua jalur (form baru, halaman siswa, dan jalur
+             | lain yang memakai method ini) tercakup.
+             */
+            LaporanHarian::setelahLayananBaru($oleh, (string) $bersih['tanggal_layanan'], $oleh);
+
             return $id;
         });
     }
@@ -655,9 +663,12 @@ final class Layanan
     public static function perbarui(int $id, array $bersih, int $oleh): void
     {
         self::transaksi(static function (PDO $pdo) use ($id, $bersih, $oleh): void {
-            $lama = $pdo->prepare('SELECT status FROM layanan WHERE id = ? LIMIT 1');
+            $lama = $pdo->prepare(
+                'SELECT status, dicatat_oleh, tanggal_layanan FROM layanan WHERE id = ? LIMIT 1'
+            );
             $lama->execute([$id]);
-            $statusLama = $lama->fetchColumn();
+            $lamaData = $lama->fetch();
+            $statusLama = is_array($lamaData) ? $lamaData['status'] : null;
 
             $stmt = $pdo->prepare(
                 'UPDATE layanan
@@ -683,13 +694,27 @@ final class Layanan
 
             self::simpanRelasi($id, $bersih);
 
-            if ($statusLama !== false && (string) $statusLama !== (string) $bersih['status']) {
+            if ($statusLama !== null && (string) $statusLama !== (string) $bersih['status']) {
                 self::catatPeristiwa(
                     $id,
                     'status_diubah',
                     (string) $statusLama,
                     (string) $bersih['status'],
                     null,
+                    $oleh
+                );
+            }
+
+            /*
+             | Perbaikan oleh petugas pada hari layanan yang sama mengubah
+             | isi laporan, jadi laporan submitted kembali ke draf. Void dan
+             | tindakan Kepala UKS sengaja TIDAK memicu aturan ini.
+             */
+            if (is_array($lamaData)) {
+                LaporanHarian::setelahLayananDiubah(
+                    (int) $lamaData['dicatat_oleh'],
+                    (string) $lamaData['tanggal_layanan'],
+                    (string) $bersih['tanggal_layanan'],
                     $oleh
                 );
             }
