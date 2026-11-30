@@ -23,7 +23,7 @@
 -- yang sudah terisi; JANGAN menjalankan ulang sql/schema.sql.
 --
 -- Cara menjalankan (dari folder root proyek):
---   "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql/migrasi/003-siklus-kasus-gejala.sql
+--   "C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql/migrasi/003-siklus-kasus-gejala.sql
 --
 -- Rollback (SETELAH cadangan; hanya bila benar-benar diperlukan):
 --   ALTER TABLE `layanan` DROP FOREIGN KEY `fk_layanan_ditutup_oleh`;

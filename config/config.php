@@ -47,12 +47,13 @@ return [
     'rata_hari'     => 14,
 
     /*
-     | Koneksi basis data (pengembangan lokal).
+     | Koneksi basis data proyek ini. Salinan terpisah dari basis data proyek
+     | lain; jangan diarahkan ke `uks` maupun `uks_uji` milik proyek sebelumnya.
      */
     'db' => [
         'host'     => '127.0.0.1',
         'port'     => 3306,
-        'database' => 'uks',
+        'database' => 'uks_kp',
         'username' => 'root',
         'password' => '',
         'charset'  => 'utf8mb4',

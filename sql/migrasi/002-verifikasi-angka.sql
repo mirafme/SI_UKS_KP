@@ -5,9 +5,9 @@
 -- Dashboard/Laporan sebelum dan sesudah migrasi 002. Tidak mengubah data.
 --
 -- Cara pakai (dari folder root proyek, Windows/XAMPP):
---   "C:\xampp\mysql\bin\mysql.exe" -u root -N -B uks     < sql/migrasi/002-verifikasi-angka.sql > storage/tmp/angka-uks.txt
---   "C:\xampp\mysql\bin\mysql.exe" -u root -N -B uks_uji < sql/migrasi/002-verifikasi-angka.sql > storage/tmp/angka-uks-uji.txt
---   Compare-Object (Get-Content storage/tmp/angka-uks.txt) (Get-Content storage/tmp/angka-uks-uji.txt)
+--   "C:\xampp\mysql\bin\mysql.exe" -u root -N -B uks_kp     < sql/migrasi/002-verifikasi-angka.sql > storage/tmp/angka-uks-kp.txt
+--   "C:\xampp\mysql\bin\mysql.exe" -u root -N -B uks_uji_kp < sql/migrasi/002-verifikasi-angka.sql > storage/tmp/angka-uks-uji-kp.txt
+--   Compare-Object (Get-Content storage/tmp/angka-uks-kp.txt) (Get-Content storage/tmp/angka-uks-uji-kp.txt)
 --
 -- Keluaran harus IDENTIK. Migrasi 002 hanya menambah kolom master dan
 -- menambah/menonaktifkan kategori; tidak ada baris layanan yang berubah.

@@ -419,7 +419,7 @@ Cara paling otentik untuk laporan KP (diagram dibuat dari database yang benar-be
 1. Buat database dari `sql/schema.sql` di MySQL/MariaDB (XAMPP/Laragon).
 2. Buka **MySQL Workbench** → sambungkan ke server lokal.
 3. Menu **Database → Reverse Engineer**.
-4. Pilih schema `uks` → ikuti wizard sampai selesai.
+4. Pilih schema `uks_kp` (proyek ini) → ikuti wizard sampai selesai.
 5. Workbench membuat **EER Diagram**; atur tata letak lalu **File → Export → PNG/PDF**.
 
 ## 5. Alternatif lain

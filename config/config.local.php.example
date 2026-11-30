@@ -27,14 +27,17 @@ return [
      |
      | JANGAN memakai 'root' tanpa kata sandi untuk aplikasi sehari-hari.
      | Buat user aplikasi khusus (mis. uks_app) dengan hak SELECT, INSERT,
-     | UPDATE, DELETE pada uks.*, lalu isi kredensialnya di sini. User migrasi
+     | UPDATE, DELETE pada uks_kp.*, lalu isi kredensialnya di sini. User migrasi
      | (mis. uks_migrasi) dibuat terpisah dan hanya dipakai saat menjalankan
      | berkas sql/migrasi/. Prosedurnya ada di docs/deploy.md bagian E.
+     |
+     | Pengujian memakai uks_uji_kp: set UKS_DB_NAME=uks_uji_kp sebelum
+     | menjalankan berkas di tests/. Jangan memakai uks maupun uks_uji.
      */
     'db' => [
         'host'     => '127.0.0.1',
         'port'     => 3306,
-        'database' => 'uks',
+        'database' => 'uks_kp',
         'username' => 'uks_app',
         'password' => '<SANDI_APP_KUAT>',
     ],

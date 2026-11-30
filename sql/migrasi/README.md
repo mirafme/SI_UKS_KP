@@ -6,7 +6,7 @@ sudah ada.
 
 ## Aturan penting
 
-**JANGAN menjalankan ulang `sql/schema.sql` ke basis data `uks` yang sudah
+**JANGAN menjalankan ulang `sql/schema.sql` ke basis data `uks_kp` yang sudah
 terpakai.** Berkas itu membuat ulang tabel dari nol dan akan **menghapus data**
 (termasuk seluruh siswa). `sql/schema.sql` hanya dipakai sekali, saat pertama
 kali membuat basis data di komputer baru.
@@ -15,7 +15,7 @@ Untuk mengubah skema setelah aplikasi dipakai, tambahkan berkas migrasi di
 sini, lalu jalankan **hanya berkas itu**:
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql/migrasi/002-master-keluhan.sql
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql/migrasi/002-master-keluhan.sql
 ```
 
 Selalu **cadangkan dulu** basis data sebelum menjalankan migrasi apa pun.
@@ -83,6 +83,7 @@ daftar ini hanya penanda sejarah, bukan daftar berkas migrasi yang ada:
   `presensi_kerja`, `laporan_harian`, serta tabel peristiwa append-only
   `presensi_kerja_peristiwa` dan `laporan_harian_peristiwa`. Tidak mengisi
   shift otomatis dan tidak mengubah baris `layanan`. Jalankan lebih dulu pada
-  `uks_uji`; jangan pernah menjalankan langsung ke `uks` tanpa cadangan.
+  `uks_kp` (salinan proyek ini); jangan pernah menjalankan ke basis data proyek
+  lain tanpa cadangan.
 - `002-verifikasi-angka.sql` - **bukan migrasi**. Kueri baca untuk membandingkan
   angka Dashboard/Laporan sebelum dan sesudah `002`.

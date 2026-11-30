@@ -262,7 +262,7 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
 
        **Fitur WhatsApp dihapus.** Alasannya: (a) kanal itu berada di luar sistem sehingga tidak bisa dijadikan bukti SOP yang terverifikasi; (b) pesan tidak punya status `submitted`, jejak auditing, atau hubungan transaksional dengan presensi dan `layanan`; (c) ia memperkenalkan alur ganda — laporan bisa "dikirim" lewat chat tanpa tercatat di SI UKS, sehingga kontrol baru justru bisa dielakkan. Kode `src/LaporanWhatsApp.php`, `public/assets/js/laporan-whatsapp.js`, tombol/tampilan, dan pemanggilannya di front controller dihapus. Kata "WhatsApp" kini hanya muncul sebagai riwayat pada bagian 1 dan keputusan ini; di lain tempat tidak ada referensi implementasi.
 
-       Pengujian: `tests/PresensiLaporanHarianTest.php` (aturan, transaksi + rollback, pengaman `uks_uji`) dan `tests/SmokePresensiHttpTest.php` (`php -S` sungguhan; tiga kasus wajib: pulang tanpa submit ditolak, pulang sesudah submit berhasil, A tidak dapat submit atas nama B). Keduanya tidak pernah menyentuh basis data `uks`.
+       Pengujian: `tests/PresensiLaporanHarianTest.php` (aturan, transaksi + rollback, pengaman `uks_uji_kp`) dan `tests/SmokePresensiHttpTest.php` (`php -S` sungguhan; tiga kasus wajib: pulang tanpa submit ditolak, pulang sesudah submit berhasil, A tidak dapat submit atas nama B). Keduanya tidak pernah menyentuh `uks_kp`, `uks`, maupun `uks_uji`.
 
 - **OPEN / TO-CONFIRM:**
   1. Daftar lengkap obat & tindakan yang sering dipakai (baru terisi 2 contoh).

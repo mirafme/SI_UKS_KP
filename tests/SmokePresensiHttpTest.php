@@ -12,9 +12,10 @@ declare(strict_types=1);
  *      `pengguna_id` milik B.
  *
  * Setiap kali dijalankan skrip ini membuat akun petugas uji baru di
- * `uks_uji`, lalu menonaktifkannya di akhir. Baris presensi/laporan yang
+ * `uks_uji_kp`, lalu menonaktifkannya di akhir. Baris presensi/laporan yang
  * dihasilkan sengaja dibiarkan sebagai jejak uji: tidak ada reset dan tidak
- * ada hard delete. Basis data `uks` tidak pernah disentuh.
+ * ada hard delete. Basis data `uks_kp`, `uks`, dan `uks_uji` tidak pernah
+ * disentuh oleh skrip ini.
  */
 
 require dirname(__DIR__) . '/src/bootstrap.php';
@@ -22,10 +23,10 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 $pdo    = Database::pdo();
 $namaDb = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
 
-if ($namaDb !== 'uks_uji') {
+if ($namaDb !== 'uks_uji_kp') {
     fwrite(
         STDERR,
-        'Dilewati: smoke test HTTP hanya boleh dijalankan pada basis data uks_uji '
+        'Dilewati: smoke test HTTP hanya boleh dijalankan pada basis data uks_uji_kp '
         . '(sekarang: ' . $namaDb . ").\n"
     );
     exit(0);
@@ -75,28 +76,52 @@ $proses = proc_open($perintah, [
 ], $pipes);
 $cek(is_resource($proses), 'proses php -S berhasil dijalankan');
 
-register_shutdown_function(static function () use (&$proses, &$pipes, $pdo, $petugasId): void {
+/*
+ * Di Windows, proc_terminate() tidak selalu mematikan php -S yang dipicu lewat
+ * proc_open: proses anak bisa yatim dan proc_close() lalu menunggu selamanya.
+ * Karena itu matikan pohon proses memakai taskkill, dengan shutdown function
+ * sebagai pengaman bila skrip berhenti lebih awal.
+ */
+$matikanServer = static function () use (&$proses, &$pipes): void {
+    if (!is_resource($proses)) {
+        return;
+    }
+
+    $status = proc_get_status($proses);
+    $pid    = isset($status['pid']) ? (int) $status['pid'] : 0;
+
+    foreach ($pipes as &$pipe) {
+        if (is_resource($pipe)) {
+            fclose($pipe);
+        }
+    }
+    unset($pipe);
+
+    if (PHP_OS_FAMILY === 'Windows' && $pid > 0) {
+        exec('taskkill /PID ' . $pid . ' /T /F > NUL 2>&1');
+    } else {
+        proc_terminate($proses);
+    }
+
+    for ($percobaanMatikan = 0; $percobaanMatikan < 20; $percobaanMatikan++) {
+        $statusAkhir = proc_get_status($proses);
+        if (!(bool) ($statusAkhir['running'] ?? false)) {
+            proc_close($proses);
+            break;
+        }
+        usleep(50000);
+    }
+
+    $proses = null;
+};
+
+register_shutdown_function(static function () use ($matikanServer, $pdo, $petugasId): void {
     // Nonaktifkan akun uji; jangan pernah menghapus barisnya.
     if ($petugasId > 0) {
         $pdo->prepare('UPDATE pengguna SET aktif = 0 WHERE id = ?')->execute([$petugasId]);
     }
 
-    if (!is_resource($proses)) {
-        return;
-    }
-
-    if (isset($pipes[0]) && is_resource($pipes[0])) {
-        fclose($pipes[0]);
-    }
-    if (isset($pipes[1]) && is_resource($pipes[1])) {
-        fclose($pipes[1]);
-    }
-    if (isset($pipes[2]) && is_resource($pipes[2])) {
-        fclose($pipes[2]);
-    }
-
-    proc_terminate($proses);
-    proc_close($proses);
+    $matikanServer();
 });
 
 $siap = false;
@@ -266,3 +291,6 @@ $cek($statusAkhir['laporan_submitted'] && $statusAkhir['aksi'] === 'selesai', 'k
 
 echo 'Lulus: smoke test HTTP presensi dan laporan harian (akun uji ' . $usernameUji
     . ', tanggal ' . $tanggalUji . "). \n";
+
+// Matikan server sebelum skrip selesai; shutdown function hanya pengaman.
+$matikanServer();

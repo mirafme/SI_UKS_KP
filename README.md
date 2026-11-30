@@ -22,10 +22,14 @@ Pastikan MySQL/MariaDB berjalan (proyek ini diuji dengan XAMPP MariaDB 10.4),
 lalu dari folder root proyek:
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-"C:\xampp\mysql\bin\mysql.exe" -u root uks -e "source sql/schema.sql"
-"C:\xampp\mysql\bin\mysql.exe" -u root uks -e "source sql/seed.sql"
+"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks_kp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_kp -e "source sql/schema.sql"
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_kp -e "source sql/seed.sql"
 ```
+
+Proyek ini memakai basis data **`uks_kp`**, terpisah dari `uks` dan `uks_uji`
+milik proyek lain di folder `UKSWEBKU`. Basis data pengujiannya adalah
+**`uks_uji_kp`**. Jangan mengarahkan proyek ini ke basis data proyek tersebut.
 
 Sesuaikan kredensial di `config/config.php` bila perlu (bagian `db`). Untuk
 pengaturan khusus satu komputer tanpa mengubah berkas yang dilacak git, salin
@@ -37,10 +41,12 @@ sesuaikan - berkas itu dibaca otomatis dan tidak ikut di-commit.
 Untuk pengembangan di komputer sendiri:
 
 ```sh
-php -S localhost:8000 -t public
+php -S localhost:8001 -t public
 ```
 
-Lalu buka <http://localhost:8000>.
+Lalu buka <http://localhost:8001>. Port 8001 sengaja dipakai agar tidak
+bentrok dengan server proyek lain. Bila port itu terpakai, pilih port lain dan
+sesuaikan alamatnya.
 
 #### Dipasang permanen di komputer UKS (XAMPP/Apache)
 
@@ -135,9 +141,10 @@ Skema untuk basis data yang sudah terisi ditambahkan lewat `sql/migrasi/004-pres
 
 ## Pengujian
 
-Jalankan dari akar repo:
+Jalankan dari akar repo dengan variabel lingkungan penentu basis data uji:
 
-```sh
+```powershell
+$env:UKS_DB_NAME = 'uks_uji_kp'
 php tests/MasterKeluhanTest.php
 php tests/SiklusKasusTest.php
 php tests/StarSchemaExportTest.php
@@ -145,7 +152,10 @@ php tests/PresensiLaporanHarianTest.php
 php tests/SmokePresensiHttpTest.php
 ```
 
-`PresensiLaporanHarianTest.php` memakai transaksi + rollback dan pengaman nama basis data. `SmokePresensiHttpTest.php` menjalankan `php -S` sungguhan lalu membuktikan: pulang tanpa laporan `submitted` ditolak, pulang sesudah submit berhasil, dan pegawai A tidak dapat submit atas nama B. Keduanya **hanya boleh dijalankan pada `uks_uji`** dan tidak pernah menyentuh basis data produksi `uks`. Smoke test membuat akun uji sementara dan menonaktifkannya di akhir; baris presensi/laporan uji sengaja dibiarkan sebagai jejak (tanpa reset, tanpa hard delete).
+`UKS_DB_NAME` ditangani di `src/Database.php` dan diwariskan ke `php -S` yang
+dipicu smoke test. Tanpa variabel itu, web memakai `uks_kp` seperti biasa.
+
+`PresensiLaporanHarianTest.php` memakai transaksi + rollback dan pengaman nama basis data. `SmokePresensiHttpTest.php` menjalankan `php -S` sungguhan lalu membuktikan: pulang tanpa laporan `submitted` ditolak, pulang sesudah submit berhasil, dan pegawai A tidak dapat submit atas nama B. Keduanya **hanya boleh dijalankan pada `uks_uji_kp`** dan tidak pernah menyentuh `uks_kp`, `uks`, atau `uks_uji`. Smoke test membuat akun uji sementara dan menonaktifkannya di akhir; baris presensi/laporan uji sengaja dibiarkan sebagai jejak (tanpa reset, tanpa hard delete).
 
 ## Deploy ke komputer UKS
 
@@ -188,7 +198,7 @@ public/assets/           CSS, JS, gambar
 sql/schema.sql           Struktur tabel
 sql/seed.sql             Data awal (akun, contoh master)
 sql/migrasi/             Perubahan skema untuk basis data yang sudah terisi (004 = presensi + laporan harian)
-tests/                   Pengujian otomatis; pengaman basis data uks_uji
+tests/                   Pengujian otomatis; pengaman basis data uks_uji_kp
 src/Xlsx.php             Pembaca .xlsx sederhana (tanpa Composer)
 src/SiswaImport.php      Pengubah baris Excel -> data siswa + simpan
 tools/import-siswa.php   Skrip impor daftar siswa resmi (.xlsx)

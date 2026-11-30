@@ -5,9 +5,10 @@ declare(strict_types=1);
  * Pengujian Fase 2: siklus kasus (tutup/buka), peristiwa append-only, dan
  * gejala terstruktur.
  *
- * HANYA boleh dijalankan pada basis data salinan `uks_uji`. Berkas ini
+ * HANYA boleh dijalankan pada basis data salinan `uks_uji_kp`. Berkas ini
  * menulis lalu membatalkan (rollback) seluruh perubahan, tetapi pengaman
- * nama basis data tetap dipasang supaya tidak pernah menyentuh `uks`.
+ * nama basis data tetap dipasang supaya tidak pernah menyentuh `uks_kp`,
+ * `uks`, maupun `uks_uji`.
  */
 
 require dirname(__DIR__) . '/src/bootstrap.php';
@@ -15,10 +16,10 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 $pdo    = Database::pdo();
 $namaDb = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
 
-if ($namaDb !== 'uks_uji') {
+if ($namaDb !== 'uks_uji_kp') {
     fwrite(
         STDERR,
-        'Dilewati: pengujian siklus kasus hanya boleh dijalankan pada basis data uks_uji '
+        'Dilewati: pengujian siklus kasus hanya boleh dijalankan pada basis data uks_uji_kp '
         . '(sekarang: ' . $namaDb . ").\n"
     );
     exit(0);

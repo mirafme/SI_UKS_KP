@@ -4,9 +4,9 @@ declare(strict_types=1);
 /**
  * Pengujian Presensi Kerja UKS dan Laporan Kerja Harian.
  *
- * HANYA boleh dijalankan pada basis data salinan `uks_uji`. Seluruh tulisan
+ * HANYA boleh dijalankan pada basis data salinan `uks_uji_kp`. Seluruh tulisan
  * dibatalkan (rollback), tetapi pengaman nama basis data tetap dipasang supaya
- * tidak pernah menyentuh `uks`.
+ * tidak pernah menyentuh `uks_kp`, `uks`, maupun `uks_uji`.
  *
  * Yang diuji bukan tombol tampilan, melainkan aturan di kelas Presensi,
  * LaporanHarian, dan hook pada Layanan.
@@ -17,10 +17,10 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 $pdo    = Database::pdo();
 $namaDb = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
 
-if ($namaDb !== 'uks_uji') {
+if ($namaDb !== 'uks_uji_kp') {
     fwrite(
         STDERR,
-        'Dilewati: pengujian presensi hanya boleh dijalankan pada basis data uks_uji '
+        'Dilewati: pengujian presensi hanya boleh dijalankan pada basis data uks_uji_kp '
         . '(sekarang: ' . $namaDb . ").\n"
     );
     exit(0);

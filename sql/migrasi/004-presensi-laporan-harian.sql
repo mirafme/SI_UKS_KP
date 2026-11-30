@@ -22,7 +22,7 @@
 -- yang sudah terisi; JANGAN menjalankan ulang sql/schema.sql.
 --
 -- Cara menjalankan (dari folder root proyek):
---   "C:\xampp\mysql\bin\mysql.exe" -u root uks_uji < sql/migrasi/004-presensi-laporan-harian.sql
+--   "C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql/migrasi/004-presensi-laporan-harian.sql
 --
 -- Rollback (SETELAH cadangan; menghapus seluruh isi presensi/laporan):
 --   DROP TABLE IF EXISTS `presensi_kerja_peristiwa`;

@@ -4,7 +4,10 @@ Panduan ini untuk **memasang dan memperbarui** SI UKS di komputer UKS. Repo
 bersifat **privat** dan pembaruan ditarik **secara manual** (tidak ada deploy
 otomatis), supaya tidak ada perubahan yang masuk tanpa disadari.
 
-Ganti `<AKUN>` dan `<REPO>` dengan akun dan nama repo GitHub yang dipakai.
+Ganti `<AKUN>` dan `<REPO>` dengan akun dan nama repo GitHub yang dipakai
+(proyek ini: `SI_UKS_KP`). Proyek ini memakai basis data **`uks_kp`** dan,
+untuk pengujian, **`uks_uji_kp`**. Keduanya terpisah dari `uks`/`uks_uji` milik
+proyek lain di folder `UKSWEBKU`; jangan mencampur keduanya.
 
 ---
 
@@ -43,7 +46,7 @@ copy config\config.local.php.example config\config.local.php
 ```
 
 Buka `config/config.local.php` dan sesuaikan bagian `db` bila berbeda dari
-bawaan (`127.0.0.1:3306`, database `uks`, user `root`, tanpa kata sandi).
+bawaan (`127.0.0.1:3306`, database `uks_kp`, user `root`, tanpa kata sandi).
 
 Berkas ini **tidak ikut di-commit** (lihat `.gitignore`), jadi aman memuat
 kredensial khusus komputer ini.
@@ -60,9 +63,9 @@ bagian E, lalu isi `username`/`password` di `config/config.local.php`.
 > berikutnya, pakai `sql/migrasi/` - lihat bagian D.
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\schema.sql
-"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\seed.sql
+"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks_kp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql\schema.sql
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql\seed.sql
 ```
 
 `seed.sql` membuat akun awal (kata sandi awal `uks12345`) beserta contoh master obat, tindakan, dan kategori keluhan. Saat pertama masuk, aplikasi **mewajibkan kata sandi diganti** sebelum modul lain bisa dibuka.
@@ -87,10 +90,11 @@ Cara cepat untuk mencoba (server bawaan PHP, hanya bisa dibuka dari komputer
 itu sendiri):
 
 ```sh
-php -S localhost:8000 -t public
+php -S localhost:8001 -t public
 ```
 
-Buka <http://localhost:8000>.
+Buka <http://localhost:8001>. Port 8001 dipakai agar tidak bentrok dengan
+server proyek lain; ganti bila perlu.
 
 Cara tetap di komputer UKS: jalankan **sekali** skrip pasang dari jendela
 PowerShell **Administrator**:
@@ -139,7 +143,7 @@ migrasinya (bagian D).
 jalankan **hanya** berkas migrasi itu:
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\001-wajib-ganti-sandi.sql
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql\migrasi\001-wajib-ganti-sandi.sql
 ```
 
 Setelah migrasi, semua akun lama ditandai wajib ganti sandi. Saat masuk
@@ -152,7 +156,7 @@ tabel `layanan_peristiwa`, master `gejala`, dan relasi `layanan_gejala`.
 Cadangkan basis data (bagian C), lalu jalankan **hanya** migrasi `003`:
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\003-siklus-kasus-gejala.sql
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql\migrasi\003-siklus-kasus-gejala.sql
 ```
 
 Migrasi ini idempoten, tidak mengubah baris `layanan`, dan tidak mengisi data
@@ -174,7 +178,7 @@ Buka Command Prompt / PowerShell di komputer UKS, lalu:
 
 ```sh
 mkdir storage\backup
-"C:\xampp\mysql\bin\mysqldump.exe" -u root --single-transaction --routines --triggers uks > "storage\backup\uks-2026-11-21.sql"
+"C:\xampp\mysql\bin\mysqldump.exe" -u root --single-transaction --routines --triggers uks_kp > "storage\backup\uks-kp-2026-11-21.sql"
 ```
 
 Ganti tanggal pada nama berkas. `--single-transaction` membuat dump konsisten
@@ -184,24 +188,25 @@ supaya data siswa tidak ikut hilang bila PC rusak.
 
 ### C.2 Menguji restore ke basis data uji
 
-**Jangan pernah** me-restore dump ke `uks` saat aplikasi sedang dipakai: semua
-data yang lebih baru akan tertimpa. Uji restore selalu ke basis data terpisah,
-misalnya `uks_uji`:
+**Jangan pernah** me-restore dump ke `uks_kp` saat aplikasi sedang dipakai:
+semua data yang lebih baru akan tertimpa. Uji restore selalu ke basis data uji
+`uks_uji_kp` milik proyek ini. **Jangan** memakai `uks` atau `uks_uji` milik
+proyek lain di folder `UKSWEBKU`:
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks_uji CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-"C:\xampp\mysql\bin\mysql.exe" -u root uks_uji < "storage\backup\uks-2026-11-21.sql"
+"C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS uks_uji_kp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+"C:\xampp\mysql\bin\mysql.exe" -u root uks_uji_kp < "storage\backup\uks-kp-2026-11-21.sql"
 ```
 
 Periksa hasilnya:
 
 ```sh
-"C:\xampp\mysql\bin\mysql.exe" -u root -e "SELECT COUNT(*) AS layanan FROM uks_uji.layanan; SELECT COUNT(*) AS siswa FROM uks_uji.siswa;"
+"C:\xampp\mysql\bin\mysql.exe" -u root -e "SELECT COUNT(*) AS layanan FROM uks_uji_kp.layanan; SELECT COUNT(*) AS siswa FROM uks_uji_kp.siswa;"
 ```
 
-Angka `layanan` dan `siswa` harus sama dengan `uks`. Setelah yakin, basis data
-uji boleh dibiarkan (untuk pengujian berikutnya) atau dihapus dengan
-`DROP DATABASE uks_uji;`. Jangan menghapus `uks`.
+Angka `layanan` dan `siswa` harus sama dengan sumber cadangannya. Setelah
+yakin, basis data uji (`uks_uji_kp`) boleh dibiarkan untuk pengujian berikutnya.
+Jangan menghapus `uks`, `uks_uji`, atau basis data proyek lain.
 
 ---
 
@@ -216,7 +221,7 @@ terisi. Untuk mengubah struktur setelah aplikasi dipakai:
 3. Jalankan **hanya berkas itu**:
 
    ```sh
-   "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql\migrasi\002-master-keluhan.sql
+   "C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql\migrasi\002-master-keluhan.sql
    ```
 
    Ganti nama berkas pada contoh di atas dengan migrasi yang sedang dipakai.
@@ -258,7 +263,7 @@ relasi obat/tindakan di dalam transaksi.
 
 ```sql
 CREATE USER 'uks_app'@'localhost' IDENTIFIED BY '<SANDI_APP_KUAT>';
-GRANT SELECT, INSERT, UPDATE, DELETE ON uks.* TO 'uks_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON uks_kp.* TO 'uks_app'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
@@ -270,7 +275,7 @@ migrasi menambah foreign key.
 
 ```sql
 CREATE USER 'uks_migrasi'@'localhost' IDENTIFIED BY '<SANDI_MIGRASI_KUAT>';
-GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CREATE, INDEX, REFERENCES ON uks.* TO 'uks_migrasi'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CREATE, INDEX, REFERENCES ON uks_kp.* TO 'uks_migrasi'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
@@ -311,7 +316,7 @@ cara aplikasi disajikan di komputer UKS:
 
 | Sebelum | Sesudah |
 |---|---|
-| `php -S localhost:8000` - hanya bisa dibuka dari komputer itu sendiri | Apache XAMPP melayani `public/` di port 80 |
+| `php -S localhost:8001` - hanya bisa dibuka dari komputer itu sendiri | Apache XAMPP melayani `public/` di port 80 |
 | harus dinyalakan ulang setiap kali komputer menyala | Apache + MariaDB jadi **layanan Windows** - menyala sendiri saat komputer dinyalakan |
 | tidak bisa diakses perangkat lain | firewall terbuka, HP/laptop di WiFi yang sama bisa membuka `http://<IP komputer UKS>` |
 

@@ -13,7 +13,7 @@
 -- yang sudah terisi; JANGAN menjalankan ulang sql/schema.sql.
 --
 -- Cara menjalankan (dari folder root proyek):
---   "C:\xampp\mysql\bin\mysql.exe" -u root uks < sql/migrasi/002-master-keluhan.sql
+--   "C:\xampp\mysql\bin\mysql.exe" -u root uks_kp < sql/migrasi/002-master-keluhan.sql
 --
 -- Rollback (SETELAH cadangan; hanya bila benar-benar diperlukan):
 --   UPDATE kategori_keluhan SET aktif = 1

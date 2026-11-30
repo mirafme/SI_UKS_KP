@@ -9,7 +9,7 @@
       3. `git pull --ff-only` - menarik pembaruan tanpa membuat merge baru.
       4. Memastikan server melayani aplikasi; bila belum, layanan Windows
          (hasil tools\pasang-apache.ps1) dinyalakan, atau server bawaan PHP
-         dijalankan di http://localhost:8000.
+         dijalankan di http://localhost:8001.
 
     Pemakaian (dari folder repo):
 
@@ -22,7 +22,7 @@
 
 [CmdletBinding()]
 param(
-    [int]$Port = 8000,
+    [int]$Port = 8001,
     [switch]$TanpaServer
 )
 
@@ -78,7 +78,7 @@ if ($TanpaServer) {
 
 # --- 4. Pastikan server hidup ----------------------------------------------
 # Server bisa berupa Apache (hasil tools\pasang-apache.ps1, port 80/8080)
-# atau server bawaan PHP yang lama (port 8000). Yang dianggap "hidup" hanya
+# atau server bawaan PHP proyek ini (port 8001). Yang dianggap "hidup" hanya
 # alamat yang menjawab dengan halaman SI UKS - bukan halaman lain di XAMPP.
 function Test-Server([string]$u) {
     try {
