@@ -13,6 +13,8 @@ declare(strict_types=1);
  *     (BR-03). Ada pun tidak ada "tutup hari".
  *   * Aturan koreksi: penulis boleh memperbaiki catatannya sendiri selama
  *     hari layanannya masih hari ini; selain itu hanya Kepala UKS.
+ *   * Aturan void mengikuti wewenang yang sama, tetapi dibatasi lagi sebelum
+ *     presensi pulang: sesudah pulang, pembatalan menjadi wewenang Kepala UKS.
  *   * Semua kueri memakai prepared statement.
  */
 final class Layanan
@@ -379,6 +381,153 @@ final class Layanan
         return 'Hanya Kepala UKS yang dapat memperbaiki catatan milik pengguna lain.';
     }
 
+    /**
+     * Boleh atau tidak sebuah catatan dibatalkan oleh pengguna tertentu.
+     *
+     * Kepala UKS selalu boleh, kapan saja. Petugas hanya boleh membatalkan
+     * catatannya sendiri pada hari layanan, dan hanya sebelum presensi pulang
+     * hari itu tercatat. Setelah itu wewenangnya beralih ke Kepala UKS.
+     *
+     * @param array<string,mixed> $layanan
+     */
+    public static function bolehVoid(
+        array $layanan,
+        int $penggunaId,
+        bool $kepala,
+        ?string $waktu = null
+    ): bool {
+        if ((int) ($layanan['void'] ?? 0) === 1) {
+            return false;
+        }
+
+        if ($kepala) {
+            return true;
+        }
+
+        return (int) ($layanan['dicatat_oleh'] ?? 0) === $penggunaId
+            && (string) $layanan['tanggal_layanan'] === self::hariDariWaktu($waktu)
+            && !self::sudahPulang($penggunaId, (string) $layanan['tanggal_layanan']);
+    }
+
+    /**
+     * Alasan singkat kenapa sebuah catatan tidak bisa dibatalkan, atau null
+     * bila memang boleh. Dipakai untuk pesan di lapis rute dan di model.
+     *
+     * @param array<string,mixed> $layanan
+     */
+    public static function alasanTidakBolehVoid(
+        array $layanan,
+        int $penggunaId,
+        bool $kepala,
+        ?string $waktu = null
+    ): ?string {
+        if (self::bolehVoid($layanan, $penggunaId, $kepala, $waktu)) {
+            return null;
+        }
+
+        if ((int) ($layanan['void'] ?? 0) === 1) {
+            return 'Catatan ini sudah dibatalkan sebelumnya.';
+        }
+
+        if ((int) ($layanan['dicatat_oleh'] ?? 0) !== $penggunaId) {
+            return 'Petugas UKS hanya dapat membatalkan catatan miliknya sendiri.';
+        }
+
+        if ((string) $layanan['tanggal_layanan'] !== self::hariDariWaktu($waktu)) {
+            return 'Catatan hari yang sudah lewat hanya dapat dibatalkan Kepala UKS.';
+        }
+
+        return 'Catatan ini tidak dapat dibatalkan karena presensi pulang sudah tercatat.';
+    }
+
+    /**
+     * Boleh atau tidak sebuah catatan dibatalkan dilihat dari id pengguna.
+     *
+     * Peran dibaca dari basis data, bukan dari sesi, supaya aturan ini tetap
+     * berlaku bila dipanggil dari luar rute HTTP.
+     */
+    public static function bolehVoidOleh(int $layananId, int $penggunaId, ?string $waktu = null): bool
+    {
+        $data = self::konteksVoid($layananId, $penggunaId);
+
+        if ($data === null) {
+            return false;
+        }
+
+        return self::bolehVoid(
+            $data,
+            $penggunaId,
+            (string) $data['pengguna_role'] === 'kepala_uks',
+            $waktu
+        );
+    }
+
+    /**
+     * Alasan penolakan void berdasarkan id pengguna, atau null bila boleh.
+     */
+    public static function alasanTidakBolehVoidOleh(
+        int $layananId,
+        int $penggunaId,
+        ?string $waktu = null
+    ): ?string {
+        $data = self::konteksVoid($layananId, $penggunaId);
+
+        if ($data === null) {
+            return 'Catatan layanan tidak ditemukan.';
+        }
+
+        return self::alasanTidakBolehVoid(
+            $data,
+            $penggunaId,
+            (string) $data['pengguna_role'] === 'kepala_uks',
+            $waktu
+        );
+    }
+
+    /**
+     * Data minimum untuk memutuskan wewenang void sebuah catatan.
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function konteksVoid(int $layananId, int $penggunaId): ?array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT l.void, l.dicatat_oleh, l.tanggal_layanan, u.role AS pengguna_role
+               FROM layanan l
+               JOIN pengguna u ON u.id = ?
+              WHERE l.id = ?
+              LIMIT 1'
+        );
+        $stmt->execute([$penggunaId, $layananId]);
+        $baris = $stmt->fetch();
+
+        return $baris === false ? null : $baris;
+    }
+
+    /** Tanggal hari ini, atau tanggal dari waktu uji yang diberikan. */
+    private static function hariDariWaktu(?string $waktu): string
+    {
+        if ($waktu === null) {
+            return date('Y-m-d');
+        }
+
+        return tanggal_valid(substr(trim($waktu), 0, 10)) ?? date('Y-m-d');
+    }
+
+    /** Benar bila presensi pulang sudah tercatat untuk pengguna dan tanggal itu. */
+    public static function sudahPulang(int $penggunaId, string $tanggal): bool
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT jam_pulang FROM presensi_kerja
+              WHERE pengguna_id = ? AND tanggal = ?
+              LIMIT 1'
+        );
+        $stmt->execute([$penggunaId, $tanggal]);
+        $baris = $stmt->fetch();
+
+        return $baris !== false && $baris['jam_pulang'] !== null;
+    }
+
     // -----------------------------------------------------------------
     // Input
     // -----------------------------------------------------------------
@@ -724,11 +873,31 @@ final class Layanan
     /**
      * Membatalkan (void) sebuah catatan. Catatan tetap ada supaya riwayat
      * kesehatan jujur: pernah dicatat, lalu dibatalkan, beserta alasannya.
+     *
+     * Wewenang ditegakkan di sini, bukan hanya di rute: Kepala UKS kapan saja,
+     * petugas hanya pada catatannya sendiri, hari ini, sebelum pulang.
+     *
+     * @throws InvalidArgumentException
      */
-    public static function batalkan(int $id, int $oleh, string $alasan): void
+    public static function batalkan(int $id, int $oleh, string $alasan, ?string $waktu = null): void
     {
-        self::transaksi(static function (PDO $pdo) use ($id, $oleh, $alasan): void {
-            $cari = $pdo->prepare('SELECT status, void FROM layanan WHERE id = ? LIMIT 1');
+        $alasan = trim($alasan);
+
+        if ($alasan === '') {
+            throw new InvalidArgumentException('Alasan pembatalan wajib diisi.');
+        }
+
+        if (mb_strlen($alasan) > 255) {
+            throw new InvalidArgumentException('Alasan pembatalan terlalu panjang (maksimal 255 karakter).');
+        }
+
+        self::transaksi(static function (PDO $pdo) use ($id, $oleh, $alasan, $waktu): void {
+            $cari = $pdo->prepare(
+                'SELECT status, void, dicatat_oleh, tanggal_layanan
+                   FROM layanan
+                  WHERE id = ?
+                  LIMIT 1'
+            );
             $cari->execute([$id]);
             $baris = $cari->fetch();
 
@@ -738,6 +907,18 @@ final class Layanan
 
             if ((int) $baris['void'] === 1) {
                 return;
+            }
+
+            $peran = $pdo->prepare('SELECT role FROM pengguna WHERE id = ? LIMIT 1');
+            $peran->execute([$oleh]);
+            $role = $peran->fetchColumn();
+            $kepala = is_string($role) && $role === 'kepala_uks';
+
+            if (!self::bolehVoid($baris, $oleh, $kepala, $waktu)) {
+                throw new InvalidArgumentException(
+                    self::alasanTidakBolehVoid($baris, $oleh, $kepala, $waktu)
+                    ?? 'Catatan ini tidak dapat dibatalkan.'
+                );
             }
 
             $stmt = $pdo->prepare(
@@ -755,6 +936,19 @@ final class Layanan
                     null,
                     $alasan,
                     $oleh
+                );
+
+                /*
+                 * Void oleh petugas sebelum pulang mengubah isi laporan yang
+                 * baru saja disubmit, jadi laporannya kembali ke draf. Hook
+                 * ini sendiri yang memeriksa kembali wewenang dan pulang;
+                 * void Kepala sengaja tidak memicu draf.
+                 */
+                LaporanHarian::setelahLayananDibatalkan(
+                    (int) $baris['dicatat_oleh'],
+                    (string) $baris['tanggal_layanan'],
+                    $oleh,
+                    $alasan
                 );
             }
         });

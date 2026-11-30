@@ -493,6 +493,61 @@ try {
     );
 
     // -----------------------------------------------------------------
+    // 9b. Void petugas sebelum pulang mengembalikan laporan ke draf.
+    // Memakai petugas uji ketiga supaya hitungan kasus 9 tidak berubah.
+    // -----------------------------------------------------------------
+    $pdo->prepare(
+        "INSERT INTO pengguna (nama, username, password_hash, role, aktif, harus_ganti_sandi)
+         VALUES (?, ?, ?, 'petugas_uks', 1, 0)"
+    )->execute([
+        'Uji Void Petugas HTTP',
+        'uji_void_' . bin2hex(random_bytes(4)),
+        password_hash('uks12345', PASSWORD_DEFAULT),
+    ]);
+    $petugasVoidId = (int) $pdo->lastInsertId();
+    $cek($petugasVoidId > 0, 'petugas uji untuk void tersedia');
+
+    $voidLayanan = Layanan::simpan($nilaiLayanan($hariIni), $petugasVoidId);
+    LaporanHarian::submit($petugasVoidId, $hariIni, false, 'Laporan sebelum void petugas');
+    $laporanVoidAwal = LaporanHarian::data($petugasVoidId, $hariIni);
+    $cek($laporanVoidAwal !== null && (string) $laporanVoidAwal['status'] === 'submitted', 'laporan uji void disubmit');
+
+    $idLaporanVoid = (int) $laporanVoidAwal['id'];
+    $jumlahPeristiwaVoidAwal = count(LaporanHarian::peristiwa($idLaporanVoid));
+
+    Presensi::datang($petugasVoidId, $hariIni, $hariIni . ' 07:10:00');
+    Layanan::batalkan($voidLayanan, $petugasVoidId, 'Uji void petugas');
+
+    $laporanSesudahVoid = LaporanHarian::data($petugasVoidId, $hariIni);
+    $cek($laporanSesudahVoid !== null && (string) $laporanSesudahVoid['status'] === 'draf', 'void petugas mengembalikan laporan ke draf');
+
+    $peristiwaVoid = LaporanHarian::peristiwa($idLaporanVoid);
+    $cek(count($peristiwaVoid) === $jumlahPeristiwaVoidAwal + 1, 'void petugas menambah satu peristiwa draf');
+    $terakhirVoid = $peristiwaVoid[count($peristiwaVoid) - 1];
+    $cek((string) $terakhirVoid['jenis'] === 'dikembali_draf', 'peristiwa void petugas adalah dikembali_draf');
+    $cek(str_contains((string) $terakhirVoid['alasan'], 'Uji void petugas'), 'alasan void ikut tercatat di laporan');
+
+    LaporanHarian::submit($petugasVoidId, $hariIni, true, 'Laporan nihil setelah void');
+    Presensi::pulang($petugasVoidId, $hariIni, '', $hariIni . ' 15:10:00');
+
+    $layananSetelahPulang = Layanan::simpan($nilaiLayanan($hariIni), $petugasVoidId);
+    $harusGagal(
+        static fn () => Layanan::batalkan($layananSetelahPulang, $petugasVoidId, 'Uji void setelah pulang'),
+        'presensi pulang',
+        'void petugas setelah pulang ditolak'
+    );
+    $cek(
+        (string) LaporanHarian::data($petugasVoidId, $hariIni)['status'] === 'submitted',
+        'penolakan void setelah pulang tidak mengubah laporan'
+    );
+
+    Layanan::batalkan($layananSetelahPulang, $kepalaId, 'Uji void kepala');
+    $cek(
+        (string) LaporanHarian::data($petugasVoidId, $hariIni)['status'] === 'submitted',
+        'void Kepala UKS tetap tidak mengembalikan laporan ke draf'
+    );
+
+    // -----------------------------------------------------------------
     // 10. Ringkasan harian mengikuti tanggal dan pengguna
     // -----------------------------------------------------------------
     $ringkasan = LaporanHarian::ringkasan($petugasId, $tAwal);

@@ -333,6 +333,24 @@ $peristiwaBaris = static function (array $r): array {
                                                 </details>
                                             <?php endif; ?>
 
+                                            <?php if (!$void && !empty($r['boleh_void'])): ?>
+                                                <form method="post"
+                                                    action="<?= e(base_url('layanan/' . (int) $r['id'] . '/void')) ?>"
+                                                    class="mt-space-sm flex flex-col gap-space-2xs rounded-[10px] border border-dashed border-destructive/40 p-space-sm">
+                                                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                                                    <label for="alasan-void-<?= (int) $r['id'] ?>" class="text-label-sm text-muted-foreground">Alasan pembatalan</label>
+                                                    <input id="alasan-void-<?= (int) $r['id'] ?>" name="alasan_void" type="text"
+                                                        maxlength="255" required autocomplete="off"
+                                                        placeholder="Contoh: salah pilih siswa"
+                                                        class="h-[38px] w-full rounded-[10px] border border-input bg-card px-space-sm text-label-md text-foreground outline-none focus:border-destructive focus:ring-1 focus:ring-destructive">
+                                                    <button type="submit"
+                                                        class="inline-flex h-8 items-center justify-center gap-space-xs rounded-[10px] border border-destructive/50 px-space-md text-label-md font-semibold text-destructive transition-colors hover:bg-rujuk-bg">
+                                                        <?= icon('trash', 'size-4') ?>
+                                                        Batalkan catatan
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+
                                             <?php $daftarPeristiwa = $peristiwaBaris($r); ?>
                                             <details class="mt-space-sm">
                                                 <summary class="cursor-pointer text-label-sm font-semibold text-primary">

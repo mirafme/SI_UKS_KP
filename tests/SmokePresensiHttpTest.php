@@ -12,10 +12,11 @@ declare(strict_types=1);
  *      `pengguna_id` milik B.
  *
  * Setiap kali dijalankan skrip ini membuat akun petugas uji baru di
- * `uks_uji_kp`, lalu menonaktifkannya di akhir. Baris presensi/laporan yang
- * dihasilkan sengaja dibiarkan sebagai jejak uji: tidak ada reset dan tidak
- * ada hard delete. Basis data `uks_kp`, `uks`, dan `uks_uji` tidak pernah
- * disentuh oleh skrip ini.
+ * `uks_uji_kp`, lalu menonaktifkannya di akhir. Akun kedua dipakai untuk
+ * memeriksa tombol void di riwayat dan penutupan kasus langsung dari
+ * Dashboard lewat HTTP. Baris presensi/laporan yang dihasilkan sengaja
+ * dibiarkan sebagai jejak uji: tidak ada reset dan tidak ada hard delete.
+ * Basis data `uks_kp`, `uks`, dan `uks_uji` tidak pernah disentuh oleh skrip ini.
  */
 
 require dirname(__DIR__) . '/src/bootstrap.php';
@@ -40,6 +41,7 @@ $cek = static function (bool $benar, string $kasus): void {
 
 $sandiUji = getenv('UKS_UJI_PASSWORD') ?: 'uks12345';
 $usernameUji = 'uji_http_' . bin2hex(random_bytes(4));
+$usernameVoidUji = 'uji_http_' . bin2hex(random_bytes(4));
 
 $pdo->prepare(
     "INSERT INTO pengguna (nama, username, password_hash, role, aktif, harus_ganti_sandi)
@@ -52,8 +54,19 @@ $pdo->prepare(
 $petugasId = (int) $pdo->lastInsertId();
 $cek($petugasId > 0, 'akun petugas uji berhasil dibuat');
 
-$stmtTarget = $pdo->prepare('SELECT id FROM pengguna WHERE id <> ? ORDER BY id LIMIT 1');
-$stmtTarget->execute([$petugasId]);
+$pdo->prepare(
+    "INSERT INTO pengguna (nama, username, password_hash, role, aktif, harus_ganti_sandi)
+     VALUES (?, ?, ?, 'petugas_uks', 1, 0)"
+)->execute([
+    'Petugas Uji Void HTTP ' . $usernameVoidUji,
+    $usernameVoidUji,
+    password_hash($sandiUji, PASSWORD_DEFAULT),
+]);
+$petugasVoidId = (int) $pdo->lastInsertId();
+$cek($petugasVoidId > 0, 'akun petugas uji void berhasil dibuat');
+
+$stmtTarget = $pdo->prepare('SELECT id FROM pengguna WHERE id NOT IN (?, ?) ORDER BY id LIMIT 1');
+$stmtTarget->execute([$petugasId, $petugasVoidId]);
 $targetId = (int) $stmtTarget->fetchColumn();
 $cek($targetId > 0, 'ada pengguna lain sebagai sasaran submit atas nama orang lain');
 
@@ -115,10 +128,12 @@ $matikanServer = static function () use (&$proses, &$pipes): void {
     $proses = null;
 };
 
-register_shutdown_function(static function () use ($matikanServer, $pdo, $petugasId): void {
+register_shutdown_function(static function () use ($matikanServer, $pdo, $petugasId, $petugasVoidId): void {
     // Nonaktifkan akun uji; jangan pernah menghapus barisnya.
-    if ($petugasId > 0) {
-        $pdo->prepare('UPDATE pengguna SET aktif = 0 WHERE id = ?')->execute([$petugasId]);
+    foreach ([$petugasId, $petugasVoidId] as $idUji) {
+        if ($idUji > 0) {
+            $pdo->prepare('UPDATE pengguna SET aktif = 0 WHERE id = ?')->execute([$idUji]);
+        }
     }
 
     $matikanServer();
@@ -289,8 +304,141 @@ $cek(Presensi::data($targetId, $tanggalUji) === null, 'presensi B tidak dibuat o
 $statusAkhir = Presensi::statusHari($petugasId, $tanggalUji);
 $cek($statusAkhir['laporan_submitted'] && $statusAkhir['aksi'] === 'selesai', 'keadaan akhir presensi A lengkap');
 
-echo 'Lulus: smoke test HTTP presensi dan laporan harian (akun uji ' . $usernameUji
-    . ', tanggal ' . $tanggalUji . "). \n";
+// ---------------------------------------------------------------------
+// 5. Void dari riwayat dan tutup kasus dari Dashboard lewat HTTP
+// ---------------------------------------------------------------------
+$siswaUjiId = (int) $pdo->query("SELECT id FROM siswa WHERE status = 'aktif' ORDER BY id LIMIT 1")->fetchColumn();
+$idKategoriUji = (int) $pdo->query('SELECT id FROM kategori_keluhan WHERE aktif = 1 ORDER BY id LIMIT 1')->fetchColumn();
+$tindakanUji = $pdo->query('SELECT id, wajib_obat FROM tindakan WHERE aktif = 1 ORDER BY wajib_obat ASC, id ASC LIMIT 1')->fetch();
+$cek($siswaUjiId > 0 && $idKategoriUji > 0 && is_array($tindakanUji), 'data pendukung catatan uji void tersedia');
+
+$obatUji = [];
+if ((int) $tindakanUji['wajib_obat'] === 1) {
+    $idObatUji = (int) $pdo->query('SELECT id FROM obat WHERE aktif = 1 ORDER BY id LIMIT 1')->fetchColumn();
+    $cek($idObatUji > 0, 'obat aktif tersedia untuk tindakan wajib obat');
+    $obatUji = [$idObatUji];
+}
+
+$buatCatatanUji = static function () use ($petugasVoidId, $siswaUjiId, $idKategoriUji, $tindakanUji, $obatUji): int {
+    $bersih = Layanan::rapikan([
+        'siswa_id'            => $siswaUjiId,
+        'tanggal_layanan'     => date('Y-m-d'),
+        'keluhan'             => 'Keluhan uji void HTTP',
+        'kategori_keluhan_id' => $idKategoriUji,
+        'suhu'                => '36.8',
+        'status'              => 'di_uks',
+        'keterangan'          => '',
+        'tindakan'            => [(int) $tindakanUji['id']],
+        'obat'                => $obatUji,
+        'gejala'              => [],
+    ]);
+
+    $galat = Layanan::validasi($bersih);
+    if ($galat !== []) {
+        throw new RuntimeException('Gagal: catatan uji void tidak lolos validasi: ' . json_encode($galat));
+    }
+
+    return Layanan::simpan($bersih, $petugasVoidId);
+};
+
+$catatanVoidA = $buatCatatanUji();
+$catatanVoidB = $buatCatatanUji();
+$catatanVoidC = $buatCatatanUji();
+
+// Masuk sebagai petugas pemilik catatan.
+$halamanMasukVoid = $permintaan('GET', '/', null);
+$cookieVoid = $halamanMasukVoid['cookie'];
+$cek($cookieVoid !== null, 'cookie sesi petugas void diterima');
+$tokenVoid = $tokenDari($halamanMasukVoid['body']);
+
+$masukVoid = $permintaan('POST', '/login', $cookieVoid, [
+    'csrf_token' => $tokenVoid,
+    'username'   => $usernameVoidUji,
+    'password'   => $sandiUji,
+]);
+$cek($masukVoid['status'] === 302 && str_contains($masukVoid['location'], '/dashboard'), 'login petugas void berhasil');
+$cookieVoid = $masukVoid['cookie'] ?? $cookieVoid;
+
+$halamanRiwayat = $permintaan('GET', '/siswa/' . $siswaUjiId, $cookieVoid);
+$cookieVoid = $halamanRiwayat['cookie'] ?? $cookieVoid;
+$cek(str_contains($halamanRiwayat['body'], 'Batalkan catatan'), 'tombol void terlihat di riwayat');
+$cek(
+    str_contains($halamanRiwayat['body'], '/layanan/' . $catatanVoidA . '/void'),
+    'form void mengarah ke catatan yang benar'
+);
+$tokenVoid = $tokenDari($halamanRiwayat['body']);
+
+$voidHttp = $permintaan('POST', '/layanan/' . $catatanVoidA . '/void', $cookieVoid, [
+    'csrf_token'  => $tokenVoid,
+    'alasan_void' => 'Salah pilih siswa (uji HTTP)',
+]);
+$cek(
+    $voidHttp['status'] === 302 && str_contains($voidHttp['location'], '/siswa/' . $siswaUjiId),
+    'void lewat HTTP berhasil dan kembali ke riwayat'
+);
+$cookieVoid = $voidHttp['cookie'] ?? $cookieVoid;
+
+$barisVoidA = Layanan::detail($catatanVoidA);
+$cek((int) $barisVoidA['void'] === 1, 'catatan A tersimpan sebagai void');
+$cek((int) $barisVoidA['void_oleh'] === $petugasVoidId, 'petugas pemilik tercatat sebagai pembatal');
+$cek((string) $barisVoidA['alasan_void'] === 'Salah pilih siswa (uji HTTP)', 'alasan void tersimpan');
+
+$voidKosong = $permintaan('POST', '/layanan/' . $catatanVoidB . '/void', $cookieVoid, [
+    'csrf_token'  => $tokenVoid,
+    'alasan_void' => '',
+]);
+$cek($voidKosong['status'] === 302, 'void tanpa alasan ditolak dengan redirect');
+$cookieVoid = $voidKosong['cookie'] ?? $cookieVoid;
+
+$halamanVoidKosong = $permintaan('GET', '/siswa/' . $siswaUjiId, $cookieVoid);
+$cek(
+    str_contains($halamanVoidKosong['body'], 'Alasan pembatalan wajib diisi.'),
+    'pesan alasan wajib tampil setelah penolakan'
+);
+$cek((int) Layanan::detail($catatanVoidB)['void'] === 0, 'catatan B tetap sah setelah alasan kosong');
+
+$voidCsrf = $permintaan('POST', '/layanan/' . $catatanVoidC . '/void', $cookieVoid, [
+    'csrf_token'  => str_repeat('0', 32),
+    'alasan_void' => 'Uji CSRF',
+]);
+$cek($voidCsrf['status'] === 302, 'void dengan CSRF salah ditolak dengan redirect');
+$cookieVoid = $voidCsrf['cookie'] ?? $cookieVoid;
+
+$halamanVoidCsrf = $permintaan('GET', '/siswa/' . $siswaUjiId, $cookieVoid);
+$cek(
+    str_contains($halamanVoidCsrf['body'], 'Sesi form sudah tidak berlaku.'),
+    'pesan CSRF tampil setelah penolakan'
+);
+$cek((int) Layanan::detail($catatanVoidC)['void'] === 0, 'catatan C tetap sah setelah CSRF salah');
+
+// Tutup langsung dari Dashboard.
+$halamanDashboard = $permintaan('GET', '/dashboard', $cookieVoid);
+$cookieVoid = $halamanDashboard['cookie'] ?? $cookieVoid;
+$cek(str_contains($halamanDashboard['body'], 'Kasus belum ditutup'), 'antrean kasus tampil di Dashboard');
+$cek(
+    str_contains($halamanDashboard['body'], '/layanan/' . $catatanVoidB . '/selesai'),
+    'form tutup kasus tersedia langsung di Dashboard'
+);
+$cek(
+    str_contains($halamanDashboard['body'], 'name="kembali" value="dashboard"'),
+    'form tutup kasus membawa penanda kembali ke Dashboard'
+);
+$tokenDashboard = $tokenDari($halamanDashboard['body']);
+
+$tutupHttp = $permintaan('POST', '/layanan/' . $catatanVoidB . '/selesai', $cookieVoid, [
+    'csrf_token'  => $tokenDashboard,
+    'hasil_akhir' => 'tuntas',
+    'kembali'     => 'dashboard',
+]);
+$cek($tutupHttp['status'] === 302 && $tutupHttp['location'] === '/', 'tutup dari Dashboard kembali ke Dashboard');
+
+$detailTutup = Layanan::detail($catatanVoidB);
+$cek($detailTutup['selesai_pada'] !== null, 'kasus tersimpan sebagai ditutup');
+$cek((string) $detailTutup['hasil_akhir'] === 'tuntas', 'hasil akhir pilihan Dashboard tersimpan');
+$cek((string) $detailTutup['status'] === 'di_uks', 'menutup dari Dashboard tidak mengubah status tindak lanjut');
+
+echo 'Lulus: smoke test HTTP presensi, laporan harian, void, dan tutup dari Dashboard (akun uji '
+    . $usernameUji . ', tanggal ' . $tanggalUji . "). \n";
 
 // Matikan server sebelum skrip selesai; shutdown function hanya pengaman.
 $matikanServer();

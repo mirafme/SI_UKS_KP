@@ -526,15 +526,25 @@ if (str_starts_with($path, '/siswa')) {
             return;
         }
 
+        $riwayat    = Siswa::riwayat($id);
+        $penggunaId = (int) (Auth::user()['id'] ?? 0);
+
+        // Flag tampilan memakai helper yang sama dengan pembatalan di server,
+        // supaya tombol tidak muncul pada catatan yang akan ditolak.
+        foreach ($riwayat as &$barisRiwayat) {
+            $barisRiwayat['boleh_void'] = Layanan::bolehVoidOleh((int) $barisRiwayat['id'], $penggunaId);
+        }
+        unset($barisRiwayat);
+
         render_app('siswa/detail', [
             'title'         => (string) $siswa['nama'] . ' | ' . config('app_name'),
             'user'          => Auth::user(),
             'active'        => 'siswa',
             'siswa'         => $siswa,
-            'riwayat'       => Siswa::riwayat($id),
+            'riwayat'       => $riwayat,
             'galat'         => $galatSiswa,
             'boleh_koreksi' => Auth::isKepala(),
-            'pengguna_id'   => (int) (Auth::user()['id'] ?? 0),
+            'pengguna_id'   => $penggunaId,
             'kepala'        => Auth::isKepala(),
         ]);
     };
@@ -860,8 +870,6 @@ if (str_starts_with($path, '/layanan')) {
             'kategoriMaster' => Layanan::masterKategoriForm($layananId > 0 ? $layananId : null),
             // Gejala nonaktif yang sudah melekat juga dipertahankan.
             'gejalaMaster'   => Layanan::masterGejalaForm($layananId > 0 ? $layananId : null),
-            // Membatalkan catatan adalah wewenang Kepala UKS (FR-08).
-            'boleh_void'     => $mode === 'ubah' && Auth::isKepala(),
             'layananId'      => $layananId,
         ]);
     };
@@ -1061,7 +1069,9 @@ if (str_starts_with($path, '/layanan')) {
 
         if (!csrf_verify($_POST['csrf_token'] ?? null)) {
             flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
-            redirect('/siswa/' . (int) $layanan['siswa_id']);
+            redirect((string) ($_POST['kembali'] ?? '') === 'dashboard'
+                ? '/'
+                : '/siswa/' . (int) $layanan['siswa_id']);
         }
 
         try {
@@ -1077,7 +1087,10 @@ if (str_starts_with($path, '/layanan')) {
             flash($e->getMessage());
         }
 
-        redirect('/siswa/' . (int) $layanan['siswa_id']);
+        // Form Dashboard mengirim penanda tetap; URL tidak pernah diambil
+        // dari POST supaya tidak menjadi open redirect.
+        $kembaliDashboard = (string) ($_POST['kembali'] ?? '') === 'dashboard';
+        redirect($kembaliDashboard ? '/' : '/siswa/' . (int) $layanan['siswa_id']);
     }
 
     // --- Buka kembali kasus (Kepala UKS) ---
@@ -1110,7 +1123,7 @@ if (str_starts_with($path, '/layanan')) {
         redirect('/siswa/' . (int) $layanan['siswa_id']);
     }
 
-    // --- Batalkan catatan (Kepala UKS) ---
+    // --- Batalkan catatan (petugas sebelum pulang; Kepala kapan saja) ---
     if (preg_match('#^/layanan/(\d+)/void$#', $path, $cocok) === 1 && $method === 'POST') {
         $idLayanan = (int) $cocok[1];
         $layanan    = Layanan::detail($idLayanan);
@@ -1120,18 +1133,20 @@ if (str_starts_with($path, '/layanan')) {
             exit;
         }
 
-        if (!$kepala) {
-            flash('Hanya Kepala UKS yang dapat membatalkan catatan layanan.');
+        /*
+         * Keputusan ada di model. Pemeriksaan di sini hanya supaya pesannya
+         * enak dibaca; permintaan buatan tetap ditolak oleh batalkan().
+         */
+        if (!Layanan::bolehVoidOleh($idLayanan, (int) $pengguna['id'])) {
+            flash(
+                Layanan::alasanTidakBolehVoidOleh($idLayanan, (int) $pengguna['id'])
+                ?? 'Catatan ini tidak dapat dibatalkan.'
+            );
             redirect('/siswa/' . (int) $layanan['siswa_id']);
         }
 
         if (!csrf_verify($_POST['csrf_token'] ?? null)) {
             flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
-            redirect('/layanan/' . $idLayanan . '/ubah');
-        }
-
-        if ((int) $layanan['void'] === 1) {
-            flash('Catatan ini sudah dibatalkan sebelumnya.');
             redirect('/siswa/' . (int) $layanan['siswa_id']);
         }
 
@@ -1139,12 +1154,16 @@ if (str_starts_with($path, '/layanan')) {
 
         if ($alasan === '') {
             flash('Alasan pembatalan wajib diisi.');
-            redirect('/layanan/' . $idLayanan . '/ubah');
+            redirect('/siswa/' . (int) $layanan['siswa_id']);
         }
 
-        Layanan::batalkan($idLayanan, (int) $pengguna['id'], $alasan);
+        try {
+            Layanan::batalkan($idLayanan, (int) $pengguna['id'], $alasan);
+            flash('Catatan layanan dibatalkan.');
+        } catch (InvalidArgumentException $e) {
+            flash($e->getMessage());
+        }
 
-        flash('Catatan layanan dibatalkan.');
         redirect('/siswa/' . (int) $layanan['siswa_id']);
     }
 }

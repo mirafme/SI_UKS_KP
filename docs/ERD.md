@@ -11,7 +11,7 @@ Nama tabel dan kolom di sini **harus sama** dengan `sql/schema.sql`.
 | `siswa` → `layanan` | 1 : N | Satu siswa memiliki banyak catatan layanan |
 | `pengguna` → `layanan` (`dicatat_oleh`) | 1 : N | Petugas yang mencatat layanan |
 | `pengguna` → `layanan` (`diubah_oleh`) | 1 : N | Petugas yang terakhir mengubah catatan |
-| `pengguna` → `layanan` (`void_oleh`) | 1 : N | Kepala UKS yang membatalkan catatan |
+| `pengguna` → `layanan` (`void_oleh`) | 1 : N | Pengguna yang membatalkan catatan (Kepala UKS kapan saja; petugas sebelum pulang) |
 | `pengguna` → `layanan` (`ditutup_oleh`) | 1 : N | Pengguna yang menutup kasus |
 | `kategori_keluhan` → `layanan` | 1 : N | Kategori wajib untuk catatan baru/perbaikan; data lama boleh `NULL` |
 | `layanan` ↔ `tindakan` | N : N | Lewat tabel `layanan_tindakan` |
@@ -108,7 +108,7 @@ erDiagram
         int      diubah_oleh FK "NULL"
         tinyint  void "1 = dibatalkan, bukan dihapus"
         text     alasan_void "NULL"
-        int      void_oleh FK "NULL"
+        int      void_oleh FK "NULL; Kepala kapan saja, petugas sebelum pulang"
         datetime void_pada "NULL"
         datetime created_at "kapan dicatat"
         datetime updated_at
@@ -442,7 +442,8 @@ Cara paling otentik untuk laporan KP (diagram dibuat dari database yang benar-be
 - Presensi kerja dan laporan harian ditambahkan lewat migrasi `004`. Kedua tabel induk unik per `(pengguna_id, tanggal)`; tidak ada hard delete, dan semua FK `ON DELETE RESTRICT`.
 - `pengguna.shift_mulai`/`shift_selesai` sengaja dibiarkan `NULL` oleh migrasi. Bila belum diatur, `terlambat` dan `pulang_awal` tidak dihitung dan halaman `/kepatuhan` menampilkan peringatan. Jam mulai dan selesai wajib diisi berdua atau keduanya kosong.
 - `presensi_kerja.kunci_digunakan_pada` menandai pemakaian kunci darurat yang **hanya sekali** untuk satu pegawai per tanggal. Kolom `kunci_dibuka_oleh`, `kunci_dibuka_pada`, dan `alasan_buka_kunci` sengaja tidak dikosongkan saat kunci habis dipakai, supaya jejak permanen.
-- `laporan_harian.jumlah_layanan` adalah salinan saat submit, bukan angka yang dihitung ulang otomatis. Layanan baru/perbaikan petugas pada hari yang sama mengembalikan status ke `draf` hanya sebelum pulang tercatat; void oleh Kepala UKS tidak memicu draf.
+- `laporan_harian.jumlah_layanan` adalah salinan saat submit, bukan angka yang dihitung ulang otomatis. Layanan baru/perbaikan/**void** petugas pada hari yang sama mengembalikan status ke `draf` hanya sebelum pulang tercatat; void oleh Kepala UKS tidak memicu draf. `Layanan::batalkan()` memanggil `LaporanHarian::setelahLayananDibatalkan()` di dalam transaksi yang sama, jadi aturan ini berlaku juga bila void dipanggil dari luar rute HTTP.
+- Wewenang void mengikuti wewenang koreksi, dengan tambahan batas pulang: Kepala UKS kapan saja; petugas hanya catatannya sendiri, pada `tanggal_layanan` hari ini, dan sebelum `presensi_kerja.jam_pulang` tercatat. Alasan wajib (maksimal 255 karakter), dan peristiwa `dibatalkan` ditulis ke `layanan_peristiwa` tanpa mengubah `status` maupun `tanggal_layanan`. Tombol di riwayat siswa hanya kenyamanan; penolakan tetap dilakukan di model.
 - `presensi_kerja_peristiwa` dan `laporan_harian_peristiwa` bersifat **append-only** seperti `layanan_peristiwa`: aplikasi hanya menambah baris, tidak pernah mengubah atau menghapusnya. Keduanya menyimpan alasan untuk setiap aksi sensitif (buka kunci, buka kembali laporan, pulang awal, tidak bertugas).
 - Ini adalah kontrol SOP pelaporan, bukan sistem kepegawaian. Fingerprint, penggajian/penilaian kepegawaian, dan peringatan menjelang akhir hari berada di luar lingkup revisi.
 

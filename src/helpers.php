@@ -527,11 +527,7 @@ function hasil_label(?string $hasil): string
  */
 function hasil_default(string $status): string
 {
-    return match ($status) {
-        'dirujuk'  => 'dirujuk',
-        'di_kamar' => 'membaik',
-        default    => 'tuntas',
-    };
+    return Layanan::hasilDefault($status);
 }
 
 /**

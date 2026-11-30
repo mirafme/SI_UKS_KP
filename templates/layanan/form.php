@@ -440,29 +440,4 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
     </div>
 </form>
 
-<?php if ($boleh_void): ?>
-    <details class="mt-space-xl rounded-2xl border border-dashed border-destructive/40 bg-card p-space-xl">
-        <summary class="cursor-pointer text-label-lg font-semibold text-destructive">Batalkan catatan ini</summary>
-        <p class="mt-space-sm text-body-sm text-muted-foreground">
-            Catatan tidak dihapus, hanya ditandai dibatalkan beserta alasannya. Riwayat kesehatan tetap jujur dan
-            angka pada laporan otomatis tidak lagi menghitung catatan ini.
-        </p>
-
-        <form method="post" action="<?= e(base_url('layanan/' . (int) $layananId . '/void')) ?>" class="mt-space-lg flex flex-col gap-space-md">
-            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-            <div>
-                <label for="alasan_void" class="text-label-sm font-medium text-muted-foreground">Alasan pembatalan</label>
-                <input id="alasan_void" name="alasan_void" type="text" maxlength="255" required
-                    placeholder="Contoh: salah pilih siswa"
-                    class="<?= e($inp) ?> mt-space-2xs">
-            </div>
-            <button type="submit"
-                class="inline-flex h-[42px] items-center justify-center gap-space-sm self-start rounded-[10px] border border-destructive/50 px-space-lg text-label-lg font-semibold text-destructive transition-colors hover:bg-rujuk-bg">
-                <?= icon('trash', 'size-4') ?>
-                Batalkan catatan
-            </button>
-        </form>
-    </details>
-<?php endif; ?>
-
 <script src="<?= e(asset('js/layanan.js') . '?v=' . config('app_version')) ?>"></script>

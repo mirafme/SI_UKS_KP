@@ -13,6 +13,9 @@ $keluhan      = $ringkasan['keluhan'];
 $recent       = $ringkasan['recent'];
 $totalLayanan = (int) $ringkasan['totalLayanan'];
 
+$kasusTerbuka          = $ringkasan['kasusTerbuka'] ?? [];
+$kasusLamaTanpaPenutupan = (int) ($ringkasan['kasusLamaTanpaPenutupan'] ?? 0);
+
 $kunjungan = (int) $kpi['kunjungan'];
 $kamar     = (int) $kpi['kamar'];
 $rujuk     = (int) $kpi['rujuk'];
@@ -185,6 +188,99 @@ $kartu = [
             </div>
         <?php endforeach; ?>
     </div>
+
+    <!-- Antrean kasus belum ditutup: pintasan menutup tanpa membuka riwayat dulu -->
+    <section class="overflow-hidden rounded-2xl border border-border bg-card shadow-card" aria-labelledby="judul-kasus-terbuka">
+        <div class="flex flex-col gap-space-sm border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 id="judul-kasus-terbuka" class="text-headline-sm text-foreground">Kasus belum ditutup</h2>
+                <p class="mt-0.5 text-label-sm text-muted-foreground">
+                    <?= count($kasusTerbuka) ?> kasus pada <?= (int) $windowDays ?> hari terakhir
+                    <span aria-hidden="true">&middot;</span>
+                    diurutkan dari yang terlama
+                </p>
+            </div>
+            <span class="text-label-sm text-muted-foreground">Periode <?= e($periode) ?></span>
+        </div>
+
+        <?php if ($kasusTerbuka === []): ?>
+            <p class="px-space-xl py-space-lg text-body-md text-muted-foreground">
+                Tidak ada kasus terbuka pada <?= (int) $windowDays ?> hari terakhir.
+            </p>
+        <?php else: ?>
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-left">
+                    <thead>
+                        <tr class="border-b border-border bg-muted text-label-sm uppercase tracking-wider text-muted-foreground">
+                            <th scope="col" class="px-space-xl py-space-md font-semibold">Tanggal</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Siswa</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Keluhan</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Tindak lanjut</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Keadaan</th>
+                            <th scope="col" class="px-space-xl py-space-md font-semibold">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border text-body-md">
+                        <?php foreach ($kasusTerbuka as $k): ?>
+                            <?php $idKasus = (int) $k['id']; ?>
+                            <tr class="transition-colors hover:bg-muted/50">
+                                <td class="whitespace-nowrap px-space-xl py-space-md text-body-sm text-muted-foreground">
+                                    <?= e(format_tanggal_id((string) $k['tanggal_layanan'], 'short')) ?>
+                                </td>
+                                <td class="px-space-md py-space-md">
+                                    <a href="<?= e(base_url('siswa/' . (int) $k['siswa_id'])) ?>"
+                                       class="font-medium text-foreground transition-colors hover:text-primary hover:underline">
+                                        <?= e((string) $k['siswa_nama']) ?>
+                                    </a>
+                                    <div class="text-label-sm text-muted-foreground">Kelas <?= e((string) $k['siswa_kelas']) ?></div>
+                                </td>
+                                <td class="max-w-xs truncate px-space-md py-space-md text-muted-foreground">
+                                    <?= e(trim((string) ($k['keluhan'] ?? '')) !== '' ? (string) $k['keluhan'] : '-') ?>
+                                </td>
+                                <td class="whitespace-nowrap px-space-md py-space-md"><?= status_chip((string) $k['status']) ?></td>
+                                <td class="whitespace-nowrap px-space-md py-space-md">
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-space-sm py-0.5 text-label-sm font-medium text-muted-foreground">
+                                        <span class="size-1.5 shrink-0 rounded-full bg-muted-foreground"></span>Terbuka
+                                    </span>
+                                </td>
+                                <td class="px-space-xl py-space-md">
+                                    <form method="post" action="<?= e(base_url('layanan/' . $idKasus . '/selesai')) ?>"
+                                          class="flex flex-wrap items-center gap-space-xs">
+                                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                                        <input type="hidden" name="kembali" value="dashboard">
+                                        <select name="hasil_akhir" aria-label="Hasil akhir untuk <?= e((string) $k['siswa_nama']) ?>"
+                                            class="h-[38px] rounded-[10px] border border-input bg-card px-space-sm text-label-md text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                                            <?php foreach (Layanan::HASIL_AKHIR as $h): ?>
+                                                <option value="<?= e($h) ?>" <?= $h === (string) $k['hasil_usulan'] ? 'selected' : '' ?>>
+                                                    <?= e(hasil_label($h)) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button type="submit"
+                                            class="inline-flex h-[38px] items-center rounded-[10px] bg-primary px-space-md text-label-md font-semibold text-primary-foreground transition-colors hover:bg-primary-hover">
+                                            Tutup
+                                        </button>
+                                        <a href="<?= e(base_url('siswa/' . (int) $k['siswa_id'])) ?>"
+                                           class="inline-flex h-[38px] items-center text-label-md font-semibold text-primary transition-colors hover:text-primary-hover">
+                                            Riwayat
+                                        </a>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($kasusLamaTanpaPenutupan > 0): ?>
+            <div class="border-t border-border px-space-xl py-space-md text-label-sm text-muted-foreground">
+                Ada <?= e((string) $kasusLamaTanpaPenutupan) ?> catatan lama tanpa penutupan sebelum
+                <?= e(format_tanggal_id((string) $ringkasan['windowStart'], 'short')) ?>.
+                Tidak dimasukkan antrean dan tidak berarti masih sakit.
+            </div>
+        <?php endif; ?>
+    </section>
 
     <?php if ($totalLayanan === 0): ?>
         <!-- Keadaan kosong: belum ada satu pun layanan tercatat -->

@@ -242,6 +242,95 @@ try {
     );
 
     // -----------------------------------------------------------------
+    // 8b. Wewenang void: petugas sebelum pulang, Kepala kapan saja
+    // -----------------------------------------------------------------
+    $tambahPetugas = static function (string $awalNama) use ($pdo): int {
+        $pdo->prepare(
+            "INSERT INTO pengguna (nama, username, password_hash, role, aktif, harus_ganti_sandi)
+             VALUES (?, ?, ?, 'petugas_uks', 1, 0)"
+        )->execute([
+            $awalNama,
+            'uji_void_' . bin2hex(random_bytes(4)),
+            password_hash('uks12345', PASSWORD_DEFAULT),
+        ]);
+
+        return (int) $pdo->lastInsertId();
+    };
+
+    $petugasVoidId = $tambahPetugas('Uji Void Petugas');
+    $petugasLainVoidId = $tambahPetugas('Uji Void Petugas Lain');
+    $hariIni = date('Y-m-d');
+    $kemarin = date('Y-m-d', strtotime('-1 day'));
+
+    $cek($petugasVoidId > 0 && $petugasLainVoidId > 0, 'dua petugas uji untuk wewenang void tersedia');
+
+    // Catatan A: Milik petugas, hari ini, belum pulang -> boleh dibatalkan.
+    $catatanA = Layanan::simpan($nilai(['status' => 'di_uks']), $petugasVoidId);
+
+    $cek(Layanan::bolehVoidOleh($catatanA, $petugasVoidId), 'petugas boleh membatalkan catatannya sendiri hari ini');
+    $cek(!Layanan::bolehVoidOleh($catatanA, $petugasLainVoidId), 'petugas lain tidak boleh membatalkan catatan orang lain');
+    $harusGagal(
+        static fn () => Layanan::batalkan($catatanA, $petugasLainVoidId, 'Uji petugas lain'),
+        'miliknya sendiri',
+        'pembatalan oleh petugas lain ditolak oleh model'
+    );
+
+    $harusGagal(
+        static fn () => Layanan::batalkan($catatanA, $petugasVoidId, '   '),
+        'wajib diisi',
+        'alasan pembatalan kosong ditolak oleh model'
+    );
+
+    Layanan::batalkan($catatanA, $petugasVoidId, 'Uji void petugas sebelum pulang');
+    $detailA = Layanan::detail($catatanA);
+    $cek((int) $detailA['void'] === 1 && (int) $detailA['void_oleh'] === $petugasVoidId, 'petugas tercatat sebagai pembatal');
+    $peristiwaA = Layanan::peristiwa($catatanA);
+    $terakhirA = $peristiwaA[count($peristiwaA) - 1];
+    $cek((string) $terakhirA['jenis'] === 'dibatalkan', 'void petugas tercatat sebagai peristiwa');
+    $cek((string) $terakhirA['keterangan'] === 'Uji void petugas sebelum pulang', 'alasan void petugas tersimpan');
+
+    // Catatan B dipakai untuk uji larangan setelah pulang dan wewenang Kepala.
+    $catatanB = Layanan::simpan($nilai(['status' => 'di_uks']), $petugasVoidId);
+    $catatanLampau = Layanan::simpan($nilai(['tanggal_layanan' => $kemarin]), $petugasVoidId);
+
+    $cek(!Layanan::bolehVoidOleh($catatanLampau, $petugasVoidId), 'petugas tidak boleh membatalkan catatan tanggal lampau');
+    $harusGagal(
+        static fn () => Layanan::batalkan($catatanLampau, $petugasVoidId, 'Uji void lampau'),
+        'hari yang sudah lewat',
+        'void petugas pada tanggal lampau ditolak'
+    );
+
+    Presensi::datang($petugasVoidId, $hariIni, $hariIni . ' 07:00:00');
+    LaporanHarian::submit($petugasVoidId, $hariIni, false, 'Laporan untuk uji void');
+    Presensi::pulang($petugasVoidId, $hariIni, '', $hariIni . ' 15:00:00');
+
+    $cek(!Layanan::bolehVoidOleh($catatanB, $petugasVoidId), 'petugas tidak boleh membatalkan setelah pulang tercatat');
+    $harusGagal(
+        static fn () => Layanan::batalkan($catatanB, $petugasVoidId, 'Uji void setelah pulang'),
+        'presensi pulang',
+        'void petugas setelah pulang ditolak oleh model'
+    );
+
+    $cek(Layanan::bolehVoidOleh($catatanB, $kepalaId), 'Kepala UKS boleh membatalkan kapan saja');
+    Layanan::batalkan($catatanB, $kepalaId, 'Uji void kepala setelah pulang');
+    $detailB = Layanan::detail($catatanB);
+    $cek((int) $detailB['void_oleh'] === $kepalaId, 'void Kepala setelah pulang tercatat');
+
+    // Antrean Dashboard hanya memuat kasus terbaru, bukan 900-an catatan lama.
+    $kasusBaru = Layanan::simpan($nilai(['status' => 'di_kamar']), $petugasVoidId);
+    $kasusLama = Layanan::simpan($nilai([
+        'tanggal_layanan' => date('Y-m-d', strtotime('-20 days')),
+    ]), $petugasVoidId);
+    $dashboard = Dashboard::all();
+    $idAntrean = array_map(
+        static fn (array $b): int => (int) $b['id'],
+        $dashboard['kasusTerbuka']
+    );
+    $cek(in_array($kasusBaru, $idAntrean, true), 'kasus pada jendela 14 hari masuk antrean Dashboard');
+    $cek(!in_array($kasusLama, $idAntrean, true), 'kasus lama tidak masuk antrean Dashboard');
+    $cek($dashboard['kasusLamaTanpaPenutupan'] > 0, 'jumlah catatan lama tanpa penutupan tersedia untuk label');
+
+    // -----------------------------------------------------------------
     // 9. Gejala nonaktif: hanya boleh dipertahankan bila sudah melekat
     // -----------------------------------------------------------------
     Master::setAktif('gejala', $idGejalaA, false);

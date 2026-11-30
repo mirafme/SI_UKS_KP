@@ -12,7 +12,7 @@ declare(strict_types=1);
  *   * satu laporan per (pengguna, tanggal), status draf -> submitted;
  *   * hari tanpa kunjungan wajib dikonfirmasi sebagai nihil;
  *   * submitted tidak bisa diubah petugas, hanya Kepala UKS dengan alasan;
- *   * layanan baru/perbaikan petugas pada hari yang sama mengembalikan
+ *   * layanan baru/perbaikan/void petugas pada hari yang sama mengembalikan
  *     laporan ke draf, KECUALI presensi pulang hari itu sudah tercatat
  *     (saat itu penanganannya menjadi wewenang Kepala UKS);
  *   * void oleh Kepala UKS TIDAK memicu draf; `jumlah_layanan` adalah salinan
@@ -288,6 +288,38 @@ final class LaporanHarian
                     'Catatan layanan dipindah dari tanggal ini oleh petugas.'
                 );
             }
+        });
+    }
+
+    /**
+     * Dipanggil Layanan::batalkan() di dalam transaksi yang sama.
+     *
+     * Void oleh petugas pada hari layanan mengubah isi laporan yang mungkin
+     * sudah disubmit, jadi laporannya kembali ke draf - selama pulang belum
+     * tercatat. Void oleh Kepala UKS sengaja TIDAK memicu aturan ini.
+     */
+    public static function setelahLayananDibatalkan(
+        int $penggunaId,
+        string $tanggal,
+        int $oleh,
+        string $alasan
+    ): void {
+        self::transaksi(static function (PDO $pdo) use ($penggunaId, $tanggal, $oleh, $alasan): void {
+            if (self::apakahKepala($pdo, $oleh)) {
+                return;
+            }
+
+            if ($tanggal !== date('Y-m-d')) {
+                return;
+            }
+
+            self::kembalikanKeDraf(
+                $pdo,
+                $penggunaId,
+                $tanggal,
+                $oleh,
+                'Catatan layanan dibatalkan petugas pada hari ini: ' . $alasan
+            );
         });
     }
 

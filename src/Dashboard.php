@@ -67,6 +67,10 @@ final class Dashboard
             'keluhan'        => self::keluhanTerbanyak($bulan),
             'recent'         => self::recent(5),
             'totalLayanan'   => self::totalLayanan(),
+            // Antrean kerja: hanya jendela yang sama dengan grafik. Catatan
+            // lama sengaja tidak ikut supaya angkanya tidak menyesatkan.
+            'kasusTerbuka'   => self::kasusTerbuka($start, $today),
+            'kasusLamaTanpaPenutupan' => self::kasusLamaTanpaPenutupan($start),
         ];
     }
 
@@ -205,6 +209,55 @@ final class Dashboard
             'total' => array_sum(array_column($baris, 'total')),
             'belum' => $belum,
         ];
+    }
+
+    /**
+     * Kasus belum ditutup pada jendela grafik (bawaan 14 hari).
+     *
+     * Yang dicari adalah keadaan administratif `selesai_pada IS NULL`,
+     * BUKAN `status`. `status` hanya berarti tindak lanjut saat layanan
+     * dicatat, jadi tidak boleh dibaca sebagai "masih sakit sekarang".
+     * Data lama tanpa penutupan tidak di-backfill dan tidak masuk antrean.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private static function kasusTerbuka(string $start, string $today): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT l.id, l.tanggal_layanan, l.status, l.keluhan,
+                    s.id AS siswa_id, s.nama AS siswa_nama,
+                    COALESCE(NULLIF(l.kelas_saat_itu, \'\'), s.kelas) AS siswa_kelas,
+                    p.nama AS dicatat_oleh
+               FROM layanan l
+               JOIN siswa s ON s.id = l.siswa_id
+          LEFT JOIN pengguna p ON p.id = l.dicatat_oleh
+              WHERE l.void = 0
+                AND l.selesai_pada IS NULL
+                AND l.tanggal_layanan BETWEEN ? AND ?
+              ORDER BY l.tanggal_layanan ASC, l.id ASC'
+        );
+        $stmt->execute([$start, $today]);
+
+        $baris = $stmt->fetchAll();
+
+        foreach ($baris as &$b) {
+            $b['hasil_usulan'] = Layanan::hasilDefault((string) $b['status']);
+        }
+        unset($b);
+
+        return $baris;
+    }
+
+    /** Jumlah catatan lama tanpa penutupan, di luar antrean Dashboard. */
+    private static function kasusLamaTanpaPenutupan(string $start): int
+    {
+        return self::scalar(
+            'SELECT COUNT(*) FROM layanan
+              WHERE void = 0
+                AND selesai_pada IS NULL
+                AND tanggal_layanan < ?',
+            [$start]
+        );
     }
 
     /**
