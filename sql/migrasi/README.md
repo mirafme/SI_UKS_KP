@@ -78,5 +78,11 @@ daftar ini hanya penanda sejarah, bukan daftar berkas migrasi yang ada:
   `layanan_gejala`; mengisi 21 gejala awal. Tidak mengubah baris `layanan`
   dan tidak backfill data lama (PRD no. 38). Rollback-nya ada di komentar
   kepala berkas dan akan menghapus seluruh isi peristiwa/gejala/penutupan.
+- `004-presensi-laporan-harian.sql` - menambah `pengguna.shift_mulai` dan
+  `pengguna.shift_selesai` (keduanya **NULL**, belum diatur), tabel
+  `presensi_kerja`, `laporan_harian`, serta tabel peristiwa append-only
+  `presensi_kerja_peristiwa` dan `laporan_harian_peristiwa`. Tidak mengisi
+  shift otomatis dan tidak mengubah baris `layanan`. Jalankan lebih dulu pada
+  `uks_uji`; jangan pernah menjalankan langsung ke `uks` tanpa cadangan.
 - `002-verifikasi-angka.sql` - **bukan migrasi**. Kueri baca untuk membandingkan
   angka Dashboard/Laporan sebelum dan sesudah `002`.
