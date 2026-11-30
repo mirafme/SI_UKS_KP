@@ -498,6 +498,23 @@ final class Presensi
     }
 
     /**
+     * Ambil atau buat baris presensi tanpa mencatat datang.
+     *
+     * Dipakai halaman Kepala UKS sebelum menandai tidak bertugas atau
+     * membuka kunci untuk pegawai yang belum berinteraksi dengan presensi.
+     *
+     * @return array<string,mixed>
+     */
+    public static function ambilAtauBuat(int $penggunaId, string $tanggal): array
+    {
+        return self::transaksi(static function (PDO $pdo) use ($penggunaId, $tanggal): array {
+            self::validasiTanggal($tanggal);
+
+            return self::cariAtauBuat($pdo, $penggunaId, $tanggal);
+        });
+    }
+
+    /**
      * Ambil atau buat baris presensi, lalu kunci baris itu untuk ditulis.
      *
      * INSERT IGNORE memakai kunci UNIQUE (pengguna_id, tanggal), jadi dua

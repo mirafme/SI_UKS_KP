@@ -1150,6 +1150,163 @@ if (str_starts_with($path, '/layanan')) {
 }
 
 // ---------------------------------------------------------------------
+// Presensi Kerja UKS & submit laporan harian (petugas)
+//
+// Identitas pegawai selalu diambil dari sesi. Nilai `pengguna_id` yang
+// dikirim form sengaja diabaikan, sehingga pegawai tidak bisa bertindak
+// atas nama pegawai lain. Aturan penguncian ada di kelas Presensi dan
+// LaporanHarian, bukan di tombol tampilan.
+// ---------------------------------------------------------------------
+if (in_array($path, ['/presensi/datang', '/presensi/pulang', '/laporan/submit'], true)) {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    if ($method !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? null)) {
+        flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+        redirect($path === '/laporan/submit' ? '/laporan' : '/presensi');
+    }
+
+    $tanggalBalik = tanggal_valid(trim((string) ($_POST['tanggal'] ?? ''))) ?? date('Y-m-d');
+
+    try {
+        if ($path === '/presensi/datang') {
+            Presensi::datang(Auth::id(), date('Y-m-d'));
+            flash('Presensi datang tercatat.');
+            redirect('/presensi');
+        }
+
+        if ($path === '/presensi/pulang') {
+            Presensi::pulang(
+                Auth::id(),
+                date('Y-m-d'),
+                (string) ($_POST['alasan_pulang_awal'] ?? '')
+            );
+            flash('Presensi pulang tercatat.');
+            redirect('/presensi');
+        }
+
+        $tanggal = tanggal_valid(trim((string) ($_POST['tanggal'] ?? '')));
+
+        if ($tanggal === null) {
+            throw new InvalidArgumentException('Tanggal laporan tidak valid.');
+        }
+
+        LaporanHarian::submit(
+            Auth::id(),
+            $tanggal,
+            isset($_POST['nihil']) && (string) $_POST['nihil'] === '1',
+            (string) ($_POST['catatan'] ?? '')
+        );
+
+        flash('Laporan harian berhasil disubmit. Presensi pulang sekarang terbuka.');
+        redirect('/laporan?periode=' . urlencode($tanggal));
+    } catch (InvalidArgumentException $e) {
+        flash($e->getMessage());
+        redirect($path === '/laporan/submit'
+            ? '/laporan?periode=' . urlencode($tanggalBalik)
+            : '/presensi');
+    }
+}
+
+// ---------------------------------------------------------------------
+// Kepatuhan Presensi Kerja UKS (khusus Kepala UKS)
+//
+// Setiap akses dan setiap penulisan diperiksa di server. Tampilan hanya
+// menyembunyikan tombol yang memang tidak relevan.
+// ---------------------------------------------------------------------
+if (str_starts_with($path, '/kepatuhan')) {
+    if (!Auth::check()) {
+        flash('Silakan masuk terlebih dahulu.');
+        redirect('/');
+    }
+
+    if (!Auth::isKepala()) {
+        flash('Hanya Kepala UKS yang dapat membuka halaman kepatuhan.');
+        redirect('/dashboard');
+    }
+
+    $tanggalKepatuhan = tanggal_valid(trim((string) ($_GET['tanggal'] ?? $_POST['tanggal'] ?? '')))
+        ?? date('Y-m-d');
+    $suffiksKepatuhan = '?tanggal=' . urlencode($tanggalKepatuhan);
+
+    if ($path === '/kepatuhan' && $method === 'GET') {
+        render_app('kepatuhan/index', [
+            'title'    => 'Kepatuhan Presensi | ' . config('app_name'),
+            'user'     => Auth::user(),
+            'active'   => 'kepatuhan',
+            'tanggal'  => $tanggalKepatuhan,
+            'daftar'   => Presensi::daftarKepatuhan($tanggalKepatuhan),
+        ]);
+        exit;
+    }
+
+    $aksiKepatuhan = [
+        '/kepatuhan/shift',
+        '/kepatuhan/tidak-bertugas',
+        '/kepatuhan/bertugas-kembali',
+        '/kepatuhan/buka-kunci',
+        '/kepatuhan/buka-laporan',
+    ];
+
+    if (in_array($path, $aksiKepatuhan, true)) {
+        if ($method !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? null)) {
+            flash('Sesi form sudah tidak berlaku. Silakan coba lagi.');
+            redirect('/kepatuhan' . $suffiksKepatuhan);
+        }
+
+        try {
+            $kepalaId = Auth::id();
+
+            if ($path === '/kepatuhan/shift') {
+                Presensi::aturShift(
+                    (int) ($_POST['pengguna_id'] ?? 0),
+                    trim((string) ($_POST['shift_mulai'] ?? '')),
+                    trim((string) ($_POST['shift_selesai'] ?? '')),
+                    $kepalaId
+                );
+                flash('Shift pegawai berhasil disimpan.');
+            } elseif ($path === '/kepatuhan/tidak-bertugas') {
+                $presensi = Presensi::ambilAtauBuat((int) ($_POST['pengguna_id'] ?? 0), $tanggalKepatuhan);
+                Presensi::tandaiTidakBertugas(
+                    (int) $presensi['id'],
+                    $kepalaId,
+                    (string) ($_POST['keterangan'] ?? '')
+                );
+                flash('Tanggal ditandai tidak bertugas.');
+            } elseif ($path === '/kepatuhan/bertugas-kembali') {
+                Presensi::tandaiBertugasKembali(
+                    (int) ($_POST['presensi_id'] ?? 0),
+                    $kepalaId,
+                    (string) ($_POST['alasan'] ?? '')
+                );
+                flash('Penanda bertugas kembali berhasil disimpan.');
+            } elseif ($path === '/kepatuhan/buka-kunci') {
+                $presensi = Presensi::ambilAtauBuat((int) ($_POST['pengguna_id'] ?? 0), $tanggalKepatuhan);
+                Presensi::bukaKunci(
+                    (int) $presensi['id'],
+                    $kepalaId,
+                    (string) ($_POST['alasan'] ?? '')
+                );
+                flash('Kunci presensi pulang dibuka untuk satu pemakaian.');
+            } else {
+                LaporanHarian::bukaKembali(
+                    (int) ($_POST['laporan_id'] ?? 0),
+                    $kepalaId,
+                    (string) ($_POST['alasan'] ?? '')
+                );
+                flash('Laporan berhasil dibuka kembali. Alasan tercatat.');
+            }
+        } catch (InvalidArgumentException $e) {
+            flash($e->getMessage());
+        }
+
+        redirect('/kepatuhan' . $suffiksKepatuhan);
+    }
+}
+
+// ---------------------------------------------------------------------
 // Laporan per periode (dilihat semua pengguna, diunduh hanya Kepala UKS)
 //
 // Satu parameter `periode` menangani tiga bentuk: 2026 (setahun),
@@ -1187,8 +1344,14 @@ if ($path === '/laporan') {
         'rekap'       => $rekap,
         'kategori'    => $kategori,
         'rinci'       => $rinci,
-        'teks_whatsapp' => $periode['mode'] === 'harian'
-            ? LaporanWhatsApp::susun($periode['nilai'], $rinci['layanan'], $rinci['obat'], $rinci['tindakan'])
+        /*
+         | Ringkasan kerja harian untuk mode harian. Tidak ada tombol salin
+         | ke kanal lain: laporan wajib disubmit di aplikasi supaya datanya
+         | benar-benar tersimpan dan bisa dipertanggungjawabkan.
+         */
+        'tanggal_laporan' => $periode['mode'] === 'harian' ? $periode['nilai'] : null,
+        'laporan_harian'  => $periode['mode'] === 'harian' && !Auth::isKepala()
+            ? LaporanHarian::ringkasan(Auth::id(), $periode['nilai'])
             : null,
         'tahun'       => Laporan::tahunTersedia(),
         'boleh_unduh' => Auth::isKepala(),
@@ -1250,6 +1413,29 @@ switch ($path) {
     case '/login':
         redirect('/');
 
+    case '/presensi':
+        if (!Auth::check()) {
+            flash('Silakan masuk terlebih dahulu.');
+            redirect('/');
+        }
+
+        if (Auth::isKepala()) {
+            redirect('/kepatuhan');
+        }
+
+        $tanggalPresensi = tanggal_valid(trim((string) ($_GET['tanggal'] ?? ''))) ?? date('Y-m-d');
+
+        render_app('presensi/index', [
+            'title'     => 'Presensi Kerja UKS | ' . config('app_name'),
+            'user'      => Auth::user(),
+            'active'    => 'presensi',
+            'tanggal'   => $tanggalPresensi,
+            'status'    => Presensi::statusHari(Auth::id(), $tanggalPresensi),
+            'ringkasan' => LaporanHarian::ringkasan(Auth::id(), $tanggalPresensi),
+            'shift'     => Presensi::shift(Auth::id()),
+        ]);
+        break;
+
     case '/dashboard':
         if (!Auth::check()) {
             flash('Silakan masuk terlebih dahulu.');
@@ -1260,6 +1446,13 @@ switch ($path) {
             'user'      => Auth::user(),
             'active'    => 'dashboard',
             'ringkasan' => Dashboard::all(),
+            /*
+             | Kartu "Hari ini" hanya untuk petugas. Kepala UKS dikecualikan
+             | dari presensi, jadi mendapat tautan ke halaman kepatuhan.
+             */
+            'hari_ini'  => Auth::isKepala()
+                ? null
+                : Presensi::statusHari(Auth::id(), date('Y-m-d')),
         ]);
         break;
 

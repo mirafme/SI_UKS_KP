@@ -6,13 +6,15 @@
 /** @var array<string,mixed>|null $rinci */
 /** @var bool $boleh_unduh */
 /** @var list<string> $tahun */
-/** @var string|null $teks_whatsapp */
+/** @var string|null $tanggal_laporan */
+/** @var array<string,mixed>|null $laporan_harian */
 $boleh_unduh = $boleh_unduh ?? Auth::isKepala();
 $rekap       = $rekap ?? [];
 $kategori    = $kategori ?? [];
 $rinci       = $rinci ?? null;
 $tahun       = $tahun ?? [];
-$teks_whatsapp = $teks_whatsapp ?? null;
+$tanggal_laporan = $tanggal_laporan ?? null;
+$laporan_harian  = $laporan_harian ?? null;
 
 $mode  = (string) $periode['mode'];
 $nilai = (string) $periode['nilai'];
@@ -102,51 +104,119 @@ if ($mode === 'tahunan') {
         <?php endif; ?>
     </div>
 
-    <?php if ($mode === 'harian' && $teks_whatsapp !== null): ?>
+    <?php if ($laporan_harian !== null && $tanggal_laporan !== null): ?>
         <?php
-        $tautanWhatsApp = 'https://wa.me/?text=' . rawurlencode($teks_whatsapp);
-        $bolehBukaWhatsApp = strlen($tautanWhatsApp) <= 2000;
+        $sudahSubmit = (string) $laporan_harian['status'] === 'submitted';
+        $jumlah      = (int) $laporan_harian['jumlah'];
+        $labelSubmit = $tanggal_laporan === date('Y-m-d')
+            ? 'Submit laporan hari ini'
+            : 'Submit laporan ' . format_tanggal_id($tanggal_laporan, 'singkat');
         ?>
-        <section class="rounded-2xl border border-border bg-card p-space-lg shadow-card" aria-labelledby="judul-whatsapp">
-            <div class="flex flex-col gap-space-md sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 id="judul-whatsapp" class="text-headline-sm text-foreground">Salin laporan harian untuk WhatsApp</h2>
-                    <p class="mt-1 text-body-sm text-muted-foreground">Pratinjau ini hanya memuat nama, kelas, suhu, keluhan, obat, dan tindakan.</p>
+        <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-laporan-harian">
+            <div class="flex flex-col gap-space-lg lg:flex-row lg:items-start lg:justify-between">
+                <div class="min-w-0">
+                    <h2 id="judul-laporan-harian" class="text-headline-sm text-foreground">Laporan Kerja Harian</h2>
+                    <p class="mt-space-2xs text-body-sm text-muted-foreground">
+                        <?= e(format_tanggal_id($tanggal_laporan)) ?> &middot; ringkasan diambil otomatis dari layanan yang Anda catat.
+                    </p>
+                    <div class="mt-space-lg grid grid-cols-2 gap-space-md sm:grid-cols-3">
+                        <div class="rounded-xl border border-border bg-muted/40 p-space-md">
+                            <span class="block text-label-sm text-muted-foreground">Kunjungan</span>
+                            <span class="mt-space-2xs block text-headline-md text-foreground"><?= $jumlah ?></span>
+                        </div>
+                        <div class="rounded-xl border border-border bg-muted/40 p-space-md">
+                            <span class="block text-label-sm text-muted-foreground">Status</span>
+                            <span class="mt-space-2xs block text-label-lg <?= $sudahSubmit ? 'text-primary' : 'text-belum-fg' ?>">
+                                <?= $sudahSubmit ? 'Sudah disubmit' : 'Draf' ?>
+                            </span>
+                        </div>
+                        <div class="rounded-xl border border-border bg-muted/40 p-space-md">
+                            <span class="block text-label-sm text-muted-foreground">Presensi pulang</span>
+                            <span class="mt-space-2xs block text-label-lg text-foreground">
+                                <?= $sudahSubmit ? 'Terbuka' : 'Terkunci' ?>
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-space-sm">
-                    <button
-                        id="salin-laporan-whatsapp"
-                        type="button"
-                        class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
-                        aria-controls="pratinjau-laporan-whatsapp"
-                    >
-                        <?= icon('clipboard', 'size-[18px]') ?>
-                        Salin untuk WhatsApp
-                    </button>
-                    <?php if ($bolehBukaWhatsApp): ?>
-                        <a
-                            href="<?= e($tautanWhatsApp) ?>"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-muted"
-                        >Buka WhatsApp</a>
+
+                <div class="w-full shrink-0 lg:w-80">
+                    <?php if ($sudahSubmit): ?>
+                        <div class="rounded-xl border border-border bg-muted/40 p-space-md text-body-sm text-muted-foreground">
+                            <?= icon('check-circle', 'size-5') ?>
+                            <span class="mt-space-xs block">
+                                Laporan dikonfirmasi <?= e(format_jam((string) $laporan_harian['submitted_at'])) ?>.
+                                Presensi pulang sudah terbuka.
+                            </span>
+                        </div>
+                    <?php else: ?>
+                        <form method="post" action="<?= e(base_url('laporan/submit')) ?>" class="flex flex-col gap-space-md">
+                            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                            <input type="hidden" name="tanggal" value="<?= e($tanggal_laporan) ?>">
+                            <?php if ($jumlah === 0): ?>
+                                <label class="flex items-start gap-space-sm text-body-md text-foreground">
+                                    <input
+                                        type="checkbox"
+                                        name="nihil"
+                                        value="1"
+                                        required
+                                        class="mt-0.5 size-4 rounded border-input text-primary focus:ring-primary"
+                                    >
+                                    <span>Tidak ada kunjungan UKS pada tanggal ini. Saya konfirmasi laporan nihil.</span>
+                                </label>
+                            <?php endif; ?>
+                            <label class="flex flex-col gap-space-2xs">
+                                <span class="text-label-sm font-medium text-muted-foreground">Catatan (opsional)</span>
+                                <textarea
+                                    name="catatan"
+                                    rows="2"
+                                    maxlength="1000"
+                                    class="w-full rounded-[10px] border border-input bg-card p-space-md text-body-md text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                                    placeholder="Tambahkan catatan bila perlu"
+                                ><?= e((string) ($laporan_harian['catatan'] ?? '')) ?></textarea>
+                            </label>
+                            <button
+                                type="submit"
+                                class="inline-flex h-[42px] items-center justify-center gap-space-sm rounded-[10px] bg-primary px-space-lg text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+                            >
+                                <?= icon('clipboard-check', 'size-[18px]') ?>
+                                <span><?= e($labelSubmit) ?></span>
+                            </button>
+                        </form>
                     <?php endif; ?>
-                    <span id="status-salin-whatsapp" class="text-label-sm text-muted-foreground" role="status" aria-live="polite"></span>
                 </div>
             </div>
-            <?php if (!$bolehBukaWhatsApp): ?>
-                <p class="mt-space-sm text-body-sm text-muted-foreground">Teks terlalu panjang untuk dibuka melalui tautan WhatsApp. Gunakan tombol salin.</p>
+
+            <?php if ($jumlah > 0): ?>
+                <div class="mt-space-xl overflow-x-auto">
+                    <table class="w-full min-w-[540px] border-collapse text-left text-body-md">
+                        <thead>
+                            <tr class="border-b border-border text-label-sm uppercase tracking-wide text-muted-foreground">
+                                <th class="py-space-sm pr-space-md font-medium">Siswa</th>
+                                <th class="py-space-sm pr-space-md font-medium">Kelas</th>
+                                <th class="py-space-sm pr-space-md font-medium">Keluhan</th>
+                                <th class="py-space-sm pr-space-md font-medium">Suhu</th>
+                                <th class="py-space-sm font-medium">Tindak lanjut</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($laporan_harian['baris'] as $baris): ?>
+                                <tr class="border-b border-border/70 last:border-0">
+                                    <td class="py-space-sm pr-space-md text-foreground"><?= e((string) $baris['siswa']) ?></td>
+                                    <td class="py-space-sm pr-space-md text-muted-foreground"><?= e((string) $baris['kelas']) ?></td>
+                                    <td class="py-space-sm pr-space-md text-muted-foreground"><?= e((string) ($baris['kategori'] ?? $baris['keluhan'] ?? '-')) ?></td>
+                                    <td class="py-space-sm pr-space-md text-muted-foreground"><?= e(format_suhu($baris['suhu'], '-')) ?></td>
+                                    <td class="py-space-sm text-muted-foreground"><?= e(status_label((string) $baris['status'])) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <p class="mt-space-lg rounded-xl bg-muted/40 p-space-md text-body-md text-muted-foreground">
+                    Belum ada kunjungan tercatat untuk tanggal ini.
+                </p>
             <?php endif; ?>
-            <label for="pratinjau-laporan-whatsapp" class="mt-space-md block text-label-sm font-medium text-muted-foreground">Pratinjau teks</label>
-            <textarea
-                id="pratinjau-laporan-whatsapp"
-                class="mt-space-2xs min-h-56 w-full rounded-[10px] border border-input bg-muted/40 p-space-md font-mono text-body-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                rows="12"
-                readonly
-                spellcheck="false"
-            ><?= e($teks_whatsapp) ?></textarea>
         </section>
-        <script src="<?= e(asset('js/laporan-whatsapp.js')) ?>" defer></script>
     <?php endif; ?>
 
     <!-- Pemilih periode -->

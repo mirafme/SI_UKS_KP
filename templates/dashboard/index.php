@@ -1,7 +1,9 @@
 <?php
 /** @var array<string,mixed> $ringkasan */
 /** @var array{id:int,nama:string,username:string,role:string}|null $user */
+/** @var array<string,mixed>|null $hari_ini */
 $user = $user ?? Auth::user();
+$hari_ini = $hari_ini ?? null;
 
 $kpi          = $ringkasan['kpi'];
 $series       = $ringkasan['series'];
@@ -91,6 +93,71 @@ $kartu = [
             </a>
         </div>
     </div>
+
+    <?php if ($hari_ini !== null): ?>
+        <?php
+        $statusHari = (string) $hari_ini['aksi'];
+        $labelAksi = [
+            'datang'         => 'Catat Presensi Datang',
+            'submit'         => 'Lengkapi Laporan Harian',
+            'pulang'         => 'Buka Presensi Pulang',
+            'selesai'        => 'Lihat Presensi',
+            'tidak_bertugas' => 'Lihat Presensi',
+        ][$statusHari] ?? 'Lihat Presensi';
+        $tautanAksi = $statusHari === 'submit'
+            ? base_url('laporan?periode=' . urlencode((string) $hari_ini['tanggal']))
+            : base_url('presensi');
+        ?>
+        <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-hari-ini">
+            <div class="flex flex-col gap-space-lg md:flex-row md:items-center md:justify-between">
+                <div>
+                    <h2 id="judul-hari-ini" class="text-headline-sm text-foreground">Hari Ini &mdash; <?= e(format_tanggal_id((string) $hari_ini['tanggal'])) ?></h2>
+                    <p class="mt-space-2xs text-body-sm text-muted-foreground">
+                        Presensi Kerja UKS &middot; Kepala UKS dikecualikan dari presensi.
+                    </p>
+                    <div class="mt-space-md flex flex-wrap gap-space-sm">
+                        <span class="rounded-full bg-muted px-space-md py-space-2xs text-label-sm text-foreground">
+                            Datang: <?= $hari_ini['datang'] !== null ? e(format_jam((string) $hari_ini['datang'])) : 'Belum' ?>
+                        </span>
+                        <span class="rounded-full bg-muted px-space-md py-space-2xs text-label-sm text-foreground">
+                            Laporan: <?= $hari_ini['laporan_submitted'] ? 'Sudah disubmit' : 'Draf' ?>
+                        </span>
+                        <span class="rounded-full bg-muted px-space-md py-space-2xs text-label-sm text-foreground">
+                            Pulang: <?= $hari_ini['pulang'] !== null ? e(format_jam((string) $hari_ini['pulang'])) : ($hari_ini['terkunci'] ? 'Terkunci' : 'Terbuka') ?>
+                        </span>
+                        <?php if (!$hari_ini['shift_diatur']): ?>
+                            <span class="rounded-full bg-belum-bg px-space-md py-space-2xs text-label-sm text-belum-fg">Shift belum diatur</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <a
+                    href="<?= e($tautanAksi) ?>"
+                    class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
+                >
+                    <?= icon('clipboard-check', 'size-[19px]') ?>
+                    <span><?= e($labelAksi) ?></span>
+                </a>
+            </div>
+        </section>
+    <?php elseif (Auth::isKepala()): ?>
+        <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-hari-ini-kepala">
+            <div class="flex flex-col gap-space-lg md:flex-row md:items-center md:justify-between">
+                <div>
+                    <h2 id="judul-hari-ini-kepala" class="text-headline-sm text-foreground">Kepatuhan Presensi</h2>
+                    <p class="mt-space-2xs text-body-sm text-muted-foreground">
+                        Pantau presensi, laporan harian, shift, dan pembukaan kunci pegawai UKS.
+                    </p>
+                </div>
+                <a
+                    href="<?= e(base_url('kepatuhan')) ?>"
+                    class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
+                >
+                    <?= icon('clipboard', 'size-[19px]') ?>
+                    <span>Lihat Kepatuhan</span>
+                </a>
+            </div>
+        </section>
+    <?php endif; ?>
 
     <!-- Kartu KPI -->
     <div class="grid grid-cols-1 gap-space-lg sm:grid-cols-2 lg:grid-cols-4">
