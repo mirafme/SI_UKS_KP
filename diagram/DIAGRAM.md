@@ -24,24 +24,26 @@ Semua berkas `.mmd` sudah diuji parse dengan `@mermaid-js/mermaid-cli`.
 
 **Berkas sumber:** `diagram/01-dfd-konteks.mmd`
 
-Entitas luar hanya Petugas UKS dan Kepala UKS. Guru/wali tidak punya akun, jadi berada di luar batas sistem.
+Entitas luar hanya Petugas UKS dan Kepala UKS. Guru/wali tidak punya akun, jadi berada di luar batas sistem. Aliran revisi dosen mencakup datang/submit/pulang serta shift, buka kunci, dan daftar kepatuhan; WhatsApp bukan lagi kanal laporan.
 
 ```mermaid
 %% DFD KONTEKS (LEVEL 0) - SI UKS Kafila IIS
 %% Sumber kebenaran: PRD.md bagian 4-5 dan public/index.php
 %% Entitas luar: Petugas UKS dan Kepala UKS. Guru/wali tidak punya akun,
 %% sehingga tidak digambar sebagai entitas sistem.
+%% Revisi dosen: presensi/laporan harian adalah kontrol SOP pelaporan,
+%% bukan sistem kepegawaian. WhatsApp tidak lagi menjadi kanal laporan.
 
 flowchart LR
     E1["Petugas UKS"]
     E2["Kepala UKS"]
     P0(("SI UKS"))
 
-    E1 -->|"login, data siswa, catatan layanan,<br/>parameter laporan"| P0
-    P0 -->|"sesi, daftar/riwayat siswa,<br/>konfirmasi simpan, rekap"| E1
+    E1 -->|"login, data siswa, catatan layanan,<br/>parameter laporan, datang/submit/pulang"| P0
+    P0 -->|"sesi, daftar/riwayat siswa,<br/>konfirmasi simpan, rekap, status laporan harian"| E1
 
-    E2 -->|"data akun, verifikasi siswa,<br/>void + alasan, data master"| P0
-    P0 -->|"kelola akun, antrean verifikasi,<br/>rekap, berkas Excel/CSV"| E2
+    E2 -->|"data akun, verifikasi siswa,<br/>void + alasan, data master, shift & buka kunci"| P0
+    P0 -->|"kelola akun, antrean verifikasi,<br/>rekap, Excel/CSV, daftar kepatuhan + jejak"| E2
 
     classDef entitas fill:#e8f1fb,stroke:#2f5d8a,stroke-width:1.5px,color:#12324f
     classDef proses fill:#fff4e5,stroke:#b26a00,stroke-width:2px,color:#4a2b00
@@ -55,12 +57,14 @@ flowchart LR
 
 **Berkas sumber:** `diagram/01-dfd-level-1.mmd`
 
-Enam proses dan delapan data store. Panah dua arah berarti baca/tulis; arah teks menjelaskan operasinya. Karena cukup lebar, cetak di A3 landscape atau jadikan lampiran lipat.
+Delapan proses dan dua belas data store utama (dari 15 tabel produk). Proses 7.0 dan 8.0 adalah revisi dosen: Presensi Kerja/Laporan Harian serta Kepatuhan. Panah dua arah berarti baca/tulis; arah teks menjelaskan operasinya. Karena cukup lebar, cetak di A3 landscape atau jadikan lampiran lipat.
 
 ```mermaid
 %% DFD LEVEL 1 - SI UKS Kafila IIS
 %% Proses mengikuti modul nyata di public/index.php dan src/.
-%% Data store mengikuti sql/schema.sql (8 tabel produk).
+%% Data store mengikuti sql/schema.sql (15 tabel produk setelah revisi dosen;
+%% 12 data store utama digambar; gejala, layanan_gejala, dan layanan_peristiwa
+%% sengaja tidak digambar supaya diagram tetap terbaca).
 %% Aliran "baca/tulis" digambar sebagai satu panah dua arah agar tidak
 %% memenuhi bidang gambar; arah teks menjelaskan operasinya.
 
@@ -74,6 +78,8 @@ flowchart TB
     P4(("4.0<br/>Master Obat,<br/>Tindakan, Kategori"))
     P5(("5.0<br/>Dashboard<br/>& Analitik"))
     P6(("6.0<br/>Laporan<br/>& Ekspor"))
+    P7(("7.0<br/>Presensi Kerja<br/>& Laporan Harian"))
+    P8(("8.0<br/>Kepatuhan<br/>(Kepala UKS)"))
 
     subgraph DATA["Data Store"]
         direction TB
@@ -85,6 +91,10 @@ flowchart TB
         D6[("D6 obat")]
         D7[("D7 tindakan")]
         D8[("D8 kategori_keluhan")]
+        D9[("D9 presensi_kerja")]
+        D10[("D10 laporan_harian")]
+        D11[("D11 presensi_kerja_peristiwa")]
+        D12[("D12 laporan_harian_peristiwa")]
     end
 
     %% 1.0 Autentikasi & akun
@@ -147,12 +157,30 @@ flowchart TB
     P6 -->|"pratinjau laporan"| E1
     P6 -->|"rekap + Excel + CSV analitik"| E2
 
+    %% 7.0 Presensi & laporan harian (kontrol SOP pelaporan)
+    E1 -->|"datang, submit laporan, pulang"| P7
+    D3 -->|"ringkasan layanan pegawai pada tanggal itu"| P7
+    P7 <-->|"baca / tulis presensi"| D9
+    P7 <-->|"baca / tulis laporan harian"| D10
+    P7 -->|"tulis jejak datang/pulang/kunci"| D11
+    P7 -->|"tulis jejak submit / kembali draf"| D12
+    P7 -->|"status tiga langkah + pesan galat"| E1
+
+    %% 8.0 Kepatuhan (Kepala UKS)
+    E2 -->|"atur shift, tidak bertugas, buka kunci, buka laporan"| P8
+    P8 <-->|"baca / tulis shift pegawai"| D1
+    P8 <-->|"baca / tulis presensi"| D9
+    P8 <-->|"baca / tulis laporan harian"| D10
+    P8 -->|"tulis jejak + alasan wajib"| D11
+    P8 -->|"tulis jejak + alasan wajib"| D12
+    P8 -->|"daftar kepatuhan + penanda"| E2
+
     classDef entitas fill:#e8f1fb,stroke:#2f5d8a,stroke-width:1.5px,color:#12324f
     classDef proses fill:#fff4e5,stroke:#b26a00,stroke-width:2px,color:#4a2b00
     classDef store fill:#eaf7ee,stroke:#2e7d4f,stroke-width:1.5px,color:#123d27
     class E1,E2 entitas
-    class P1,P2,P3,P4,P5,P6 proses
-    class D1,D2,D3,D4,D5,D6,D7,D8 store
+    class P1,P2,P3,P4,P5,P6,P7,P8 proses
+    class D1,D2,D3,D4,D5,D6,D7,D8,D9,D10,D11,D12 store
 ```
 
 ---
@@ -161,7 +189,7 @@ flowchart TB
 
 **Berkas sumber:** `diagram/02-erd.mmd`
 
-Delapan tabel produk. Tabel _seed_demo tidak digambar karena bukan skema produk. Aturan ON DELETE RESTRICT ada di sql/schema.sql. Versi DBML untuk dbdiagram.io ada di `diagram/02-erd.dbml` (lihat README bagian 6).
+15 tabel produk: 11 tabel lama + 4 tabel revisi dosen (`presensi_kerja`, `laporan_harian`, dan dua tabel peristiwa append-only). Tabel _seed_demo tidak digambar karena bukan skema produk. Aturan ON DELETE RESTRICT ada di sql/schema.sql. Versi DBML untuk dbdiagram.io ada di `diagram/02-erd.dbml` (lihat README bagian 6). Kolom shift pada `pengguna` dan empat tabel revisi dosen ditambahkan lewat `sql/migrasi/004-presensi-laporan-harian.sql`.
 
 ```mermaid
 %% ERD - SI UKS Kafila IIS
@@ -174,12 +202,25 @@ erDiagram
     PENGGUNA ||--o{ LAYANAN : "dicatat_oleh"
     PENGGUNA |o--o{ LAYANAN : "diubah_oleh"
     PENGGUNA |o--o{ LAYANAN : "void_oleh"
+    PENGGUNA |o--o{ LAYANAN : "ditutup_oleh"
     SISWA ||--o{ LAYANAN : "memiliki"
     KATEGORI_KELUHAN |o--o{ LAYANAN : "mengelompokkan"
     LAYANAN ||--o{ LAYANAN_TINDAKAN : "mencakup"
     TINDAKAN ||--o{ LAYANAN_TINDAKAN : "dipakai"
     LAYANAN ||--o{ LAYANAN_OBAT : "memberi"
     OBAT ||--o{ LAYANAN_OBAT : "diberikan"
+    LAYANAN ||--o{ LAYANAN_GEJALA : "memiliki"
+    GEJALA ||--o{ LAYANAN_GEJALA : "dipakai"
+    LAYANAN ||--o{ LAYANAN_PERISTIWA : "mencatat peristiwa"
+    PENGGUNA ||--o{ LAYANAN_PERISTIWA : "menulis"
+    PENGGUNA ||--o{ PRESENSI_KERJA : "presensi harian"
+    PENGGUNA |o--o{ PRESENSI_KERJA : "membuka kunci"
+    PENGGUNA ||--o{ LAPORAN_HARIAN : "menyusun laporan"
+    PENGGUNA |o--o{ LAPORAN_HARIAN : "membuka kembali"
+    PRESENSI_KERJA ||--o{ PRESENSI_KERJA_PERISTIWA : "mencatat peristiwa"
+    LAPORAN_HARIAN ||--o{ LAPORAN_HARIAN_PERISTIWA : "mencatat peristiwa"
+    PENGGUNA ||--o{ PRESENSI_KERJA_PERISTIWA : "menulis"
+    PENGGUNA ||--o{ LAPORAN_HARIAN_PERISTIWA : "menulis"
 
     PENGGUNA {
         int      id PK
@@ -189,6 +230,8 @@ erDiagram
         enum     role "kepala_uks | petugas_uks"
         tinyint  aktif
         tinyint  harus_ganti_sandi
+        time     shift_mulai "NULL bila belum diatur"
+        time     shift_selesai "NULL bila belum diatur"
         datetime created_at
         datetime updated_at
     }
@@ -214,6 +257,9 @@ erDiagram
         decimal  suhu "wajib 34.0-42.0 pada catatan baru; NULL untuk data lama"
         enum     status "di_uks | di_kamar | dirujuk"
         text     keterangan_tindak_lanjut "NULL"
+        enum     hasil_akhir "tuntas | membaik | dirujuk | lainnya; NULL bila belum ditutup"
+        datetime selesai_pada "NULL bila kasus masih terbuka"
+        int      ditutup_oleh FK "NULL bila belum ditutup"
         int      dicatat_oleh FK
         int      diubah_oleh FK "NULL"
         tinyint  void "1 = dibatalkan, bukan dihapus"
@@ -236,12 +282,15 @@ erDiagram
         int      id PK
         varchar  nama UK
         tinyint  aktif
+        tinyint  wajib_obat "1 = mewajibkan minimal satu obat"
         datetime created_at
     }
 
     KATEGORI_KELUHAN {
         int      id PK
         varchar  nama UK
+        varchar  kelompok "Demam | Pernapasan | ... | Lain"
+        tinyint  waspada_menular "layak dipantau bila berkelompok, bukan diagnosis"
         tinyint  aktif
         datetime created_at
     }
@@ -255,6 +304,85 @@ erDiagram
     LAYANAN_TINDAKAN {
         int layanan_id PK, FK
         int tindakan_id PK, FK
+    }
+
+    GEJALA {
+        int      id PK
+        varchar  nama UK
+        tinyint  aktif
+        datetime created_at
+    }
+
+    LAYANAN_GEJALA {
+        int layanan_id PK, FK
+        int gejala_id PK, FK
+    }
+
+    LAYANAN_PERISTIWA {
+        bigint   id PK
+        int      layanan_id FK
+        enum     jenis "dibuat | status_diubah | selesai | dibuka_kembali | dibatalkan"
+        enum     dari_status "NULL bila tidak relevan"
+        enum     ke_status "NULL bila tidak relevan"
+        varchar  keterangan "NULL"
+        int      dicatat_oleh FK
+        datetime terjadi_pada
+        datetime created_at
+    }
+
+    PRESENSI_KERJA {
+        int      id PK
+        int      pengguna_id FK
+        date     tanggal "unik dengan pengguna_id"
+        enum     status_hari "bertugas | tidak_bertugas"
+        varchar  keterangan_tidak_bertugas "NULL"
+        datetime jam_datang "NULL"
+        datetime jam_pulang "NULL"
+        tinyint  terlambat "hanya dihitung bila shift diatur"
+        tinyint  pulang_awal "hanya dihitung bila shift diatur"
+        varchar  alasan_pulang_awal "NULL"
+        int      kunci_dibuka_oleh FK "NULL"
+        datetime kunci_dibuka_pada "NULL"
+        varchar  alasan_buka_kunci "NULL"
+        datetime kunci_digunakan_pada "NULL, kunci sekali pakai"
+        datetime created_at
+        datetime updated_at
+    }
+
+    LAPORAN_HARIAN {
+        int      id PK
+        int      pengguna_id FK
+        date     tanggal "unik dengan pengguna_id"
+        enum     status "draf | submitted"
+        tinyint  nihil "konfirmasi eksplisit bila tanpa kunjungan"
+        int      jumlah_layanan "salinan saat submit"
+        text     catatan "NULL"
+        datetime submitted_at "NULL"
+        int      dibuka_kembali_oleh FK "NULL"
+        datetime dibuka_kembali_pada "NULL"
+        varchar  alasan_dibuka_kembali "NULL"
+        datetime created_at
+        datetime updated_at
+    }
+
+    PRESENSI_KERJA_PERISTIWA {
+        bigint   id PK
+        int      presensi_id FK
+        enum     jenis "datang | pulang | kunci_dibuka | kunci_digunakan | tidak_bertugas | bertugas_kembali"
+        int      oleh FK
+        varchar  alasan "NULL"
+        datetime terjadi_pada
+        datetime created_at
+    }
+
+    LAPORAN_HARIAN_PERISTIWA {
+        bigint   id PK
+        int      laporan_id FK
+        enum     jenis "disubmit | dibuka_kembali | dikembali_draf"
+        int      oleh FK
+        varchar  alasan "NULL"
+        datetime terjadi_pada
+        datetime created_at
     }
 ```
 
@@ -346,7 +474,7 @@ stateDiagram-v2
 
 **Berkas sumber:** `diagram/04-use-case.mmd`
 
-Mermaid tidak punya notasi resmi UML use case; diagram ini memakai aktor, batas sistem, dan elips. Kepala UKS mewarisi kemampuan Petugas UKS. Perbaiki Layanan untuk Petugas hanya catatan sendiri di hari yang sama; Kepala UKS dapat mengoreksi semua catatan. Lihat Master terbuka untuk kedua peran, tetapi mutasi master hanya untuk Kepala UKS.
+Mermaid tidak punya notasi resmi UML use case; diagram ini memakai aktor, batas sistem, dan elips. Kepala UKS mewarisi kemampuan Petugas UKS, **kecuali** presensi dan laporan harian petugas (UC20/UC21): Kepala UKS dikecualikan dari keduanya dan sebaliknya mengelola kepatuhan (UC22). Perbaiki Layanan untuk Petugas hanya catatan sendiri di hari yang sama; Kepala UKS dapat mengoreksi semua catatan. Lihat Master terbuka untuk kedua peran, tetapi mutasi master hanya untuk Kepala UKS. Tidak ada use case WhatsApp — fitur itu dihapus pada revisi dosen.
 
 ```mermaid
 %% USE CASE DIAGRAM - SI UKS Kafila IIS
@@ -355,7 +483,9 @@ Mermaid tidak punya notasi resmi UML use case; diagram ini memakai aktor, batas 
 %% (lingkaran/elips). Arti panah:
 %%   ---        asosiasi aktor dengan use case
 %%   -.->       include / extend
-%%   mewarisi   Kepala UKS dapat melakukan semua use case Petugas UKS
+%%   mewarisi   Kepala UKS dapat melakukan semua use case Petugas UKS,
+%%              KECUALI presensi dan laporan harian petugas (UC20/UC21).
+%% Fitur WhatsApp dihapus; tidak ada use case chat.
 
 flowchart LR
     P(["Petugas UKS"])
@@ -390,6 +520,13 @@ flowchart LR
             UC17((Tambah Cepat Master))
         end
 
+        subgraph KENDALI["Presensi & Kepatuhan (revisi dosen)"]
+            direction TB
+            UC20((Catat Presensi Datang/Pulang))
+            UC21((Submit Laporan Harian))
+            UC22((Kelola Kepatuhan))
+        end
+
         subgraph LAPORAN["Dashboard, Master & Laporan"]
             direction TB
             UC11((Lihat Dashboard))
@@ -416,6 +553,8 @@ flowchart LR
     P --- UC13
     P --- UC17
     P --- UC19
+    P --- UC20
+    P --- UC21
 
     %% Kepala UKS: tambahan di luar kemampuan Petugas
     K --- UC06
@@ -424,17 +563,20 @@ flowchart LR
     K --- UC15
     K --- UC16
     K --- UC18
+    K --- UC22
 
     %% Relasi include / extend
     UC08 -.->|"«include»"| UC04
     UC17 -.->|"«extend»"| UC08
     UC14 -.->|"«extend»"| UC13
     UC15 -.->|"«extend»"| UC13
+    UC20 -.->|"«include»"| UC21
+    UC22 -.->|"«extend»"| UC20
 
     classDef aktor fill:#e8f1fb,stroke:#2f5d8a,stroke-width:1.5px,color:#12324f
     classDef usecase fill:#fff4e5,stroke:#b26a00,stroke-width:1.5px,color:#4a2b00
     class P,K aktor
-    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10,UC11,UC12,UC13,UC14,UC15,UC16,UC17,UC18,UC19 usecase
+    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10,UC11,UC12,UC13,UC14,UC15,UC16,UC17,UC18,UC19,UC20,UC21,UC22 usecase
 ```
 
 ---
@@ -591,7 +733,7 @@ sequenceDiagram
 
 **Berkas sumber:** `diagram/07-class.mmd`
 
-Class layanan adalah class PHP sungguhan. Class bertanda entity adalah representasi baris tabel (dikembalikan sebagai array, bukan objek ORM), sehingga diberi akhiran Data.
+Class layanan adalah class PHP sungguhan. Class bertanda entity adalah representasi baris tabel (dikembalikan sebagai array, bukan objek ORM), sehingga diberi akhiran Data. Revisi dosen menambah `Presensi` dan `LaporanHarian` serta menghapus `LaporanWhatsApp`; `Layanan` memanggil `LaporanHarian` lewat hook di dalam transaksi.
 
 ```mermaid
 %% CLASS DIAGRAM - SI UKS Kafila IIS
@@ -615,6 +757,7 @@ classDiagram
     class Auth {
         +attempt(username, password) bool
         +user() array
+        +id() int
         +check() bool
         +status() array
         +isKepala() bool
@@ -688,8 +831,30 @@ classDiagram
         +rekapBulanan(awal, akhir) array
     }
 
-    class LaporanWhatsApp {
-        +susun(tanggal, layanan, obat, tindakan) string
+    class Presensi {
+        +shift(penggunaId) array
+        +aturShift(penggunaId, mulai, selesai, kepalaId) void
+        +data(penggunaId, tanggal) array
+        +statusHari(penggunaId, tanggal) array
+        +datang(penggunaId, tanggal, jam) void
+        +pulang(penggunaId, tanggal, alasanPulangAwal, jam) void
+        +bukaKunci(presensiId, kepalaId, alasan) void
+        +tandaiTidakBertugas(presensiId, kepalaId, keterangan) void
+        +tandaiBertugasKembali(presensiId, kepalaId, alasan) void
+        +daftarKepatuhan(tanggal) array
+        +peristiwa(presensiId) array
+        +ambilAtauBuat(penggunaId, tanggal) array
+    }
+
+    class LaporanHarian {
+        +data(penggunaId, tanggal) array
+        +status(penggunaId, tanggal) string
+        +ringkasan(penggunaId, tanggal) array
+        +submit(penggunaId, tanggal, nihil, catatan) void
+        +bukaKembali(laporanId, kepalaId, alasan) void
+        +setelahLayananBaru(penggunaId, tanggal, oleh) void
+        +setelahLayananDiubah(penggunaId, tanggalLama, tanggalBaru, oleh) void
+        +peristiwa(laporanId) array
     }
 
     class Ekspor {
@@ -743,6 +908,8 @@ classDiagram
         +string role
         +bool aktif
         +bool harus_ganti_sandi
+        +time shift_mulai
+        +time shift_selesai
     }
 
     class SiswaData {
@@ -806,6 +973,50 @@ classDiagram
         +int tindakan_id
     }
 
+    class PresensiData {
+        <<entity>>
+        +int id
+        +int pengguna_id
+        +date tanggal
+        +string status_hari
+        +datetime jam_datang
+        +datetime jam_pulang
+        +bool terlambat
+        +bool pulang_awal
+        +datetime kunci_digunakan_pada
+    }
+
+    class LaporanHarianData {
+        <<entity>>
+        +int id
+        +int pengguna_id
+        +date tanggal
+        +string status
+        +bool nihil
+        +int jumlah_layanan
+        +datetime submitted_at
+    }
+
+    class PresensiPeristiwa {
+        <<entity>>
+        +bigint id
+        +int presensi_id
+        +string jenis
+        +int oleh
+        +string alasan
+        +datetime terjadi_pada
+    }
+
+    class LaporanPeristiwa {
+        <<entity>>
+        +bigint id
+        +int laporan_id
+        +string jenis
+        +int oleh
+        +string alasan
+        +datetime terjadi_pada
+    }
+
     %% Front controller memakai kelas layanan
     IndexPhp ..> Auth
     IndexPhp ..> Akun
@@ -813,7 +1024,8 @@ classDiagram
     IndexPhp ..> Layanan
     IndexPhp ..> Master
     IndexPhp ..> Laporan
-    IndexPhp ..> LaporanWhatsApp
+    IndexPhp ..> Presensi
+    IndexPhp ..> LaporanHarian
     IndexPhp ..> Ekspor
     IndexPhp ..> Analitik
     IndexPhp ..> Dashboard
@@ -827,6 +1039,9 @@ classDiagram
     Layanan ..> Database
     Master ..> Database
     Laporan ..> Database
+    Presensi ..> Database
+    LaporanHarian ..> Database
+    Layanan ..> LaporanHarian : "hook draf saat layanan berubah"
     Analitik ..> Database
     Dashboard ..> Database
     SiswaImport ..> Database
@@ -843,9 +1058,15 @@ classDiagram
     ObatData "1" --> "0..*" LayananObat : diberikan
     LayananData "1" --> "0..*" LayananTindakan : mencakup
     TindakanData "1" --> "0..*" LayananTindakan : dipakai
+    Pengguna "1" --> "0..*" PresensiData : "presensi harian"
+    Pengguna "1" --> "0..*" LaporanHarianData : "laporan harian"
+    PresensiData "1" --> "0..*" PresensiPeristiwa : "mencatat peristiwa"
+    LaporanHarianData "1" --> "0..*" LaporanPeristiwa : "mencatat peristiwa"
 
     note for IndexPhp "public/index.php: rute, CSRF, otorisasi, PRG. Prosedural, bukan class."
     note for Layanan "Konstanta STATUS, SUHU_MIN, SUHU_MAX, JENIS_CEPAT. Semua method static."
+    note for Presensi "Kontrol SOP pelaporan. Baca status dari laporan_harian di dalam transaksi; shift NULL menonaktifkan penanda keterlambatan."
+    note for LaporanHarian "Ringkasan dihitung dari layanan; jumlah_layanan disalin saat submit. Tidak ada LaporanWhatsApp lagi."
     note for Akun "Konstanta SANDI_MIN, SANDI_MAX, SANDI_BAWAAN, ROLE."
     note for Siswa "Konstanta PER_HALAMAN dan STATUS."
     note for Master "Konstanta JENIS berisi obat, tindakan, kategori."
@@ -865,3 +1086,5 @@ classDiagram
 - Use case dan activity adalah pendekatan Mermaid, bukan notasi UML ketat. Activity dipecah dua bagian agar terbaca saat dicetak. Penjelasan ada di README bagian 10.
 - ERD punya dua bentuk: `02-erd.mmd` (Mermaid, untuk Markdown) dan `02-erd.dbml` (dbdiagram.io). Keduanya mengikuti `sql/schema.sql`.
 - Jika skema berubah, perbarui ERD dan bagian entity pada class diagram lebih dulu, lalu diagram alur.
+- Revisi dosen: empat tabel baru dari migrasi `004` sudah masuk ERD, use case UC20–UC22, dan class `Presensi`/`LaporanHarian`. Fitur WhatsApp tidak lagi digambar di diagram mana pun.
+- Presensi Kerja UKS adalah kontrol SOP pelaporan. Identitas presensi/laporan berasal dari sesi, bukan POST.

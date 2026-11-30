@@ -19,6 +19,13 @@ Nama tabel dan kolom di sini **harus sama** dengan `sql/schema.sql`.
 | `layanan` ↔ `gejala` | N : N | Lewat tabel `layanan_gejala` (opsional, boleh lebih dari satu) |
 | `layanan` → `layanan_peristiwa` | 1 : N | Jejak append-only: dibuat, status diubah, ditutup, dibuka kembali, dibatalkan |
 | `pengguna` → `layanan_peristiwa` | 1 : N | Pengguna yang menulis peristiwa |
+| `pengguna` → `presensi_kerja` (`pengguna_id`) | 1 : N | Presensi Kerja UKS, satu baris per pegawai per tanggal |
+| `pengguna` → `presensi_kerja` (`kunci_dibuka_oleh`) | 1 : N | Kepala UKS yang membuka kunci pulang |
+| `pengguna` → `laporan_harian` (`pengguna_id`) | 1 : N | Laporan Kerja Harian, satu baris per pegawai per tanggal |
+| `pengguna` → `laporan_harian` (`dibuka_kembali_oleh`) | 1 : N | Kepala UKS yang membuka kembali laporan |
+| `presensi_kerja` → `presensi_kerja_peristiwa` | 1 : N | Jejak append-only: datang, pulang, kunci, status hari |
+| `laporan_harian` → `laporan_harian_peristiwa` | 1 : N | Jejak append-only: submit, buka kembali, kembali ke draf |
+| `pengguna` → kedua tabel peristiwa (`oleh`) | 1 : N | Pelaku setiap peristiwa |
 
 Semua foreign key memakai `ON DELETE RESTRICT`. `siswa.nisn` `UNIQUE` tetapi boleh `NULL` (untuk hasil entri cepat yang belum terverifikasi).
 
@@ -27,6 +34,10 @@ Semua foreign key memakai `ON DELETE RESTRICT`. `siswa.nisn` `UNIQUE` tetapi bol
 **Gejala terstruktur** ditambahkan sebagai relasi banyak-ke-banyak yang **opsional**: satu kunjungan boleh punya nol sampai banyak gejala, sedangkan kategori tetap tunggal. Ini memberi data mentah yang lebih kaya tanpa mengubah arti `kategori_keluhan_id`.
 
 **Siklus kasus** disimpan pada `layanan` (`hasil_akhir`, `selesai_pada`, `ditutup_oleh`) dan `layanan_peristiwa`. Menutup kasus **tidak** mengubah `status` maupun `tanggal_layanan`; `status` tetap berarti tindak lanjut saat layanan dicatat. `hasil_akhir` bukan diagnosis. Peristiwa ditulis otomatis oleh aplikasi dan tidak pernah diubah/dihapus (append-only); data lama tidak di-backfill, timeline-nya dibentuk virtual dari `layanan.created_at`.
+
+**Presensi Kerja UKS dan Laporan Kerja Harian** (migrasi `004`) adalah kontrol SOP pelaporan, bukan sistem kepegawaian. `presensi_kerja` dan `laporan_harian` masing-masing unik per `(pengguna_id, tanggal)`. Pulang hanya boleh tercatat bila laporan hari itu `submitted`, kecuali `kunci_digunakan_pada` masih kosong dan `kunci_dibuka_oleh` terisi; kunci habis sekali pakai setelah pulang. `laporan_harian.jumlah_layanan` adalah **salinan saat submit**, dihitung dari `layanan` (`void = 0`), bukan angka yang dihitung ulang otomatis. Kolom `pengguna.shift_mulai`/`shift_selesai` sengaja nullable: selama belum diatur, penanda `terlambat`/`pulang_awal` tidak dihitung.
+
+Kedua tabel peristiwa bersifat **append-only** seperti `layanan_peristiwa`: aplikasi hanya menambah baris. Mereka menyimpan alasan pembukaan kunci, pembukaan kembali laporan, pulang awal, dan perubahan status hari — termasuk setelah kunci terpakai atau status laporan berubah, sehingga jejak lama tidak ikut hilang.
 
 ## 2. Mermaid — tampil langsung di Markdown
 
@@ -46,6 +57,14 @@ erDiagram
     GEJALA   ||--o{ LAYANAN_GEJALA : "dipakai"
     LAYANAN  ||--o{ LAYANAN_PERISTIWA : "mencatat peristiwa"
     PENGGUNA ||--o{ LAYANAN_PERISTIWA : "menulis"
+    PENGGUNA ||--o{ PRESENSI_KERJA : "presensi harian"
+    PENGGUNA |o--o{ PRESENSI_KERJA : "membuka kunci"
+    PENGGUNA ||--o{ LAPORAN_HARIAN : "menyusun laporan"
+    PENGGUNA |o--o{ LAPORAN_HARIAN : "membuka kembali"
+    PRESENSI_KERJA ||--o{ PRESENSI_KERJA_PERISTIWA : "mencatat peristiwa"
+    LAPORAN_HARIAN ||--o{ LAPORAN_HARIAN_PERISTIWA : "mencatat peristiwa"
+    PENGGUNA ||--o{ PRESENSI_KERJA_PERISTIWA : "menulis"
+    PENGGUNA ||--o{ LAPORAN_HARIAN_PERISTIWA : "menulis"
 
     PENGGUNA {
         int      id PK
@@ -55,6 +74,8 @@ erDiagram
         enum     role "kepala_uks | petugas_uks"
         tinyint  aktif
         tinyint  harus_ganti_sandi "wajib ganti sandi saat masuk"
+        time     shift_mulai "NULL bila belum diatur"
+        time     shift_selesai "NULL bila belum diatur"
         datetime created_at
         datetime updated_at
     }
@@ -152,6 +173,61 @@ erDiagram
         datetime terjadi_pada
         datetime created_at
     }
+
+    PRESENSI_KERJA {
+        int      id PK
+        int      pengguna_id FK
+        date     tanggal "unik dengan pengguna_id"
+        enum     status_hari "bertugas | tidak_bertugas"
+        varchar  keterangan_tidak_bertugas "NULL"
+        datetime jam_datang "NULL"
+        datetime jam_pulang "NULL"
+        tinyint  terlambat "hanya dihitung bila shift diatur"
+        tinyint  pulang_awal "hanya dihitung bila shift diatur"
+        varchar  alasan_pulang_awal "NULL, wajib bila pulang_awal = 1"
+        int      kunci_dibuka_oleh FK "NULL"
+        datetime kunci_dibuka_pada "NULL"
+        varchar  alasan_buka_kunci "NULL"
+        datetime kunci_digunakan_pada "NULL, kunci sekali pakai"
+        datetime created_at
+        datetime updated_at
+    }
+
+    LAPORAN_HARIAN {
+        int      id PK
+        int      pengguna_id FK
+        date     tanggal "unik dengan pengguna_id"
+        enum     status "draf | submitted"
+        tinyint  nihil "konfirmasi eksplisit bila tanpa kunjungan"
+        int      jumlah_layanan "salinan saat submit, bukan hitungan ulang"
+        text     catatan "NULL"
+        datetime submitted_at "NULL"
+        int      dibuka_kembali_oleh FK "NULL"
+        datetime dibuka_kembali_pada "NULL"
+        varchar  alasan_dibuka_kembali "NULL"
+        datetime created_at
+        datetime updated_at
+    }
+
+    PRESENSI_KERJA_PERISTIWA {
+        bigint   id PK
+        int      presensi_id FK
+        enum     jenis "datang | pulang | kunci_dibuka | kunci_digunakan | tidak_bertugas | bertugas_kembali"
+        int      oleh FK
+        varchar  alasan "NULL"
+        datetime terjadi_pada
+        datetime created_at
+    }
+
+    LAPORAN_HARIAN_PERISTIWA {
+        bigint   id PK
+        int      laporan_id FK
+        enum     jenis "disubmit | dibuka_kembali | dikembali_draf"
+        int      oleh FK
+        varchar  alasan "NULL"
+        datetime terjadi_pada
+        datetime created_at
+    }
 ```
 
 ## 3. DBML — untuk dbdiagram.io (paling cepat jadi diagram cantik)
@@ -167,6 +243,8 @@ Table pengguna {
   role          varchar  [note: 'kepala_uks | petugas_uks']
   aktif         tinyint  [default: 1]
   harus_ganti_sandi tinyint [default: 1, note: '1 = wajib ganti sandi saat masuk']
+  shift_mulai   varchar  [null, note: 'HH:MM:SS; NULL bila belum diatur oleh Kepala UKS']
+  shift_selesai varchar  [null, note: 'HH:MM:SS; NULL bila belum diatur oleh Kepala UKS']
   created_at    datetime
   updated_at    datetime
 }
@@ -271,6 +349,67 @@ Table layanan_peristiwa {
     (jenis) [name: 'idx_peristiwa_jenis']
   }
 }
+
+Table presensi_kerja [note: 'Presensi Kerja UKS - kontrol SOP pelaporan'] {
+  id                        int      [pk, increment]
+  pengguna_id               int      [ref: > pengguna.id]
+  tanggal                   date     [note: 'unik dengan pengguna_id']
+  status_hari               varchar  [note: 'bertugas | tidak_bertugas', default: 'bertugas']
+  keterangan_tidak_bertugas varchar  [null, note: 'wajib bila status_hari = tidak_bertugas']
+  jam_datang                datetime [null]
+  jam_pulang                datetime [null]
+  terlambat                 tinyint  [default: 0, note: 'hanya dihitung bila shift diatur']
+  pulang_awal               tinyint  [default: 0, note: 'hanya dihitung bila shift diatur']
+  alasan_pulang_awal        varchar  [null, note: 'wajib bila pulang_awal = 1']
+  kunci_dibuka_oleh         int      [ref: > pengguna.id, null]
+  kunci_dibuka_pada         datetime [null]
+  alasan_buka_kunci         varchar  [null, note: 'wajib saat Kepala UKS membuka kunci']
+  kunci_digunakan_pada      datetime [null, note: 'kunci darurat sekali pakai']
+  created_at                datetime
+  updated_at                datetime
+  indexes {
+    (pengguna_id, tanggal) [name: 'uq_presensi_kerja_pengguna_tanggal', unique]
+  }
+}
+
+Table laporan_harian [note: 'Laporan Kerja Harian; ringkasan dihitung dari layanan, bukan diketik ulang'] {
+  id                    int      [pk, increment]
+  pengguna_id           int      [ref: > pengguna.id]
+  tanggal               date     [note: 'unik dengan pengguna_id']
+  status                varchar  [note: 'draf | submitted', default: 'draf']
+  nihil                 tinyint  [default: 0, note: 'konfirmasi eksplisit bila tanpa kunjungan']
+  jumlah_layanan        int      [default: 0, note: 'salinan saat submit, BUKAN hitungan ulang otomatis']
+  catatan               text     [null]
+  submitted_at          datetime [null]
+  dibuka_kembali_oleh   int      [ref: > pengguna.id, null]
+  dibuka_kembali_pada   datetime [null]
+  alasan_dibuka_kembali varchar  [null, note: 'wajib saat Kepala UKS membuka kembali']
+  created_at            datetime
+  updated_at            datetime
+  indexes {
+    (pengguna_id, tanggal) [name: 'uq_laporan_harian_pengguna_tanggal', unique]
+  }
+}
+
+Table presensi_kerja_peristiwa [note: 'Jejak presensi append-only; tidak pernah diubah/dihapus'] {
+  id           bigint   [pk, increment]
+  presensi_id  int      [ref: > presensi_kerja.id]
+  jenis        varchar  [note: 'datang | pulang | kunci_dibuka | kunci_digunakan | tidak_bertugas | bertugas_kembali']
+  oleh         int      [ref: > pengguna.id]
+  alasan       varchar  [null]
+  terjadi_pada datetime
+  created_at   datetime
+}
+
+Table laporan_harian_peristiwa [note: 'Jejak laporan append-only; tidak pernah diubah/dihapus'] {
+  id           bigint   [pk, increment]
+  laporan_id   int      [ref: > laporan_harian.id]
+  jenis        varchar  [note: 'disubmit | dibuka_kembali | dikembali_draf']
+  oleh         int      [ref: > pengguna.id]
+  alasan       varchar  [null]
+  terjadi_pada datetime
+  created_at   datetime
+}
 ```
 
 ## 4. MySQL Workbench — EER Diagram dari database sungguhan
@@ -300,6 +439,12 @@ Cara paling otentik untuk laporan KP (diagram dibuat dari database yang benar-be
 - `hasil_akhir` **bukan diagnosis**. Artinya: `tuntas` = tertangani dan kembali beraktivitas, `membaik` = keluhan berkurang dan masih dipantau, `dirujuk` = diteruskan ke fasilitas/pihak lain, `lainnya` = penutupan lain. Menutup kasus tidak mengubah `status` maupun `tanggal_layanan`.
 - `layanan_peristiwa` bersifat **append-only**: aplikasi hanya menambah baris, tidak pernah mengubah atau menghapusnya. Peristiwa ditulis otomatis, tanpa input manual dari petugas.
 - `kelas_saat_itu` pada `layanan` adalah salinan kelas siswa **pada saat layanan dicatat**, sengaja diduplikasi dari `siswa.kelas`. Tanpanya, rekap "kunjungan per kelas" akan menampilkan kelas terkini dan jadi salah begitu ada kenaikan kelas. Baris lama diisi ulang satu kali lewat migrasi; baris baru diisi otomatis saat menyimpan dan **tidak pernah** diubah saat catatan diperbaiki, karena nilainya harus tetap menggambarkan keadaan saat layanan terjadi.
+- Presensi kerja dan laporan harian ditambahkan lewat migrasi `004`. Kedua tabel induk unik per `(pengguna_id, tanggal)`; tidak ada hard delete, dan semua FK `ON DELETE RESTRICT`.
+- `pengguna.shift_mulai`/`shift_selesai` sengaja dibiarkan `NULL` oleh migrasi. Bila belum diatur, `terlambat` dan `pulang_awal` tidak dihitung dan halaman `/kepatuhan` menampilkan peringatan. Jam mulai dan selesai wajib diisi berdua atau keduanya kosong.
+- `presensi_kerja.kunci_digunakan_pada` menandai pemakaian kunci darurat yang **hanya sekali** untuk satu pegawai per tanggal. Kolom `kunci_dibuka_oleh`, `kunci_dibuka_pada`, dan `alasan_buka_kunci` sengaja tidak dikosongkan saat kunci habis dipakai, supaya jejak permanen.
+- `laporan_harian.jumlah_layanan` adalah salinan saat submit, bukan angka yang dihitung ulang otomatis. Layanan baru/perbaikan petugas pada hari yang sama mengembalikan status ke `draf` hanya sebelum pulang tercatat; void oleh Kepala UKS tidak memicu draf.
+- `presensi_kerja_peristiwa` dan `laporan_harian_peristiwa` bersifat **append-only** seperti `layanan_peristiwa`: aplikasi hanya menambah baris, tidak pernah mengubah atau menghapusnya. Keduanya menyimpan alasan untuk setiap aksi sensitif (buka kunci, buka kembali laporan, pulang awal, tidak bertugas).
+- Ini adalah kontrol SOP pelaporan, bukan sistem kepegawaian. Fingerprint, penggajian/penilaian kepegawaian, dan peringatan menjelang akhir hari berada di luar lingkup revisi.
 
 ## 7. Rekomendasi
 

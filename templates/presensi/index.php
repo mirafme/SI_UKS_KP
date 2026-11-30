@@ -10,7 +10,7 @@
         <div>
             <h1 class="text-headline-lg tracking-tight text-foreground">Presensi Kerja UKS</h1>
             <p class="mt-space-2xs text-body-md text-muted-foreground">
-                <?= e(format_tanggal_id($tanggal)) ?> &middot; mekanisme kontrol pelaporan harian, bukan absensi kepegawaian.
+                <?= e(format_tanggal_id($tanggal)) ?> &middot; mekanisme kontrol pelaporan harian.
             </p>
         </div>
         <a

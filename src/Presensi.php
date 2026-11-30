@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Presensi Kerja UKS.
  *
- * Ini MEKANISME KONTROL PELAPORAN, bukan absensi kepegawaian. Presensi pulang
+ * Ini MEKANISME KONTROL PELAPORAN, bukan sistem kepegawaian. Presensi pulang
  * hanya terbuka bila laporan harian hari itu sudah submitted, kecuali Kepala
  * UKS membuka kuncinya untuk satu pemakaian. Aturan dicek ulang di server di
  * dalam transaksi, termasuk bila pengguna mengakses rute secara langsung.

@@ -19,6 +19,7 @@ classDiagram
     class Auth {
         +attempt(username, password) bool
         +user() array
+        +id() int
         +check() bool
         +status() array
         +isKepala() bool
@@ -92,8 +93,30 @@ classDiagram
         +rekapBulanan(awal, akhir) array
     }
 
-    class LaporanWhatsApp {
-        +susun(tanggal, layanan, obat, tindakan) string
+    class Presensi {
+        +shift(penggunaId) array
+        +aturShift(penggunaId, mulai, selesai, kepalaId) void
+        +data(penggunaId, tanggal) array
+        +statusHari(penggunaId, tanggal) array
+        +datang(penggunaId, tanggal, jam) void
+        +pulang(penggunaId, tanggal, alasanPulangAwal, jam) void
+        +bukaKunci(presensiId, kepalaId, alasan) void
+        +tandaiTidakBertugas(presensiId, kepalaId, keterangan) void
+        +tandaiBertugasKembali(presensiId, kepalaId, alasan) void
+        +daftarKepatuhan(tanggal) array
+        +peristiwa(presensiId) array
+        +ambilAtauBuat(penggunaId, tanggal) array
+    }
+
+    class LaporanHarian {
+        +data(penggunaId, tanggal) array
+        +status(penggunaId, tanggal) string
+        +ringkasan(penggunaId, tanggal) array
+        +submit(penggunaId, tanggal, nihil, catatan) void
+        +bukaKembali(laporanId, kepalaId, alasan) void
+        +setelahLayananBaru(penggunaId, tanggal, oleh) void
+        +setelahLayananDiubah(penggunaId, tanggalLama, tanggalBaru, oleh) void
+        +peristiwa(laporanId) array
     }
 
     class Ekspor {
@@ -147,6 +170,8 @@ classDiagram
         +string role
         +bool aktif
         +bool harus_ganti_sandi
+        +time shift_mulai
+        +time shift_selesai
     }
 
     class SiswaData {
@@ -210,6 +235,50 @@ classDiagram
         +int tindakan_id
     }
 
+    class PresensiData {
+        <<entity>>
+        +int id
+        +int pengguna_id
+        +date tanggal
+        +string status_hari
+        +datetime jam_datang
+        +datetime jam_pulang
+        +bool terlambat
+        +bool pulang_awal
+        +datetime kunci_digunakan_pada
+    }
+
+    class LaporanHarianData {
+        <<entity>>
+        +int id
+        +int pengguna_id
+        +date tanggal
+        +string status
+        +bool nihil
+        +int jumlah_layanan
+        +datetime submitted_at
+    }
+
+    class PresensiPeristiwa {
+        <<entity>>
+        +bigint id
+        +int presensi_id
+        +string jenis
+        +int oleh
+        +string alasan
+        +datetime terjadi_pada
+    }
+
+    class LaporanPeristiwa {
+        <<entity>>
+        +bigint id
+        +int laporan_id
+        +string jenis
+        +int oleh
+        +string alasan
+        +datetime terjadi_pada
+    }
+
     %% Front controller memakai kelas layanan
     IndexPhp ..> Auth
     IndexPhp ..> Akun
@@ -217,7 +286,8 @@ classDiagram
     IndexPhp ..> Layanan
     IndexPhp ..> Master
     IndexPhp ..> Laporan
-    IndexPhp ..> LaporanWhatsApp
+    IndexPhp ..> Presensi
+    IndexPhp ..> LaporanHarian
     IndexPhp ..> Ekspor
     IndexPhp ..> Analitik
     IndexPhp ..> Dashboard
@@ -231,6 +301,9 @@ classDiagram
     Layanan ..> Database
     Master ..> Database
     Laporan ..> Database
+    Presensi ..> Database
+    LaporanHarian ..> Database
+    Layanan ..> LaporanHarian : "hook draf saat layanan berubah"
     Analitik ..> Database
     Dashboard ..> Database
     SiswaImport ..> Database
@@ -247,9 +320,15 @@ classDiagram
     ObatData "1" --> "0..*" LayananObat : diberikan
     LayananData "1" --> "0..*" LayananTindakan : mencakup
     TindakanData "1" --> "0..*" LayananTindakan : dipakai
+    Pengguna "1" --> "0..*" PresensiData : "presensi harian"
+    Pengguna "1" --> "0..*" LaporanHarianData : "laporan harian"
+    PresensiData "1" --> "0..*" PresensiPeristiwa : "mencatat peristiwa"
+    LaporanHarianData "1" --> "0..*" LaporanPeristiwa : "mencatat peristiwa"
 
     note for IndexPhp "public/index.php: rute, CSRF, otorisasi, PRG. Prosedural, bukan class."
     note for Layanan "Konstanta STATUS, SUHU_MIN, SUHU_MAX, JENIS_CEPAT. Semua method static."
+    note for Presensi "Kontrol SOP pelaporan. Baca status dari laporan_harian di dalam transaksi; shift NULL menonaktifkan penanda keterlambatan."
+    note for LaporanHarian "Ringkasan dihitung dari layanan; jumlah_layanan disalin saat submit. Tidak ada LaporanWhatsApp lagi."
     note for Akun "Konstanta SANDI_MIN, SANDI_MAX, SANDI_BAWAAN, ROLE."
     note for Siswa "Konstanta PER_HALAMAN dan STATUS."
     note for Master "Konstanta JENIS berisi obat, tindakan, kategori."

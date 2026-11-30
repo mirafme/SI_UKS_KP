@@ -8,8 +8,9 @@
 //   3. Atur posisi tabel, lalu Export -> PNG/PDF
 //
 // Catatan:
-//   * 11 tabel produk. Tabel _seed_demo tidak digambar karena hanya
-//     pembukuan data demo dari tools/seed-demo.php.
+//   * 15 tabel produk (11 tabel lama + 4 tabel revisi dosen). Tabel
+//     _seed_demo tidak digambar karena hanya pembukuan data demo dari
+//     tools/seed-demo.php.
 //   * Semua FK memakai ON DELETE RESTRICT dan ON UPDATE CASCADE.
 //   * Index non-unik (idx_*) tidak ditampilkan karena tidak terlihat
 //     di diagram; definisinya tetap ada di sql/schema.sql.
@@ -40,6 +41,16 @@ Enum hasil_akhir {
   lainnya
 }
 
+Enum status_hari {
+  bertugas
+  tidak_bertugas
+}
+
+Enum status_laporan_harian {
+  draf
+  submitted
+}
+
 Table pengguna [note: 'Akun Kepala UKS dan Petugas UKS'] {
   id                int          [pk, increment, not null]
   nama              varchar(100) [not null]
@@ -48,6 +59,8 @@ Table pengguna [note: 'Akun Kepala UKS dan Petugas UKS'] {
   role              role_pengguna [not null, default: 'petugas_uks']
   aktif             tinyint(1)   [not null, default: 1, note: '0 = akun dinonaktifkan, baris tidak dihapus']
   harus_ganti_sandi tinyint(1)   [not null, default: 1, note: '1 = wajib ganti sandi saat masuk']
+  shift_mulai       time         [null, note: 'shift Pegawai; NULL bila belum diatur oleh Kepala UKS']
+  shift_selesai     time         [null, note: 'shift Pegawai; NULL bila belum diatur oleh Kepala UKS']
   created_at        datetime     [not null, default: `now()`]
   updated_at        datetime     [not null, default: `now()`]
 }
@@ -163,6 +176,79 @@ Table layanan_peristiwa [note: 'Jejak kasus append-only; ditulis otomatis oleh a
   }
 }
 
+Table presensi_kerja [note: 'Presensi Kerja UKS = kontrol SOP pelaporan'] {
+  id                        int          [pk, increment, not null]
+  pengguna_id               int          [not null]
+  tanggal                   date         [not null, note: 'unik dengan pengguna_id']
+  status_hari               status_hari  [not null, default: 'bertugas']
+  keterangan_tidak_bertugas varchar(255) [null, note: 'wajib bila status_hari = tidak_bertugas']
+  jam_datang                datetime     [null]
+  jam_pulang                datetime     [null]
+  terlambat                 tinyint(1)   [not null, default: 0, note: 'hanya dihitung bila shift diatur']
+  pulang_awal               tinyint(1)   [not null, default: 0, note: 'hanya dihitung bila shift diatur']
+  alasan_pulang_awal        varchar(255) [null, note: 'wajib bila pulang_awal = 1']
+  kunci_dibuka_oleh         int          [null]
+  kunci_dibuka_pada         datetime     [null]
+  alasan_buka_kunci         varchar(255) [null, note: 'wajib saat Kepala UKS membuka kunci']
+  kunci_digunakan_pada      datetime     [null, note: 'kunci darurat sekali pakai; jejak pembuka tetap ada']
+  created_at                datetime     [not null, default: `now()`]
+  updated_at                datetime     [not null, default: `now()`]
+
+  indexes {
+    (pengguna_id, tanggal) [name: 'uq_presensi_kerja_pengguna_tanggal', unique]
+  }
+}
+
+Table laporan_harian [note: 'Laporan Kerja Harian; ringkasan dihitung dari layanan, bukan diketik ulang'] {
+  id                    int          [pk, increment, not null]
+  pengguna_id           int          [not null]
+  tanggal               date         [not null, note: 'unik dengan pengguna_id']
+  status                status_laporan_harian [not null, default: 'draf']
+  nihil                 tinyint(1)   [not null, default: 0, note: 'konfirmasi eksplisit bila tanpa kunjungan']
+  jumlah_layanan        int          [not null, default: 0, note: 'salinan saat submit, BUKAN hitungan ulang otomatis']
+  catatan               text         [null]
+  submitted_at          datetime     [null]
+  dibuka_kembali_oleh   int          [null]
+  dibuka_kembali_pada   datetime     [null]
+  alasan_dibuka_kembali varchar(255) [null, note: 'wajib saat Kepala UKS membuka kembali']
+  created_at            datetime     [not null, default: `now()`]
+  updated_at            datetime     [not null, default: `now()`]
+
+  indexes {
+    (pengguna_id, tanggal) [name: 'uq_laporan_harian_pengguna_tanggal', unique]
+  }
+}
+
+Table presensi_kerja_peristiwa [note: 'Jejak presensi append-only; ditulis otomatis, tidak pernah diubah/dihapus'] {
+  id           bigint       [pk, increment, not null]
+  presensi_id  int          [not null]
+  jenis        varchar(30)  [not null, note: 'datang | pulang | kunci_dibuka | kunci_digunakan | tidak_bertugas | bertugas_kembali']
+  oleh         int          [not null]
+  alasan       varchar(255) [null]
+  terjadi_pada datetime     [not null]
+  created_at   datetime     [not null, default: `now()`]
+
+  indexes {
+    (presensi_id, terjadi_pada) [name: 'idx_pk_peristiwa_presensi']
+    (oleh) [name: 'idx_pk_peristiwa_oleh']
+  }
+}
+
+Table laporan_harian_peristiwa [note: 'Jejak laporan append-only; ditulis otomatis, tidak pernah diubah/dihapus'] {
+  id           bigint       [pk, increment, not null]
+  laporan_id   int          [not null]
+  jenis        varchar(30)  [not null, note: 'disubmit | dibuka_kembali | dikembali_draf']
+  oleh         int          [not null]
+  alasan       varchar(255) [null]
+  terjadi_pada datetime     [not null]
+  created_at   datetime     [not null, default: `now()`]
+
+  indexes {
+    (laporan_id, terjadi_pada) [name: 'idx_lh_peristiwa_laporan']
+    (oleh) [name: 'idx_lh_peristiwa_oleh']
+  }
+}
+
 // ---------------------------------------------------------------------
 // Relasi. Nama Ref mengikuti nama constraint di sql/schema.sql.
 // ---------------------------------------------------------------------
@@ -180,6 +266,14 @@ Ref fk_lg_layanan: layanan.id < layanan_gejala.layanan_id [delete: restrict, upd
 Ref fk_lg_gejala: gejala.id < layanan_gejala.gejala_id [delete: restrict, update: cascade]
 Ref fk_peristiwa_layanan: layanan.id < layanan_peristiwa.layanan_id [delete: restrict, update: cascade]
 Ref fk_peristiwa_pengguna: pengguna.id < layanan_peristiwa.dicatat_oleh [delete: restrict, update: cascade]
+Ref fk_presensi_kerja_pengguna: pengguna.id < presensi_kerja.pengguna_id [delete: restrict, update: cascade]
+Ref fk_presensi_kerja_kunci_oleh: pengguna.id < presensi_kerja.kunci_dibuka_oleh [delete: restrict, update: cascade]
+Ref fk_laporan_harian_pengguna: pengguna.id < laporan_harian.pengguna_id [delete: restrict, update: cascade]
+Ref fk_laporan_harian_dibuka_oleh: pengguna.id < laporan_harian.dibuka_kembali_oleh [delete: restrict, update: cascade]
+Ref fk_pk_peristiwa_presensi: presensi_kerja.id < presensi_kerja_peristiwa.presensi_id [delete: restrict, update: cascade]
+Ref fk_pk_peristiwa_pengguna: pengguna.id < presensi_kerja_peristiwa.oleh [delete: restrict, update: cascade]
+Ref fk_lh_peristiwa_laporan: laporan_harian.id < laporan_harian_peristiwa.laporan_id [delete: restrict, update: cascade]
+Ref fk_lh_peristiwa_pengguna: pengguna.id < laporan_harian_peristiwa.oleh [delete: restrict, update: cascade]
 
 // ---------------------------------------------------------------------
 // Pengelompokan visual di dbdiagram.io
@@ -202,4 +296,11 @@ TableGroup "Transaksi" {
   layanan_tindakan
   layanan_gejala
   layanan_peristiwa
+}
+
+TableGroup "Presensi & Laporan Harian (revisi dosen)" {
+  presensi_kerja
+  laporan_harian
+  presensi_kerja_peristiwa
+  laporan_harian_peristiwa
 }

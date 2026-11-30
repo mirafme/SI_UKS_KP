@@ -2,8 +2,8 @@
 -- 004 - Presensi Kerja UKS & Laporan Harian
 --
 -- Menambah mekanisme kontrol pelaporan: pegawai wajib men-submit laporan
--- harian sebelum presensi pulang dapat dicatat. Bukan absensi kepegawaian;
--- kehadiran resmi dikelola di luar SI UKS.
+-- harian sebelum presensi pulang dapat dicatat. Ini kontrol SOP pelaporan,
+-- bukan sistem kepegawaian.
 --
 -- Kolom shift pada `pengguna` SENGAJA dibiarkan NULL. Selama shift belum
 -- diatur, penanda terlambat/pulang awal tidak dihitung; Kepala UKS mengatur

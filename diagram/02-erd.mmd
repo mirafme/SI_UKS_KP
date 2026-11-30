@@ -19,6 +19,14 @@ erDiagram
     GEJALA ||--o{ LAYANAN_GEJALA : "dipakai"
     LAYANAN ||--o{ LAYANAN_PERISTIWA : "mencatat peristiwa"
     PENGGUNA ||--o{ LAYANAN_PERISTIWA : "menulis"
+    PENGGUNA ||--o{ PRESENSI_KERJA : "presensi harian"
+    PENGGUNA |o--o{ PRESENSI_KERJA : "membuka kunci"
+    PENGGUNA ||--o{ LAPORAN_HARIAN : "menyusun laporan"
+    PENGGUNA |o--o{ LAPORAN_HARIAN : "membuka kembali"
+    PRESENSI_KERJA ||--o{ PRESENSI_KERJA_PERISTIWA : "mencatat peristiwa"
+    LAPORAN_HARIAN ||--o{ LAPORAN_HARIAN_PERISTIWA : "mencatat peristiwa"
+    PENGGUNA ||--o{ PRESENSI_KERJA_PERISTIWA : "menulis"
+    PENGGUNA ||--o{ LAPORAN_HARIAN_PERISTIWA : "menulis"
 
     PENGGUNA {
         int      id PK
@@ -28,6 +36,8 @@ erDiagram
         enum     role "kepala_uks | petugas_uks"
         tinyint  aktif
         tinyint  harus_ganti_sandi
+        time     shift_mulai "NULL bila belum diatur"
+        time     shift_selesai "NULL bila belum diatur"
         datetime created_at
         datetime updated_at
     }
@@ -122,6 +132,61 @@ erDiagram
         enum     ke_status "NULL bila tidak relevan"
         varchar  keterangan "NULL"
         int      dicatat_oleh FK
+        datetime terjadi_pada
+        datetime created_at
+    }
+
+    PRESENSI_KERJA {
+        int      id PK
+        int      pengguna_id FK
+        date     tanggal "unik dengan pengguna_id"
+        enum     status_hari "bertugas | tidak_bertugas"
+        varchar  keterangan_tidak_bertugas "NULL"
+        datetime jam_datang "NULL"
+        datetime jam_pulang "NULL"
+        tinyint  terlambat "hanya dihitung bila shift diatur"
+        tinyint  pulang_awal "hanya dihitung bila shift diatur"
+        varchar  alasan_pulang_awal "NULL"
+        int      kunci_dibuka_oleh FK "NULL"
+        datetime kunci_dibuka_pada "NULL"
+        varchar  alasan_buka_kunci "NULL"
+        datetime kunci_digunakan_pada "NULL, kunci sekali pakai"
+        datetime created_at
+        datetime updated_at
+    }
+
+    LAPORAN_HARIAN {
+        int      id PK
+        int      pengguna_id FK
+        date     tanggal "unik dengan pengguna_id"
+        enum     status "draf | submitted"
+        tinyint  nihil "konfirmasi eksplisit bila tanpa kunjungan"
+        int      jumlah_layanan "salinan saat submit"
+        text     catatan "NULL"
+        datetime submitted_at "NULL"
+        int      dibuka_kembali_oleh FK "NULL"
+        datetime dibuka_kembali_pada "NULL"
+        varchar  alasan_dibuka_kembali "NULL"
+        datetime created_at
+        datetime updated_at
+    }
+
+    PRESENSI_KERJA_PERISTIWA {
+        bigint   id PK
+        int      presensi_id FK
+        enum     jenis "datang | pulang | kunci_dibuka | kunci_digunakan | tidak_bertugas | bertugas_kembali"
+        int      oleh FK
+        varchar  alasan "NULL"
+        datetime terjadi_pada
+        datetime created_at
+    }
+
+    LAPORAN_HARIAN_PERISTIWA {
+        bigint   id PK
+        int      laporan_id FK
+        enum     jenis "disubmit | dibuka_kembali | dikembali_draf"
+        int      oleh FK
+        varchar  alasan "NULL"
         datetime terjadi_pada
         datetime created_at
     }

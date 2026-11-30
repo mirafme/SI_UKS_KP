@@ -119,6 +119,34 @@ Saat data demo dipakai, tanggal layanan bisa mendahului `digital_start_date`.
 Itu artefak demo, bukan riwayat asli; penjelasannya juga ada di bagian
 **Cara membaca angka ini** pada halaman Analitik.
 
+## Presensi Kerja UKS & Laporan Harian
+
+Menu **Presensi** (`/presensi`, Petugas UKS) adalah kontrol SOP pelaporan. Alurnya tiga langkah:
+
+1. **Datang** — dicatat sekali per tanggal.
+2. **Laporan harian** — ringkasan kunjungan dihitung otomatis dari `layanan` pegawai itu pada tanggal bersangkutan (`void = 0`); bila nihil, konfirmasi eksplisit lalu submit. Isi ringkasan tidak diketik ulang.
+3. **Pulang** — server menolak bila laporan belum `submitted`. Aturan dicek ulang di dalam transaksi, jadi akses langsung ke rute tetap ditolak.
+
+Kepala UKS dikecualikan dari presensi dan laporan petugas. Halaman **Kepatuhan** (`/kepatuhan`) dipakai untuk mengatur shift, menandai hari "tidak bertugas" beserta keterangan, membuka kunci pulang dengan alasan, membuka kembali laporan dengan alasan, dan melihat penanda terlambat/pulang awal. Shift sengaja dibiarkan kosong oleh migrasi: selama belum diatur, penanda tidak dihitung dan halaman menampilkan peringatan. Kunci darurat hanya berlaku **sekali** per pegawai per tanggal; jejak pembukanya tetap permanen.
+
+Perubahan laporan/presensi tidak pernah dihapus. Setiap submit, pembukaan kembali, kunci, datang, pulang, dan perubahan status hari ditulis ke tabel peristiwa append-only. Identitas pegawai selalu diambil dari sesi, sehingga field `pengguna_id` yang dikirim form diabaikan. Fitur WhatsApp sudah dihapus; tidak ada tombol, skrip, atau kelas terkait.
+
+Skema untuk basis data yang sudah terisi ditambahkan lewat `sql/migrasi/004-presensi-laporan-harian.sql` — **jalankan berkas migrasi**, bukan `sql/schema.sql` lagi.
+
+## Pengujian
+
+Jalankan dari akar repo:
+
+```sh
+php tests/MasterKeluhanTest.php
+php tests/SiklusKasusTest.php
+php tests/StarSchemaExportTest.php
+php tests/PresensiLaporanHarianTest.php
+php tests/SmokePresensiHttpTest.php
+```
+
+`PresensiLaporanHarianTest.php` memakai transaksi + rollback dan pengaman nama basis data. `SmokePresensiHttpTest.php` menjalankan `php -S` sungguhan lalu membuktikan: pulang tanpa laporan `submitted` ditolak, pulang sesudah submit berhasil, dan pegawai A tidak dapat submit atas nama B. Keduanya **hanya boleh dijalankan pada `uks_uji`** dan tidak pernah menyentuh basis data produksi `uks`. Smoke test membuat akun uji sementara dan menonaktifkannya di akhir; baris presensi/laporan uji sengaja dibiarkan sebagai jejak (tanpa reset, tanpa hard delete).
+
 ## Deploy ke komputer UKS
 
 Repo ini **privat** dan pembaruan ditarik **manual** di komputer UKS. Panduan
@@ -140,6 +168,8 @@ src/bootstrap.php        Titik awal bersama (sesi, kelas inti, runtime)
 src/helpers.php          Helper: config(), e(), view(), render(), csrf, flash
 src/Database.php         Koneksi PDO
 src/Auth.php             Login, peran, status akun, keluar otomatis 30 menit
+src/Presensi.php         Presensi Kerja UKS, shift, kepatuhan, jejak peristiwa
+src/LaporanHarian.php    Laporan Kerja Harian, submit/buka kembali, hook layanan
 src/Akun.php             Data & aturan akun (ganti sandi, reset, aktif/nonaktif)
 src/Analitik.php         Kueri & kesimpulan halaman Analitik
 src/Chart.php            Grafik SVG hasil server (batang/kolom)
@@ -149,13 +179,16 @@ templates/partials/      Bagian yang dipakai ulang (head + token desain)
 templates/auth/login.php Halaman Login
 templates/akun/          Kelola Akun / Akun Saya
 templates/dashboard/     Dashboard operasional
+templates/presensi/      Presensi Kerja UKS (datang → laporan → pulang)
+templates/kepatuhan/     Kepatuhan: shift, tidak bertugas, buka kunci/laporan
 templates/analitik/      Halaman Analitik (BI)
 templates/errors/404.php Halaman tidak ditemukan
 public/index.php         Front controller + routing + CSRF
 public/assets/           CSS, JS, gambar
 sql/schema.sql           Struktur tabel
 sql/seed.sql             Data awal (akun, contoh master)
-sql/migrasi/             Perubahan skema untuk basis data yang sudah terisi
+sql/migrasi/             Perubahan skema untuk basis data yang sudah terisi (004 = presensi + laporan harian)
+tests/                   Pengujian otomatis; pengaman basis data uks_uji
 src/Xlsx.php             Pembaca .xlsx sederhana (tanpa Composer)
 src/SiswaImport.php      Pengubah baris Excel -> data siswa + simpan
 tools/import-siswa.php   Skrip impor daftar siswa resmi (.xlsx)
@@ -218,7 +251,7 @@ ubah nilainya di sana, bukan tersebar di tiap halaman.
 - Autentikasi sudah terhubung ke basis data (PDO + `password_hash`/`password_verify`).
 - Form login memakai token CSRF; sesi berakhir otomatis setelah 30 menit menganggur.
 - Data siswa kelas 7 (52 siswa) sudah masuk lewat `tools/import-siswa.php`.
-- Halaman `/dashboard` masih sementara, menunggu fitur layanan, siswa, dan laporan.
+- Halaman `/dashboard` menampilkan kartu "Hari Ini" dengan satu aksi yang relevan dengan status presensi dan laporan harian petugas.
 - Font masih diambil dari Google Fonts. Untuk pemakaian sepenuhnya offline,
   font perlu disimpan lokal (menyusul).
 - Tailwind memakai browser build (`public/assets/js/tailwind.js`); CSS diproses

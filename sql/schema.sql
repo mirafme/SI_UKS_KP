@@ -12,7 +12,7 @@
 --     tetap berarti tindak lanjut saat layanan dicatat.
 --   * `layanan_peristiwa` append-only dan ditulis otomatis oleh aplikasi.
 --   * `presensi_kerja` adalah Presensi Kerja UKS (mekanisme kontrol
---     pelaporan), BUKAN absensi kepegawaian. Satu baris per pegawai per
+--     pelaporan), bukan sistem kepegawaian. Satu baris per pegawai per
 --     tanggal. Presensi pulang hanya terbuka bila laporan harian hari itu
 --     sudah `submitted`.
 --   * `laporan_harian` bersifat draf -> submitted. Isinya ringkasan otomatis

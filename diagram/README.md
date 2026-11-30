@@ -18,8 +18,8 @@ dipakai di repo ini (`sql/schema.sql`, `src/*.php`, `public/index.php`, `PRD.md`
 | No | Berkas | Jenis diagram | Sumber kebenaran |
 |---|---|---|---|
 | 1 | `01-dfd-konteks.mmd` | DFD Konteks (Level 0) | `PRD.md` bagian 4-5 |
-| 1 | `01-dfd-level-1.mmd` | DFD Level 1 (6 proses, 8 data store) | `public/index.php`, `sql/schema.sql` |
-| 2 | `02-erd.mmd` | ERD (8 tabel produk) | `sql/schema.sql` |
+| 1 | `01-dfd-level-1.mmd` | DFD Level 1 (8 proses, 12 data store utama) | `public/index.php`, `sql/schema.sql` |
+| 2 | `02-erd.mmd` | ERD (15 tabel produk) | `sql/schema.sql`, migrasi `004` |
 | 2 | `02-erd.dbml` | ERD versi DBML untuk dbdiagram.io | `sql/schema.sql` |
 | 3 | `03-state-layanan.mmd` | State diagram siklus catatan layanan | `src/Layanan.php`, PRD BR-02/BR-04 |
 | 3 | `03-state-akun-sesi.mmd` | State diagram akun & sesi | `src/Auth.php`, `src/Akun.php`, `public/index.php` |
@@ -32,7 +32,7 @@ dipakai di repo ini (`sql/schema.sql`, `src/*.php`, `public/index.php`, `PRD.md`
 | - | `render.ps1` | Render massal ke PNG/SVG/PDF | - |
 
 Semua berkas `.mmd` sudah diuji parse dengan `@mermaid-js/mermaid-cli`.
-`02-erd.dbml` diuji dengan parser `@dbml/core` (8 tabel, 3 enum, 9 relasi).
+`02-erd.dbml` memuat 15 tabel, 6 enum, dan 22 relasi (termasuk empat tabel revisi dosen). Parsing `@dbml/core` belum dijalankan ulang setelah revisi ini.
 Hasil render tidak disimpan di repo; jalankan sendiri saat dibutuhkan.
 
 ## 2. Cara tercepat: Mermaid Live Editor
@@ -155,10 +155,10 @@ ERD yang punya versi DBML, yaitu `diagram/02-erd.dbml`. Diagram lain tetap Merma
 
 Isi `02-erd.dbml`:
 
-- 8 tabel produk, tanpa `_seed_demo`;
-- 3 `Enum`: `role_pengguna`, `status_siswa`, `status_layanan`;
-- 9 relasi dengan `delete: restrict` dan `update: cascade`;
-- 3 `TableGroup`: Pengguna & Siswa, Master, dan Transaksi;
+- 15 tabel produk, tanpa `_seed_demo` (termasuk `presensi_kerja`, `laporan_harian`, dan dua tabel peristiwa dari migrasi `004`);
+- 6 `Enum`: `role_pengguna`, `status_siswa`, `status_layanan`, `hasil_akhir`, `status_hari`, `status_laporan_harian`;
+- 22 relasi dengan `delete: restrict` dan `update: cascade`;
+- 4 `TableGroup`: Pengguna & Siswa, Master, Transaksi, dan Presensi & Laporan Harian;
 - note bahasa Indonesia pada kolom rawan (`kelas_saat_itu`, `suhu`, `void`,
   `kategori_keluhan_id`, dan lain-lain).
 
@@ -175,7 +175,7 @@ Batasan yang perlu diketahui:
   `sql/schema.sql`.
 
 Alternatif tanpa file DBML: **Import -> From SQL**, lalu tempel isi
-`sql/schema.sql`. Hasilnya juga 8 tabel, 3 enum, dan 9 relasi, tetapi note bahasa
+`sql/schema.sql`. Hasilnya juga 15 tabel, 6 enum, dan 22 relasi, tetapi note bahasa
 Indonesia tidak ikut karena komentar SQL tidak diimpor.
 
 ## 7. Memasukkan ke laporan Word

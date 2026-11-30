@@ -1,15 +1,17 @@
 # PRD — Sistem Informasi Pengelolaan UKS Berbasis Web
 
-- **Versi:** 1.0 (draft)
-- **Tanggal:** 14 Oktober 2026
+- **Versi:** 1.1 (revisi dosen — Presensi Kerja UKS & Laporan Kerja Harian)
+- **Tanggal:** 14 Oktober 2026 · revisi 30 November 2026
 - **Platform:** Web (PHP + MySQL), dijalankan lokal di PC UKS
-- **Status:** Disetujui pemilik produk; beberapa item masih OPEN
+- **Status:** Disetujui pemilik produk; revisi dosen sudah diimplementasikan, beberapa item lama masih OPEN
 
 ## 1. Latar belakang & masalah
 
 Riwayat layanan UKS saat ini tersebar di file Excel bulanan, grup WhatsApp, dan buku fisik. Menelusuri riwayat layanan seorang siswa mengharuskan pencarian dari beberapa sumber.
 
 **Masalah utama:** tidak ada satu sumber terpusat untuk mencatat, mencari, dan menelusuri riwayat layanan siswa.
+
+**Revisi dosen (November 2026):** SOP pelaporan harian belum memiliki kontrol yang dapat dibuktikan — laporan bisa tidak dikirim tanpa ada yang mengetahui. Sebagai kontrol ditambahkan **Presensi Kerja UKS** dan **Laporan Kerja Harian**: presensi pulang baru boleh dicatat setelah laporan harian di-submit, kecuali Kepala UKS membuka kunci darurat dengan alasan. Ini **mekanisme kontrol pelaporan SOP**, bukan sistem kepegawaian. Fitur WhatsApp yang sebelumnya direncanakan **dihapus dari implementasi** (alasan lengkap di keputusan 39).
 
 ## 2. Tujuan & metrik keberhasilan
 
@@ -20,13 +22,24 @@ Riwayat layanan UKS saat ini tersebar di file Excel bulanan, grup WhatsApp, dan 
   - Laporan per periode dihasilkan **tanpa** rekap manual di Excel.
   - **Nol** duplikat NISN pada tabel siswa.
 
+  Metrik tambahan revisi dosen (kontrol SOP pelaporan):
+
+  - **100%** hari kerja petugas memiliki laporan harian berstatus `submitted` sebelum presensi pulang tercatat, kecuali pemakaian kunci darurat yang tercatat.
+  - **Nol** presensi pulang tanpa laporan `submitted` dan tanpa bukti kunci darurat.
+  - **100%** submit, pembukaan kembali laporan, pembukaan/pemakaian kunci, dan perubahan status hari memiliki jejak di tabel peristiwa append-only.
+  - **Nol** laporan atau presensi yang menimpa identitas pegawai lain: identitas selalu berasal dari sesi, bukan dari POST.
+
 ## 3. Ruang lingkup
 
 **Dalam MVP:**
 Auth & peran; manajemen akun oleh Kepala UKS; master siswa + impor data awal + anti-duplikat NISN; pencatatan layanan (multi-tindakan & multi-obat); quick-add + rekonsiliasi; koreksi/void; pencarian + riwayat; laporan per periode (harian/bulanan/tahunan) + ekspor Excel + CSV analitik; metadata audit.
 
-**Di luar MVP:**
-Migrasi data lama; audit lengkap sebelum/sesudah; log akses lihat; akun guru/wali; notifikasi; multi-sekolah.
+**Dalam revisi dosen:** Presensi Kerja UKS (datang/pulang) dan Laporan Kerja Harian (submit/nihil/buka kembali); pengaturan shift oleh Kepala UKS dengan penanda terlambat/pulang awal; penanda hari "tidak bertugas"; buka kunci pulang sekali pakai dengan alasan; halaman **Kepatuhan** khusus Kepala UKS.
+
+**Dihapus dari implementasi:** fitur WhatsApp — kelas `LaporanWhatsApp`, skrip `laporan-whatsapp.js`, tombol, dan pemanggilannya. WhatsApp tetap disebut sekali sebagai riwayat masalah, bukan lagi bagian produk.
+
+**Di luar MVP / di luar revisi dosen:**
+Migrasi data lama; audit lengkap sebelum/sesudah; log akses lihat; akun guru/wali; notifikasi; multi-sekolah; fingerprint; penggajian atau penilaian kepegawaian; peringatan dashboard menjelang akhir hari.
 
 **Proposed (menyusul):** rekap lintas periode (mis. perbandingan tahun).
 
@@ -43,6 +56,11 @@ Migrasi data lama; audit lengkap sebelum/sesudah; log akses lihat; akun guru/wal
 | Rekonsiliasi entri belum terverifikasi | Tidak | Ya |
 | Unduh file (Excel per periode & CSV analitik) | Tidak | Ya |
 | Kelola akun & reset password | Tidak | Ya |
+| Catat presensi datang/pulang | Ya | Tidak (dikecualikan) |
+| Susun & submit laporan kerja harian | Ya | Tidak |
+| Buka kembali laporan harian (+ alasan) | Tidak | Ya |
+| Buka kunci pulang (+ alasan, sekali pakai) | Tidak | Ya |
+| Atur shift, tandai tidak bertugas, lihat kepatuhan | Tidak | Ya |
 
 Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala UKS (di luar sistem).
 
@@ -55,6 +73,10 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 5. Kepala UKS: rekonsiliasi entri belum terverifikasi; koreksi lintas hari/orang; void + alasan.
 6. Kepala UKS: hasilkan laporan per periode (Excel) + CSV analitik.
 7. Siswa lulus/pindah → status nonaktif, riwayat tetap tersimpan.
+8. Petugas tiba di UKS → halaman **Presensi**: catat **datang** (satu kali per tanggal).
+9. Petugas memeriksa ringkasan layanan hari itu (dihitung dari `layanan`, bukan diketik ulang); bila nihil, centang konfirmasi eksplisit → **submit laporan harian**.
+10. Petugas mencatat **pulang**; server menolak bila laporan belum `submitted`, kecuali Kepala UKS sudah membuka kunci darurat untuk hari itu.
+11. Kepala UKS membuka **Kepatuhan**: mengatur shift, menandai hari "tidak bertugas", membuka kembali laporan, atau membuka kunci pulang — semuanya dengan alasan wajib dan jejak permanen.
 
 ## 6. Kebutuhan fungsional
 
@@ -76,6 +98,12 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
   Selain format tersebut, tombol **CSV Star Schema** menghasilkan snapshot dimensional terpisah: `FACT_KUNJUNGAN` (satu baris per layanan, termasuk void), `FACT_PEMBERIAN_OBAT` (satu baris per pasangan layanan-obat), `FACT_TINDAKAN` (satu baris per pasangan layanan-tindakan), serta dimensi waktu, siswa, kategori, status, obat, dan tindakan. File dihubungkan memakai key alami dari OLTP; NISN dan teks bebas keluhan tidak disertakan. Formatnya UTF-8 tanpa BOM, koma, titik desimal, dan tanggal ISO. CSV lama tetap tersedia tanpa perubahan. Grain, relasi, ukuran, batas interpretasi, dan contoh penggunaannya didokumentasikan di `docs/ANALITIK.md`. Sejak Fase 2, data mentah gejala (`layanan_gejala`) dan penutupan kasus (`hasil_akhir`, `layanan_peristiwa`) sudah tersedia di basis data, tetapi CSV analitik dan CSV Star Schema **belum** membawa kolom/tabel tersebut; penambahannya masuk fase ekspor berikutnya.
 - **FR-15** Label "Data digital tersedia sejak <tanggal>".
 - **FR-16** Metadata audit: pembuat, waktu dibuat, pengubah terakhir, waktu diubah.
+- **FR-17** **Presensi Kerja UKS** (kontrol SOP pelaporan): satu baris per `(pengguna, tanggal)`. Tombol dan rute `POST /presensi/datang` serta `POST /presensi/pulang` mencatat jam dari server; identitas pegawai diambil dari sesi, **tidak pernah** dari `POST`. Datang hanya untuk tanggal hari ini atau lebih awal; pulang mensyaratkan datang tercatat dan laporan harian `submitted` (atau kunci darurat masih tersedia). Hari berstatus `tidak_bertugas` menolak datang maupun pulang. Kepala UKS dikecualikan dari presensi.
+- **FR-18** **Laporan Kerja Harian**: satu baris per `(pengguna, tanggal)` dengan status `draf` → `submitted`. Ringkasan (`jumlah_layanan`, daftar kunjungan) selalu dihitung ulang dari `layanan` milik pegawai itu pada tanggal bersangkutan (`void = 0`) — isi laporan tidak diketik ulang. Hari tanpa kunjungan wajib dikonfirmasi nihil secara eksplisit. `jumlah_layanan` adalah **salinan saat submit**, bukan angka yang dihitung ulang otomatis. `POST /laporan/submit` memakai identitas sesi; field `pengguna_id` yang dikirim form diabaikan.
+- **FR-19** **Hubungan presensi–laporan**: layanan baru atau perbaikan oleh petugas pada **hari yang sama** mengembalikan laporan `submitted` ke `draf` agar ringkasan diperiksa ulang — tetapi **hanya sebelum presensi pulang tercatat** (sesudah itu penanganannya menjadi wewenang Kepala UKS). Void oleh Kepala UKS tidak memicu draf. Perbaikan pada tanggal lampau tidak memicu draf.
+- **FR-20** **Halaman Kepatuhan** (`/kepatuhan`, Kepala UKS saja): mengatur `shift_mulai`/`shift_selesai` per pegawai (keduanya terisi atau keduanya kosong; selesai harus setelah mulai), menandai hari `tidak_bertugas` + keterangan dan memulihkannya, membuka kunci pulang dengan alasan, membuka kembali laporan `submitted` dengan alasan, serta daftar penanda terlambat/pulang awal. Bila shift belum diatur, penanda tidak dihitung dan halaman menampilkan peringatan "shift belum diatur".
+- **FR-21** **Kunci darurat sekali pakai**: Kepala UKS membuka kunci untuk satu `(pengguna, tanggal)` dengan alasan wajib. Kunci otomatis habis setelah presensi pulang tercatat (`kunci_digunakan_pada` terisi), tetapi jejak siapa/kapan/alasan pembukanya tetap permanen. Petugas tidak dapat membuka kunci ataupun membuka kembali laporan.
+- **FR-22** **Jejak permanen**: `laporan_harian_peristiwa` dan `presensi_kerja_peristiwa` bersifat append-only. Setiap submit, pembukaan kembali, pengembalian ke draf, pembukaan/pemakaian kunci, datang, pulang, dan perubahan status hari ditulis otomatis tanpa input manual. Tidak ada hard delete; semua FK `ON DELETE RESTRICT`.
 
 ## 7. Kebutuhan nonfungsional
 
@@ -102,6 +130,12 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 - **BR-10** Status = tindak lanjut saat layanan dicatat. Menutup kasus menyimpan `hasil_akhir` terpisah dan **tidak** mengubah status maupun tanggal layanan; `hasil_akhir` bukan diagnosis.
 - **BR-11** Riwayat kasus (`layanan_peristiwa`) bersifat append-only: aplikasi hanya menambah, tidak mengubah atau menghapus. Peristiwa ditulis otomatis tanpa input petugas.
 - **BR-12** Gejala bersifat opsional dan boleh lebih dari satu; kategori keluhan tetap tunggal per kunjungan.
+- **BR-13** Presensi Kerja UKS adalah **kontrol SOP pelaporan**, bukan sistem kepegawaian. Penanda terlambat/pulang awal bersifat informasi, bukan penghalang dan bukan dasar penilaian kepegawaian.
+- **BR-14** Pulang hanya boleh tercatat setelah laporan harian hari itu `submitted`, kecuali kunci darurat Kepala UKS yang belum terpakai. Aturan dicek ulang di server di dalam transaksi, termasuk bila rute diakses langsung.
+- **BR-15** Identitas pegawai untuk presensi dan laporan harian berasal dari sesi. Menitipkan `pengguna_id` lewat POST tidak berpengaruh: A tidak dapat submit atau presensi atas nama B.
+- **BR-16** Shift pegawai boleh belum diatur (`NULL`). Selama belum diatur, penanda terlambat/pulang awal tidak dihitung dan `/kepatuhan` menampilkan peringatan. Migrasi tidak mengisi shift otomatis.
+- **BR-17** Kunci darurat berlaku sekali untuk satu `(pengguna, tanggal)`; habis otomatis setelah pulang tercatat. Semua pembukaan kunci, pemakaian kunci, dan pembukaan kembali laporan wajib bermerek alasan dan tercatat permanen.
+- **BR-18** Tidak ada penghapasan baris presensi/laporan/peristiwa. Koreksi selalu berupa perubahan status + alasan + jejak baru.
 
 ## 9. Model data (ringkas)
 
@@ -117,9 +151,11 @@ Dua peran saja. Guru/wali **tanpa akun**; menerima laporan siap-saji dari Kepala
 
 Detail lengkap: lihat `docs/ERD.md`.
 
+Tabel revisi dosen (migrasi `sql/migrasi/004-presensi-laporan-harian.sql`): `pengguna` (`shift_mulai`, `shift_selesai`, keduanya nullable) · `presensi_kerja` (satu baris per pegawai per tanggal: `status_hari`, `keterangan_tidak_bertugas`, `jam_datang`, `jam_pulang`, `terlambat`, `pulang_awal`, `alasan_pulang_awal`, `kunci_dibuka_oleh`, `kunci_dibuka_pada`, `alasan_buka_kunci`, `kunci_digunakan_pada`) · `laporan_harian` (`status`, `nihil`, `jumlah_layanan` sebagai salinan saat submit, `catatan`, `submitted_at`, `dibuka_kembali_oleh`, `dibuka_kembali_pada`, `alasan_dibuka_kembali`) · `laporan_harian_peristiwa` dan `presensi_kerja_peristiwa` (append-only). Kunci unik `(pengguna_id, tanggal)` berlaku pada kedua tabel induk; semua FK `ON DELETE RESTRICT`.
+
 ## 10. Layar
 
-Login · Dashboard · Daftar & Cari Siswa · Detail Siswa + Riwayat (gejala, timeline kasus, tutup/buka kasus) · Pilih Siswa &rarr; Form Catat Layanan (tambah-cepat siswa/obat/tindakan/kategori/gejala) · Perbaiki Catatan Layanan (+ void) · Verifikasi · Laporan (harian/bulanan/tahunan) · Master Obat/Tindakan/Kategori Keluhan/Gejala · Kelola Akun (Kepala UKS) / Akun Saya (Petugas UKS).
+Login · Dashboard (termasuk kartu "Hari Ini" dengan satu aksi relevan) · Presensi Kerja UKS (datang → laporan → pulang) · Daftar & Cari Siswa · Detail Siswa + Riwayat (gejala, timeline kasus, tutup/buka kasus) · Pilih Siswa &rarr; Form Catat Layanan (tambah-cepat siswa/obat/tindakan/kategori/gejala) · Perbaiki Catatan Layanan (+ void) · Verifikasi · Laporan (harian/bulanan/tahunan, dengan ringkasan dan submit laporan kerja harian) · Kepatuhan (Kepala UKS: shift, tidak bertugas, buka kunci, buka laporan, penanda keterlambatan) · Master Obat/Tindakan/Kategori Keluhan/Gejala · Kelola Akun (Kepala UKS) / Akun Saya (Petugas UKS). Tidak ada lagi tombol atau panel WhatsApp.
 
 ## 11. Risiko & kasus khusus
 
@@ -133,11 +169,14 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
 - Tren keluhan bisa direkap dari berkas analitik (kolom `kategori_keluhan` terisi dan jumlah kunjungan tetap sama sebelum/sesudah diberi kategori).
 - Nol duplikat NISN.
 - Uji restore backup berhasil.
+- Pulang tanpa laporan `submitted` ditolak; pulang sesudah submit berhasil; pegawai A tidak dapat submit atas nama B — ketiganya diuji otomatis lewat `tests/SmokePresensiHttpTest.php` pada `php -S`.
+- Laporan nihil tanpa konfirmasi eksplisit ditolak; submit ganda ditolak; kunci darurat habis setelah satu pemakaian; semua aksi Kepala UKS tercatat dengan alasan.
 
 ## 13. Asumsi & item terbuka
 
 - **TERKONFIRMASI:** NISN unik dan stabil. Terbukti dari daftar resmi kelas 7 (52 siswa: 27 di 7A, 25 di 7B) — NISN terisi 100% dan seluruhnya unik.
 - **TERKONFIRMASI:** NISN disimpan sebagai teks (`VARCHAR`) karena banyak nilai berawalan nol.
+- **ASUMSI:** Kehadiran resmi dikelola di luar SI UKS.
 - **KEPUTUSAN (sudah final):**
   1. Ekspor Excel memakai HTML→`.xls` (tanpa library/Composer).
   2. Tanggal mulai operasional digital: **2026-10-15**.
@@ -215,14 +254,24 @@ Kerusakan PC (mitigasi: backup) · adopsi pengguna gaptek (form ringkas) · dupl
 
        `layanan_peristiwa` ditulis **otomatis** oleh aplikasi untuk `dibuat`, `status_diubah`, `selesai`, `dibuka_kembali`, dan `dibatalkan`; tidak ada input manual dan tidak ada fitur ubah/hapus. Data lama tidak di-backfill, timeline-nya dibentuk virtual dari `layanan.created_at`. Gejala memakai master baru `gejala` dan relasi `layanan_gejala`: **opsional**, boleh lebih dari satu, sedangkan kategori tetap tunggal. Gejala nonaktif hanya boleh dipertahankan bila sudah melekat pada catatan yang sedang diperbaiki - pola regresi yang sama dengan kategori. Papan "kasus terbuka" dan penambahan kolom Fase 2 ke ekspor **belum** dikerjakan; Fase 2 hanya menyiapkan data mentah, dan Dashboard tetap memakai panel "Keluhan Terbanyak".
 
+   39. **Revisi dosen — Presensi Kerja UKS & Laporan Kerja Harian sebagai kontrol SOP pelaporan.** Migrasi `sql/migrasi/004-presensi-laporan-harian.sql` menambah kolom shift pada `pengguna`, tabel `presensi_kerja`, `laporan_harian`, dan dua tabel peristiwa append-only. Migrasi **tidak mengisi shift otomatis** dan tidak mengubah satu baris `layanan` pun: shift tetap `NULL` sampai Kepala UKS mengaturnya lewat `/kepatuhan`. Selama shift `NULL`, penanda terlambat/pulang awal tidak dihitung dan halaman menampilkan peringatan "shift belum diatur". `sql/schema.sql` hanya berubah untuk instalasi baru; basis data yang sudah terisi wajib memakai berkas migrasi.
+
+       Aturan intinya: **presensi pulang dikunci sampai laporan harian hari itu di-submit**. Ringkasan laporan tidak diketik ulang — ia dihitung dari `layanan` pegawai itu pada tanggal bersangkutan (`void = 0`) dan `jumlah_layanan` disalin saat submit. Hari tanpa kunjungan harus dikonfirmasi nihil. Layanan baru/perbaikan petugas pada hari yang sama mengembalikan laporan ke `draf` **hanya sebelum pulang tercatat**; sesudah pulang, wewenang beralih ke Kepala UKS. Void oleh Kepala UKS dan perbaikan tanggal lampau tidak memicu draf. Identitas berasal dari sesi: field `pengguna_id` yang disisipkan ke POST diabaikan, jadi A tidak dapat mengisi atas nama B.
+
+       Kepala UKS dikecualikan dari presensi dan laporan petugas. Melalui `/kepatuhan` beliau mengatur shift (mulai/selesai wajib berdua atau keduanya kosong), menandai hari "tidak bertugas" beserta keterangan (datang/pulang pada hari itu ditolak, bukan dihitung pelanggaran), membuka kunci pulang dengan alasan, dan membuka kembali laporan `submitted` dengan alasan. **Kunci darurat hanya berlaku sekali** untuk satu pegawai per tanggal: `kunci_digunakan_pada` diisi saat pulang tercatat, sementara jejak pembuka, alasan, dan waktu tetap permanen. Semua perubahan ditulis ke `laporan_harian_peristiwa` / `presensi_kerja_peristiwa` yang hanya bisa ditambah.
+
+       **Fitur WhatsApp dihapus.** Alasannya: (a) kanal itu berada di luar sistem sehingga tidak bisa dijadikan bukti SOP yang terverifikasi; (b) pesan tidak punya status `submitted`, jejak auditing, atau hubungan transaksional dengan presensi dan `layanan`; (c) ia memperkenalkan alur ganda — laporan bisa "dikirim" lewat chat tanpa tercatat di SI UKS, sehingga kontrol baru justru bisa dielakkan. Kode `src/LaporanWhatsApp.php`, `public/assets/js/laporan-whatsapp.js`, tombol/tampilan, dan pemanggilannya di front controller dihapus. Kata "WhatsApp" kini hanya muncul sebagai riwayat pada bagian 1 dan keputusan ini; di lain tempat tidak ada referensi implementasi.
+
+       Pengujian: `tests/PresensiLaporanHarianTest.php` (aturan, transaksi + rollback, pengaman `uks_uji`) dan `tests/SmokePresensiHttpTest.php` (`php -S` sungguhan; tiga kasus wajib: pulang tanpa submit ditolak, pulang sesudah submit berhasil, A tidak dapat submit atas nama B). Keduanya tidak pernah menyentuh basis data `uks`.
+
 - **OPEN / TO-CONFIRM:**
   1. Daftar lengkap obat & tindakan yang sering dipakai (baru terisi 2 contoh).
   2. Berkas daftar resmi kelas 8 & 9.
   3. Sandi bawaan `uks12345` masih menjadi kredensial masuk pertama di `sql/seed.sql`, tetapi sekarang **wajib diganti saat masuk pertama** (keputusan 34). Saat serah terima, pastikan ketiga akun sudah melewati langkah itu. Lihat `docs/AUDIT.md` butir KE-4.
   4. Pembatas percobaan masuk yang sebenarnya (tabel + kunci sementara) hanya perlu bila aplikasi kelak diakses dari luar jaringan sekolah. Lihat KE-3.
-  5. Pemecahan `public/index.php` menjadi pengendali per modul, dan penambahan rangkaian uji di `tests/`. Lihat ST-1 dan ST-3.
+  5. Pemecahan `public/index.php` menjadi pengendali per modul, dan penambahan rangkaian uji di `tests/`. Lihat ST-1 dan ST-3. Yang terakhir **sebagian sudah teratasi** oleh pengujian revisi dosen (bagian 15), tetapi belum mencakup seluruh modul.
 
-Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29), rail sidebar (keputusan 32), modul Master (keputusan 33), modul Akun + wajib ganti sandi (keputusan 34), halaman Analitik (keputusan 35), master keluhan berkelompok + penanda wajib obat (keputusan 37), dan siklus kasus + gejala terstruktur (keputusan 38).
+Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan (DA-4, keputusan 27), menu Verifikasi (UX-3, keputusan 27), halaman Verifikasi jadi halaman kerja (UX-6, keputusan 28), panel dashboard diganti Keluhan Terbanyak (UX-7, keputusan 29), rail sidebar (keputusan 32), modul Master (keputusan 33), modul Akun + wajib ganti sandi (keputusan 34), halaman Analitik (keputusan 35), master keluhan berkelompok + penanda wajib obat (keputusan 37), siklus kasus + gejala terstruktur (keputusan 38), dan revisi dosen — presensi kerja + laporan harian + penghapusan WhatsApp (keputusan 39). Ringkasan revisi ada di bagian 15.
 - **STAKEHOLDER CONFIRMATION:**
   1. ~~Kebutuhan rekap bulanan untuk kepala sekolah.~~ Sudah tercakup: laporan punya pemilih periode Harian / Bulanan / Tahunan.
   2. Kebijakan privasi sekolah atas data kesehatan siswa.
@@ -237,3 +286,18 @@ Diselesaikan setelah audit: riwayat kelas (DA-6, keputusan 26), jejak pembatalan
 | H-3 | Riwayat siswa, koreksi lintas hari, void, rekonsiliasi |
 | H-2 | Laporan per periode, ekspor Excel, CSV analitik |
 | H-1 | Uji acceptance, perbaikan bug, backup ke Google Drive, dokumentasi KP |
+
+## 15. Revisi dosen — ringkasan kendali pelaporan
+
+| Sudah teratasi | Kekurangan | Revisi |
+|---|---|---|
+| Laporan harian bisa tidak dikirim tanpa terdeteksi: kini presensi pulang dikunci sampai laporan `submitted`, dicek ulang di server di dalam transaksi. | Tidak ada bukti tertulis bila Kepala UKS memberi dispensasi. | Kunci darurat sekali pakai dengan alasan wajib; jejak pembuka dan pemakaian tetap permanen (`kunci_digunakan_pada`). |
+| Isi laporan dulu tidak terhubung dengan catatan layanan: kini ringkasan dihitung dari `layanan` pegawai bersangkutan pada tanggal itu (`void = 0`). | `jumlah_layanan` bisa berubah diam-diam setelah submit. | Angka **disalin saat submit**; layanan baru/perbaikan hari yang sama mengembalikan laporan ke draf hanya sebelum pulang tercatat. |
+| Tidak ada pembeda hari tidak bertugas: kini Kepala UKS menandai `tidak_bertugas` + keterangan, dan datang/pulang pada hari itu ditolak. | Penanda bisa salah bila jam shift belum ada. | Shift boleh `NULL`; penanda terlambat/pulang awal tidak dihitung dan `/kepatuhan` mengingatkan "shift belum diatur". |
+| Identitas pegawai tidak dijamin: kini `pengguna_id` diambil dari sesi, field POST diabaikan. | Pengguna bisa mencoba menitipkan `pengguna_id` orang lain lewat permintaan buatan. | Uji HTTP membuktikan A tidak dapat submit atau mencatat presensi atas nama B. |
+| WhatsApp menjadi jalur laporan di luar sistem dan tidak bisa diaudit. | Pesan chat tidak punya status `submitted`, jejak, atau hubungan transaksional dengan presensi. | Fitur WhatsApp dihapus total dari kode, tampilan, dan diagram; satu-satunya jalur laporan adalah SI UKS. |
+| Perubahan status laporan/presensi tidak punya riwayat: kini dua tabel peristiwa append-only. | Tidak ada hard delete, jadi koreksi tidak boleh menimpa jejak lama. | Setiap submit, buka kembali, kunci, datang, pulang, dan perubahan status ditulis sebagai baris baru; FK `ON DELETE RESTRICT`. |
+
+**Target metrik revisi:** 100% hari kerja memiliki laporan `submitted` sebelum pulang (kecuali kunci tercatat) · 0 pulang tanpa laporan/kunci · 100% aksi sensitif memiliki jejak · 0 presensi/laporan atas nama orang lain. Pengukuran dilakukan dari tabel `laporan_harian`, `presensi_kerja`, dan kedua tabel peristiwa — bukan dari pesan WhatsApp.
+
+**Batas yang disengaja:** ini bukan sistem kepegawaian, tidak terhubung ke penggajian/penilaian, tidak memakai fingerprint, dan tidak menampilkan peringatan menjelang akhir hari di Dashboard.

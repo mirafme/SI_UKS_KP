@@ -1,6 +1,8 @@
 %% DFD LEVEL 1 - SI UKS Kafila IIS
 %% Proses mengikuti modul nyata di public/index.php dan src/.
-%% Data store mengikuti sql/schema.sql (8 tabel produk).
+%% Data store mengikuti sql/schema.sql (15 tabel produk setelah revisi dosen;
+%% 12 data store utama digambar; gejala, layanan_gejala, dan layanan_peristiwa
+%% sengaja tidak digambar supaya diagram tetap terbaca).
 %% Aliran "baca/tulis" digambar sebagai satu panah dua arah agar tidak
 %% memenuhi bidang gambar; arah teks menjelaskan operasinya.
 
@@ -14,6 +16,8 @@ flowchart TB
     P4(("4.0<br/>Master Obat,<br/>Tindakan, Kategori"))
     P5(("5.0<br/>Dashboard<br/>& Analitik"))
     P6(("6.0<br/>Laporan<br/>& Ekspor"))
+    P7(("7.0<br/>Presensi Kerja<br/>& Laporan Harian"))
+    P8(("8.0<br/>Kepatuhan<br/>(Kepala UKS)"))
 
     subgraph DATA["Data Store"]
         direction TB
@@ -25,6 +29,10 @@ flowchart TB
         D6[("D6 obat")]
         D7[("D7 tindakan")]
         D8[("D8 kategori_keluhan")]
+        D9[("D9 presensi_kerja")]
+        D10[("D10 laporan_harian")]
+        D11[("D11 presensi_kerja_peristiwa")]
+        D12[("D12 laporan_harian_peristiwa")]
     end
 
     %% 1.0 Autentikasi & akun
@@ -87,9 +95,27 @@ flowchart TB
     P6 -->|"pratinjau laporan"| E1
     P6 -->|"rekap + Excel + CSV analitik"| E2
 
+    %% 7.0 Presensi & laporan harian (kontrol SOP pelaporan)
+    E1 -->|"datang, submit laporan, pulang"| P7
+    D3 -->|"ringkasan layanan pegawai pada tanggal itu"| P7
+    P7 <-->|"baca / tulis presensi"| D9
+    P7 <-->|"baca / tulis laporan harian"| D10
+    P7 -->|"tulis jejak datang/pulang/kunci"| D11
+    P7 -->|"tulis jejak submit / kembali draf"| D12
+    P7 -->|"status tiga langkah + pesan galat"| E1
+
+    %% 8.0 Kepatuhan (Kepala UKS)
+    E2 -->|"atur shift, tidak bertugas, buka kunci, buka laporan"| P8
+    P8 <-->|"baca / tulis shift pegawai"| D1
+    P8 <-->|"baca / tulis presensi"| D9
+    P8 <-->|"baca / tulis laporan harian"| D10
+    P8 -->|"tulis jejak + alasan wajib"| D11
+    P8 -->|"tulis jejak + alasan wajib"| D12
+    P8 -->|"daftar kepatuhan + penanda"| E2
+
     classDef entitas fill:#e8f1fb,stroke:#2f5d8a,stroke-width:1.5px,color:#12324f
     classDef proses fill:#fff4e5,stroke:#b26a00,stroke-width:2px,color:#4a2b00
     classDef store fill:#eaf7ee,stroke:#2e7d4f,stroke-width:1.5px,color:#123d27
     class E1,E2 entitas
-    class P1,P2,P3,P4,P5,P6 proses
-    class D1,D2,D3,D4,D5,D6,D7,D8 store
+    class P1,P2,P3,P4,P5,P6,P7,P8 proses
+    class D1,D2,D3,D4,D5,D6,D7,D8,D9,D10,D11,D12 store
