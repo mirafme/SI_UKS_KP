@@ -83,13 +83,30 @@ final class Auth
     }
 
     /**
+     * Menyegarkan nama dan nama pengguna yang tersimpan di sesi.
+     *
+     * Dipakai setelah pemilik akun atau Kepala UKS mengubah identitas, dan
+     * oleh penjaga sesi supaya perubahan dari akun lain ikut terlihat tanpa
+     * perlu keluar-masuk lagi.
+     */
+    public static function segarkanIdentitas(string $nama, string $username): void
+    {
+        if (!isset($_SESSION['user'])) {
+            return;
+        }
+
+        $_SESSION['user']['nama']     = $nama;
+        $_SESSION['user']['username'] = $username;
+    }
+
+    /**
      * Keadaan akun yang sedang masuk, dibaca dari basis data.
      *
      * Sesi hanya menyimpan identitas. Dengan membaca status dari basis data,
      * akun yang dinonaktifkan atau direset Kepala UKS langsung terkena
      * akibatnya tanpa menunggu pengguna keluar-masuk lagi.
      *
-     * @return array{aktif:bool,harus_ganti_sandi:bool}|null
+     * @return array{aktif:bool,harus_ganti_sandi:bool,nama:string,username:string}|null
      */
     public static function status(): ?array
     {
@@ -100,7 +117,7 @@ final class Auth
         }
 
         $stmt = Database::pdo()->prepare(
-            'SELECT aktif, harus_ganti_sandi
+            'SELECT aktif, harus_ganti_sandi, nama, username
                FROM pengguna
               WHERE id = ?
               LIMIT 1'
@@ -116,6 +133,8 @@ final class Auth
         return [
             'aktif'             => (int) $baris['aktif'] === 1,
             'harus_ganti_sandi' => (int) $baris['harus_ganti_sandi'] === 1,
+            'nama'              => (string) $baris['nama'],
+            'username'          => (string) $baris['username'],
         ];
     }
 

@@ -11,6 +11,8 @@ declare(strict_types=1);
  *     berikutnya (`harus_ganti_sandi = 1`).
  *   * Sandi bawaan repo (`uks12345`) ditolak sebagai sandi baru, supaya
  *     pemaksaan ganti sandi tidak berakhir pada sandi yang sama.
+ *   * Nama dan nama pengguna boleh diubah. Mengubah milik sendiri mewajibkan
+ *     kata sandi saat ini; Kepala UKS boleh mengubah identitas akun lain.
  *
  * Semua kueri memakai prepared statement.
  */
@@ -166,6 +168,42 @@ final class Akun
     }
 
     /**
+     * Mengubah nama dan nama pengguna akun sendiri. Kata sandi saat ini
+     * wajib benar, karena nama pengguna adalah identitas masuk.
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function ubahIdentitasSendiri(int $id, string $nama, string $username, string $sandiSaatIni): void
+    {
+        $user = self::cariDenganHash($id);
+
+        if ($user === null) {
+            throw new InvalidArgumentException('Akun tidak ditemukan.');
+        }
+
+        if (!password_verify($sandiSaatIni, (string) $user['password_hash'])) {
+            throw new InvalidArgumentException('Kata sandi saat ini salah.');
+        }
+
+        self::simpanIdentitas($id, $nama, $username);
+    }
+
+    /**
+     * Mengubah nama dan nama pengguna akun lain. Hanya dipanggil untuk
+     * Kepala UKS; hak aksesnya diperiksa di pengendali rute.
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function ubahIdentitas(int $id, string $nama, string $username): void
+    {
+        if (self::cari($id) === null) {
+            throw new InvalidArgumentException('Akun tidak ditemukan.');
+        }
+
+        self::simpanIdentitas($id, $nama, $username);
+    }
+
+    /**
      * Mengaktifkan atau menonaktifkan akun. Akun sendiri tidak boleh
      * dinonaktifkan supaya Kepala UKS tidak mengunci dirinya keluar.
      *
@@ -220,6 +258,32 @@ final class Akun
             $wajibGanti ? 1 : 0,
             $id,
         ]);
+    }
+
+    /**
+     * @throws InvalidArgumentException
+     */
+    private static function simpanIdentitas(int $id, string $nama, string $username): void
+    {
+        $nama     = self::rapikanNama($nama);
+        $username = self::rapikanUsername($username);
+
+        self::pastikanUsernameBelumAda($username, $id);
+
+        try {
+            $stmt = Database::pdo()->prepare(
+                'UPDATE pengguna
+                    SET nama = ?, username = ?
+                  WHERE id = ?'
+            );
+            $stmt->execute([$nama, $username, $id]);
+        } catch (PDOException $e) {
+            if ((string) $e->getCode() === '23000') {
+                throw new InvalidArgumentException('Nama pengguna "' . $username . '" sudah dipakai.');
+            }
+
+            throw $e;
+        }
     }
 
     /**
@@ -299,10 +363,18 @@ final class Akun
     /**
      * @throws InvalidArgumentException
      */
-    private static function pastikanUsernameBelumAda(string $username): void
+    private static function pastikanUsernameBelumAda(string $username, ?int $kecualiId = null): void
     {
-        $stmt = Database::pdo()->prepare('SELECT id FROM pengguna WHERE LOWER(username) = LOWER(?) LIMIT 1');
-        $stmt->execute([$username]);
+        $sql = 'SELECT id FROM pengguna WHERE LOWER(username) = LOWER(?)';
+
+        if ($kecualiId !== null) {
+            $sql .= ' AND id <> ?';
+        }
+
+        $sql .= ' LIMIT 1';
+
+        $stmt = Database::pdo()->prepare($sql);
+        $stmt->execute($kecualiId !== null ? [$username, $kecualiId] : [$username]);
 
         if ($stmt->fetch() !== false) {
             throw new InvalidArgumentException('Nama pengguna "' . $username . '" sudah dipakai.');

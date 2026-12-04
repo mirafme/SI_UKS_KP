@@ -90,10 +90,12 @@ masalah di komputer pengembang.
 > dibuka. Jangan menonaktifkan atau mengganti akun lewat basis data setelah
 > pemakaian nyata; gunakan halaman **Kelola Akun**.
 
-Setelah sandi diganti, Kepala UKS dapat menambah akun, mereset sandi, serta
-mengaktifkan/menonaktifkan akun lewat menu **Kelola Akun**. Petugas UKS hanya
-melihat menu **Akun Saya** untuk mengganti sandinya sendiri. Akun tidak pernah
-dihapus, dan akun yang sedang dipakai tidak dapat menonaktifkan dirinya sendiri.
+Setelah sandi diganti, Kepala UKS dapat menambah akun, mengubah nama/nama
+pengguna akun lain, mereset sandi, serta mengaktifkan/menonaktifkan akun lewat
+menu **Kelola Akun**. Petugas UKS melihat menu **Akun Saya** untuk mengubah nama,
+nama pengguna, dan sandinya sendiri. Mengubah identitas akun sendiri selalu
+meminta kata sandi saat ini. Akun tidak pernah dihapus, dan akun yang sedang
+dipakai tidak dapat menonaktifkan dirinya sendiri.
 
 ### 4. Data demo untuk Analitik (opsional)
 
@@ -150,6 +152,8 @@ php tests/SiklusKasusTest.php
 php tests/StarSchemaExportTest.php
 php tests/PresensiLaporanHarianTest.php
 php tests/SmokePresensiHttpTest.php
+php tests/AkunTest.php
+php tests/SmokeAkunHttpTest.php
 ```
 
 `UKS_DB_NAME` ditangani di `src/Database.php` dan diwariskan ke `php -S` yang
@@ -180,7 +184,7 @@ src/Database.php         Koneksi PDO
 src/Auth.php             Login, peran, status akun, keluar otomatis 30 menit
 src/Presensi.php         Presensi Kerja UKS, shift, kepatuhan, jejak peristiwa
 src/LaporanHarian.php    Laporan Kerja Harian, submit/buka kembali, hook layanan
-src/Akun.php             Data & aturan akun (ganti sandi, reset, aktif/nonaktif)
+src/Akun.php             Data & aturan akun (ganti sandi, identitas, reset, aktif/nonaktif)
 src/Analitik.php         Kueri & kesimpulan halaman Analitik
 src/Chart.php            Grafik SVG hasil server (batang/kolom)
 src/DemoSeed.php         Pembuat data demo deterministik

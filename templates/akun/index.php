@@ -8,6 +8,9 @@
 /** @var array{nama:string,username:string,role:string} $nilai_tambah */
 /** @var array<string,mixed>|null $reset */
 /** @var array<string,string> $galat_reset */
+/** @var array{id:int,nama:string,username:string} $identitas */
+/** @var bool $identitas_sendiri */
+/** @var array<string,string> $galat_identitas */
 $kepala       = $kepala ?? false;
 $wajib_ganti  = $wajib_ganti ?? false;
 $daftar       = $daftar ?? [];
@@ -17,6 +20,9 @@ $galat_tambah = $galat_tambah ?? [];
 $nilai_tambah = $nilai_tambah ?? ['nama' => '', 'username' => '', 'role' => 'petugas_uks'];
 $reset        = $reset ?? null;
 $galat_reset  = $galat_reset ?? [];
+$identitas    = $identitas ?? ['id' => 0, 'nama' => '', 'username' => ''];
+$identitasSendiri = $identitas_sendiri ?? true;
+$galatIdentitas   = $galat_identitas ?? [];
 
 $penggunaId   = (int) (Auth::user()['id'] ?? 0);
 $judulHalaman = $kepala ? 'Kelola Akun' : 'Akun Saya';
@@ -93,7 +99,7 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
                 <?php if ($kepala): ?>
                     Kelola akun Kepala UKS dan Petugas UKS. Akun tidak pernah dihapus &mdash; yang tidak dipakai lagi cukup dinonaktifkan.
                 <?php else: ?>
-                    Ganti kata sandi akun Anda sendiri. Hubungi Kepala UKS bila akun perlu diaktifkan kembali atau sandi perlu direset.
+                    Ubah nama, nama pengguna, dan kata sandi akun Anda sendiri. Hubungi Kepala UKS bila akun perlu diaktifkan kembali atau sandi perlu direset.
                 <?php endif; ?>
             </p>
         </div>
@@ -149,6 +155,120 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
                     <?= icon('check', 'size-[18px]') ?>
                     Simpan kata sandi
                 </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Ubah nama & nama pengguna -->
+    <section id="form-identitas" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-form-identitas">
+        <div class="flex flex-col gap-space-2xs">
+            <h2 id="judul-form-identitas" class="text-headline-sm text-foreground">Ubah Nama &amp; Nama Pengguna</h2>
+            <p class="text-body-sm text-pretty text-muted-foreground">
+                <?php if ($identitasSendiri): ?>
+                    Nama pengguna dipakai untuk masuk, jadi perubahan ini meminta kata sandi saat ini.
+                <?php else: ?>
+                    Anda mengubah identitas akun
+                    <span class="font-medium text-foreground"><?= e((string) $identitas['username']) ?></span>.
+                    Kata sandi akun tidak berubah.
+                <?php endif; ?>
+            </p>
+        </div>
+
+        <?php if (isset($galatIdentitas['umum'])): ?>
+            <p class="mt-space-md flex items-start gap-space-sm rounded-[10px] border border-destructive/30 bg-destructive/5 px-space-md py-space-sm text-body-md text-destructive" role="alert">
+                <?= icon('alert', 'mt-0.5 size-4 shrink-0') ?>
+                <span><?= e($galatIdentitas['umum']) ?></span>
+            </p>
+        <?php endif; ?>
+
+        <form method="post" action="<?= e(base_url('akun/ubah')) ?>" class="mt-space-lg">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <input type="hidden" name="id" value="<?= (int) $identitas['id'] ?>">
+
+            <div class="grid gap-space-md md:grid-cols-2">
+                <div>
+                    <label for="identitas-nama" class="text-label-lg font-medium text-foreground">
+                        Nama lengkap <span class="text-destructive" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="identitas-nama"
+                        name="nama"
+                        type="text"
+                        required
+                        maxlength="100"
+                        autocomplete="name"
+                        value="<?= e((string) $identitas['nama']) ?>"
+                        class="<?= e($kelasInput($galatIdentitas, 'nama')) ?>"
+                        placeholder="Contoh: Siti Rahma"
+                    >
+                    <?php if (isset($galatIdentitas['nama'])): ?>
+                        <p class="mt-space-2xs text-label-md text-destructive"><?= e($galatIdentitas['nama']) ?></p>
+                    <?php endif; ?>
+                </div>
+
+                <div>
+                    <label for="identitas-username" class="text-label-lg font-medium text-foreground">
+                        Nama pengguna <span class="text-destructive" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="identitas-username"
+                        name="username"
+                        type="text"
+                        required
+                        minlength="3"
+                        maxlength="50"
+                        autocomplete="username"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        value="<?= e((string) $identitas['username']) ?>"
+                        class="<?= e($kelasInput($galatIdentitas, 'username')) ?>"
+                        placeholder="Contoh: siti.rahma"
+                    >
+                    <?php if (isset($galatIdentitas['username'])): ?>
+                        <p class="mt-space-2xs text-label-md text-destructive"><?= e($galatIdentitas['username']) ?></p>
+                    <?php else: ?>
+                        <p class="mt-space-2xs text-label-sm text-muted-foreground">Huruf kecil, angka, titik, garis bawah, atau tanda hubung.</p>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($identitasSendiri): ?>
+                    <div class="md:col-span-2">
+                        <label for="identitas-sandi" class="text-label-lg font-medium text-foreground">
+                            Kata sandi saat ini <span class="text-destructive" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                            id="identitas-sandi"
+                            name="sandi_saat_ini"
+                            type="password"
+                            required
+                            autocomplete="current-password"
+                            class="<?= e($kelasInput($galatIdentitas, 'sandi_saat_ini')) ?>"
+                        >
+                        <?php if (isset($galatIdentitas['sandi_saat_ini'])): ?>
+                            <p class="mt-space-2xs text-label-md text-destructive"><?= e($galatIdentitas['sandi_saat_ini']) ?></p>
+                        <?php else: ?>
+                            <p class="mt-space-2xs text-label-sm text-muted-foreground">
+                                Dipakai untuk memastikan perubahan dilakukan oleh pemilik akun.
+                            </p>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <div class="mt-space-lg flex flex-wrap items-center gap-space-sm border-t border-border pt-space-lg">
+                <button
+                    type="submit"
+                    class="inline-flex h-[42px] items-center gap-space-sm rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover active:bg-primary-hover <?= $gayaFokus ?>"
+                >
+                    <?= icon('check', 'size-[18px]') ?>
+                    Simpan nama &amp; nama pengguna
+                </button>
+                <?php if (!$identitasSendiri): ?>
+                    <a
+                        href="<?= e(base_url('akun') . '#form-identitas') ?>"
+                        class="inline-flex h-[42px] items-center rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-primary transition-colors hover:bg-muted <?= $gayaFokus ?>"
+                    >Batal</a>
+                <?php endif; ?>
             </div>
         </form>
     </section>
@@ -373,8 +493,15 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
                                     <td class="whitespace-nowrap px-space-md py-space-md"><?= $sandiChip($wajib) ?></td>
                                     <td class="whitespace-nowrap px-space-xl py-space-md">
                                         <div class="flex flex-wrap items-center justify-end gap-space-xs">
+                                            <a
+                                                href="<?= e(base_url('akun?edit=' . $idBaris) . '#form-identitas') ?>"
+                                                class="<?= $gayaTombolKecil ?>"
+                                            >
+                                                <?= icon('pen', 'size-4') ?>
+                                                Ubah
+                                            </a>
                                             <?php if ($akunSendiri): ?>
-                                                <span class="text-label-sm text-muted-foreground">Ganti lewat form di atas</span>
+                                                <span class="text-label-sm text-muted-foreground">Sandi lewat form di atas</span>
                                             <?php else: ?>
                                                 <a
                                                     href="<?= e(base_url('akun?reset=' . $idBaris) . '#form-reset') ?>"

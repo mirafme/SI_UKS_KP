@@ -100,8 +100,12 @@ if (Auth::check()) {
         redirect('/');
     }
 
+    // Ikuti perubahan nama/username yang dilakukan pemilik akun atau
+    // Kepala UKS, supaya topbar dan sidebar tidak menampilkan data lama.
+    Auth::segarkanIdentitas($statusSesi['nama'], $statusSesi['username']);
+
     if ($statusSesi['harus_ganti_sandi'] === true) {
-        $izinWajibGanti = ['/akun', '/akun/sandi', '/logout'];
+        $izinWajibGanti = ['/akun', '/akun/sandi', '/akun/ubah', '/logout'];
 
         if (!in_array($path, $izinWajibGanti, true)) {
             redirect('/akun?wajib=1');
@@ -286,11 +290,11 @@ if (in_array($path, ['/master', '/master/tambah', '/master/ubah', '/master/statu
 // ---------------------------------------------------------------------
 // Akun & kata sandi
 //
-// Petugas UKS hanya mengurus sandinya sendiri. Kepala UKS juga dapat
-// membuat akun, mereset sandi, serta mengaktifkan/menonaktifkan akun.
-// Akun tidak pernah dihapus.
+// Petugas UKS hanya mengurus sandi dan identitasnya sendiri. Kepala UKS
+// juga dapat membuat akun, mengubah identitas akun lain, mereset sandi,
+// serta mengaktifkan/menonaktifkan akun. Akun tidak pernah dihapus.
 // ---------------------------------------------------------------------
-if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/akun/status'], true)) {
+if (in_array($path, ['/akun', '/akun/sandi', '/akun/ubah', '/akun/tambah', '/akun/reset', '/akun/status'], true)) {
     if (!Auth::check()) {
         flash('Silakan masuk terlebih dahulu.');
         redirect('/');
@@ -340,13 +344,33 @@ if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/ak
         return 'umum';
     };
 
+    /** Menaruh pesan galat pada field form ubah nama & nama pengguna. */
+    $petakanGalatIdentitas = static function (string $pesan): string {
+        if (str_starts_with($pesan, 'Nama pengguna')) {
+            return 'username';
+        }
+
+        if (str_starts_with($pesan, 'Kata sandi saat ini')) {
+            return 'sandi_saat_ini';
+        }
+
+        if (str_starts_with($pesan, 'Nama')) {
+            return 'nama';
+        }
+
+        return 'umum';
+    };
+
     /** Menampilkan halaman akun, dipakai GET dan saat validasi gagal. */
     $tampilkanAkun = static function (
         array $galatSandi = [],
         array $galatTambah = [],
         ?array $nilaiTambah = null,
         ?int $resetId = null,
-        array $galatReset = []
+        array $galatReset = [],
+        ?int $editId = null,
+        array $galatIdentitas = [],
+        ?array $nilaiIdentitas = null
     ) use ($kepala): void {
         $status = Auth::status();
         $reset  = ($kepala && $resetId !== null) ? Akun::cari($resetId) : null;
@@ -354,6 +378,27 @@ if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/ak
         if ($nilaiTambah === null) {
             $nilaiTambah = ['nama' => '', 'username' => '', 'role' => 'petugas_uks'];
         }
+
+        $sendiri = Auth::user() ?? ['id' => 0, 'nama' => '', 'username' => ''];
+
+        // Tanpa ?edit=, form identitas mengarah ke akun sendiri. Kepala UKS
+        // dapat membuka akun lain lewat ?edit=ID.
+        $identitas = ($kepala && $editId !== null) ? Akun::cari($editId) : null;
+
+        if ($identitas === null) {
+            $identitas = [
+                'id'       => (int) ($sendiri['id'] ?? 0),
+                'nama'     => (string) ($sendiri['nama'] ?? ''),
+                'username' => (string) ($sendiri['username'] ?? ''),
+            ];
+        }
+
+        if ($nilaiIdentitas !== null) {
+            $identitas['nama']     = (string) ($nilaiIdentitas['nama'] ?? $identitas['nama']);
+            $identitas['username'] = (string) ($nilaiIdentitas['username'] ?? $identitas['username']);
+        }
+
+        $identitasSendiri = (int) $identitas['id'] === (int) ($sendiri['id'] ?? 0);
 
         render_app('akun/index', [
             'title'       => ($kepala ? 'Kelola Akun' : 'Akun Saya') . ' | ' . config('app_name'),
@@ -368,6 +413,9 @@ if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/ak
             'nilai_tambah' => $nilaiTambah,
             'reset'       => $reset,
             'galat_reset' => $galatReset,
+            'identitas'   => $identitas,
+            'identitas_sendiri' => $identitasSendiri,
+            'galat_identitas'   => $galatIdentitas,
         ]);
         exit;
     };
@@ -382,7 +430,15 @@ if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/ak
             redirect('/akun');
         }
 
-        $tampilkanAkun([], [], null, $resetId);
+        $editId = isset($_GET['edit']) ? (int) $_GET['edit'] : null;
+        $editId = ($editId !== null && $editId > 0) ? $editId : null;
+
+        if ($editId !== null && ($kepala === false || Akun::cari($editId) === null)) {
+            flash('Akun yang ingin diubah tidak ditemukan.');
+            redirect('/akun');
+        }
+
+        $tampilkanAkun([], [], null, $resetId, [], $editId);
     }
 
     if ($method === 'POST') {
@@ -412,6 +468,65 @@ if (in_array($path, ['/akun', '/akun/sandi', '/akun/tambah', '/akun/reset', '/ak
         if (in_array($path, ['/akun/tambah', '/akun/reset', '/akun/status'], true) && !$kepala) {
             flash('Hanya Kepala UKS yang dapat mengelola akun.');
             redirect('/akun');
+        }
+
+        // --- Ubah nama & nama pengguna ---
+        if ($path === '/akun/ubah') {
+            $id        = (int) ($_POST['id'] ?? 0);
+            $nama      = (string) ($_POST['nama'] ?? '');
+            $username  = (string) ($_POST['username'] ?? '');
+            $sendiriId = (int) (Auth::user()['id'] ?? 0);
+            $target    = Akun::cari($id);
+
+            if ($target === null) {
+                flash('Akun yang ingin diubah tidak ditemukan.');
+                redirect('/akun');
+            }
+
+            // Akun sendiri boleh diubah semua peran (dengan sandi saat ini);
+            // akun lain hanya oleh Kepala UKS.
+            if ($id !== $sendiriId && !$kepala) {
+                flash('Hanya Kepala UKS yang dapat mengubah akun lain.');
+                redirect('/akun');
+            }
+
+            $nilai = ['id' => $id, 'nama' => $nama, 'username' => $username];
+
+            try {
+                if ($id === $sendiriId) {
+                    Akun::ubahIdentitasSendiri(
+                        $id,
+                        $nama,
+                        $username,
+                        (string) ($_POST['sandi_saat_ini'] ?? '')
+                    );
+                } else {
+                    Akun::ubahIdentitas($id, $nama, $username);
+                }
+
+                $baru = Akun::cari($id);
+
+                if ($id === $sendiriId && $baru !== null) {
+                    Auth::segarkanIdentitas((string) $baru['nama'], (string) $baru['username']);
+                }
+
+                $namaAkun = $baru !== null ? (string) $baru['username'] : trim($username);
+                flash('Nama dan nama pengguna akun "' . $namaAkun . '" diperbarui.');
+                redirect('/akun');
+            } catch (InvalidArgumentException $e) {
+                $pesan = $e->getMessage();
+
+                $tampilkanAkun(
+                    [],
+                    [],
+                    null,
+                    null,
+                    [],
+                    $id === $sendiriId ? null : $id,
+                    [$petakanGalatIdentitas($pesan) => $pesan],
+                    $nilai
+                );
+            }
         }
 
         // --- Tambah akun ---
