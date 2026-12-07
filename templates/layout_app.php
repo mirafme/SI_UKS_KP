@@ -12,6 +12,10 @@ $notice = take_flash();
     <?php require __DIR__ . '/partials/head.php'; ?>
 </head>
 <body class="min-h-svh bg-background font-sans text-foreground antialiased">
+    <a
+        href="#konten-utama"
+        class="sr-only z-[80] rounded-[10px] bg-primary px-space-lg py-space-sm text-label-lg font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-space-lg focus:top-space-lg"
+    >Lompat ke konten</a>
     <script>
         (function () {
             try {
@@ -28,7 +32,7 @@ $notice = take_flash();
     <div id="app-content" class="transition-[padding-left] duration-200 lg:pl-[276px]">
         <?php require __DIR__ . '/partials/topbar.php'; ?>
 
-        <main class="min-h-svh px-margin pb-space-2xl pt-16">
+        <main id="konten-utama" class="min-h-svh px-space-lg pb-space-2xl pt-16 sm:px-margin">
             <div class="flex flex-col gap-space-xl pt-space-xl">
                 <?php if ($notice !== null): ?>
                     <p role="status" class="flex items-start gap-space-sm rounded-[10px] border border-border bg-muted px-space-md py-space-sm text-body-md text-muted-foreground">
@@ -97,6 +101,12 @@ $notice = take_flash();
                 padding-left: 0.5rem;
                 padding-right: 0.5rem;
             }
+            body.sidebar-collapsed #app-sidebar .sidebar-group-label {
+                display: none;
+            }
+            body.sidebar-collapsed #app-sidebar nav > div {
+                gap: 0;
+            }
             body.sidebar-collapsed #app-sidebar nav a,
             body.sidebar-collapsed #app-sidebar nav span {
                 position: relative;
@@ -162,7 +172,7 @@ $notice = take_flash();
                 background: transparent;
                 border: none;
             }
-            body.sidebar-collapsed #app-sidebar .border-t > div > div:first-child {
+            body.sidebar-collapsed #app-sidebar .border-t > div > a {
                 display: none;
             }
             body.sidebar-collapsed #app-sidebar .border-t form {

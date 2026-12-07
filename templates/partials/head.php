@@ -52,19 +52,19 @@ $title = $title ?? (string) config('app_name');
         --text-body-md: 0.875rem;
         --text-body-md--line-height: 1.375rem;
 
-        --text-body-sm: 0.75rem;
-        --text-body-sm--line-height: 1.125rem;
+        --text-body-sm: 0.8125rem;
+        --text-body-sm--line-height: 1.25rem;
 
         --text-label-lg: 0.875rem;
         --text-label-lg--line-height: 1.25rem;
         --text-label-lg--font-weight: 600;
 
-        --text-label-md: 0.75rem;
-        --text-label-md--line-height: 1rem;
+        --text-label-md: 0.8125rem;
+        --text-label-md--line-height: 1.125rem;
         --text-label-md--font-weight: 500;
 
-        --text-label-sm: 0.6875rem;
-        --text-label-sm--line-height: 0.875rem;
+        --text-label-sm: 0.75rem;
+        --text-label-sm--line-height: 1rem;
         --text-label-sm--font-weight: 500;
 
         --text-code-md: 0.875rem;
@@ -88,10 +88,11 @@ $title = $title ?? (string) config('app_name');
         --spacing-space-3xl: 2.5rem;
 
         /*
-         * Radius sengaja tidak ditimpa: nilai bawaan Tailwind sudah sesuai
-         * (rounded-lg 8px, rounded-xl 12px, rounded-2xl 16px untuk kartu).
-         * Input dan tombol memakai rounded-[10px] secara eksplisit.
+         * Kartu memakai radius 12px supaya tidak terasa seperti balon.
+         * Input dan tombol memakai rounded-[10px] secara eksplisit;
+         * chip status tetap pill.
          */
+        --radius-2xl: 0.75rem;
 
         /* --- Warna: permukaan --- */
         --color-background: #F6F9F5;
@@ -110,7 +111,7 @@ $title = $title ?? (string) config('app_name');
 
         /* --- Warna: netral lembut --- */
         --color-muted: #EDF2EA;
-        --color-muted-foreground: #6F746C;
+        --color-muted-foreground: #5F665E;
         --color-secondary: #EDF2EA;
         --color-secondary-foreground: #1F2E2B;
         --color-accent: #E3EDE0;
@@ -137,14 +138,18 @@ $title = $title ?? (string) config('app_name');
         --color-belum-dot: #F59E0B;
         --color-belum-line: #D97706;
 
-        /* --- Shadow lembut, bernuansa latar (tanpa hitam pekat) --- */
-        --shadow-soft: 0 1px 2px rgb(38 69 65 / 0.06), 0 4px 12px rgb(38 69 65 / 0.05);
-        --shadow-card: 0 4px 20px rgb(38 69 65 / 0.05);
+        /* --- Shadow tipis; kartu statis cukup memakai garis 1px --- */
+        --shadow-soft: 0 1px 2px rgb(38 69 65 / 0.05), 0 2px 6px rgb(38 69 65 / 0.04);
+        --shadow-card: 0 1px 2px rgb(38 69 65 / 0.04);
     }
 
     @layer base {
         * {
             border-color: var(--color-border);
+        }
+
+        html {
+            scroll-padding-top: 5rem;
         }
     }
 </style>

@@ -66,6 +66,21 @@ $obatTerpilih = array_filter($barisObat, static fn (array $row): bool => (int) (
 $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
 ?>
 
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-space-lg">
+    <div class="flex flex-col gap-space-2xs">
+        <nav class="flex items-center gap-space-xs text-label-md text-muted-foreground" aria-label="Remah roti">
+            <a href="<?= e(base_url('layanan/baru')) ?>" class="hover:text-primary hover:underline">Catat Layanan</a>
+            <span aria-hidden="true">/</span>
+            <span class="text-foreground"><?= $ubah ? 'Perbaiki catatan' : 'Isi catatan' ?></span>
+        </nav>
+        <h1 class="text-headline-lg tracking-tight text-foreground"><?= $ubah ? 'Perbaiki catatan layanan' : 'Catat layanan' ?></h1>
+        <p class="max-w-2xl text-body-md text-muted-foreground">
+            <?= $ubah
+                ? 'Perubahan disimpan pada catatan yang sama. Tanggal dan siswa tidak berubah.'
+                : 'Langkah 2 dari 2. Isi pemeriksaan, tindakan, dan tindak lanjut untuk siswa di bawah.' ?>
+        </p>
+    </div>
+
 <form method="post" action="<?= e($aksi) ?>" class="flex flex-col gap-space-xl" data-form-layanan data-kelas="<?= e($inp) ?>">
     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
 
@@ -74,7 +89,12 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
     <?php endif; ?>
 
     <!-- ============================ Kunjungan ============================ -->
-    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+    <section class="border-t border-border pt-space-xl">
+        <div class="mb-space-lg flex items-baseline gap-space-sm">
+            <span class="font-mono text-label-sm text-muted-foreground">01</span>
+            <h2 class="text-headline-sm text-foreground">Kunjungan</h2>
+        </div>
+
         <div class="flex flex-col gap-space-lg sm:flex-row sm:items-start sm:justify-between">
             <div class="flex items-start gap-space-md">
                 <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
@@ -130,8 +150,11 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
     </section>
 
     <!-- ============================ Pemeriksaan ============================ -->
-    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
-        <h2 class="text-headline-sm text-foreground">Keluhan &amp; pemeriksaan</h2>
+    <section class="border-t border-border pt-space-xl">
+        <div class="mb-space-lg flex items-baseline gap-space-sm">
+            <span class="font-mono text-label-sm text-muted-foreground">02</span>
+            <h2 class="text-headline-sm text-foreground">Keluhan &amp; pemeriksaan</h2>
+        </div>
         <div class="mt-space-lg flex flex-col gap-space-lg">
             <div>
                 <label for="keluhan" class="text-label-sm font-medium text-muted-foreground">Keluhan</label>
@@ -166,9 +189,9 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                     </p>
                 <?php endif; ?>
 
-                <div class="mt-space-sm border-t border-border pt-space-sm">
-                    <p class="text-label-md text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
-                    <div class="mt-space-2xs flex items-center gap-space-sm">
+                <details class="mt-space-sm border-t border-border pt-space-sm">
+                    <summary class="cursor-pointer text-label-md font-semibold text-primary">Tidak ada di daftar? Tambah gejala</summary>
+                    <div class="mt-space-sm flex items-center gap-space-sm">
                         <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="gejala"
                             placeholder="Gejala baru"
                             class="<?= e($inp) ?>">
@@ -178,7 +201,7 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                         </button>
                     </div>
                     <p data-cepat-pesan="gejala" class="mt-space-2xs text-label-md text-muted-foreground"></p>
-                </div>
+                </details>
                 <?= $pesan($galat, 'gejala') ?>
             </div>
 
@@ -209,9 +232,9 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                         Satu kategori utama per kunjungan, dipakai untuk rekap tren.
                     </p>
 
-                    <div class="mt-space-sm border-t border-border pt-space-sm">
-                        <p class="text-label-md text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
-                        <div class="mt-space-2xs flex items-center gap-space-sm">
+                    <details class="mt-space-sm border-t border-border pt-space-sm">
+                        <summary class="cursor-pointer text-label-md font-semibold text-primary">Tidak ada di daftar? Tambah kategori</summary>
+                        <div class="mt-space-sm flex items-center gap-space-sm">
                             <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="kategori"
                                 placeholder="Kategori baru"
                                 class="<?= e($inp) ?>">
@@ -221,7 +244,7 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                             </button>
                         </div>
                         <p data-cepat-pesan="kategori" class="mt-space-2xs text-label-md text-muted-foreground"></p>
-                    </div>
+                    </details>
                 </div>
 
                 <div>
@@ -245,10 +268,11 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
     </section>
 
     <!-- ============================ Tindakan ============================ -->
-    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+    <section class="border-t border-border pt-space-xl">
         <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-headline-sm text-foreground">
+                    <span class="mr-space-xs font-mono text-label-sm font-normal text-muted-foreground">03</span>
                     Tindakan <span class="text-destructive" aria-hidden="true">*</span>
                 </h2>
                 <p class="text-body-sm text-muted-foreground">Pilih minimal satu tindakan. Boleh lebih dari satu.</p>
@@ -299,9 +323,9 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
             </p>
         <?php endif; ?>
 
-        <div class="mt-space-lg border-t border-border pt-space-md">
-            <p class="text-label-sm font-medium text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
-            <div class="mt-space-2xs flex flex-col gap-space-sm sm:flex-row sm:items-center">
+        <details class="mt-space-lg border-t border-border pt-space-md">
+            <summary class="cursor-pointer text-label-sm font-semibold text-primary">Tidak ada di daftar? Tambah tindakan</summary>
+            <div class="mt-space-sm flex flex-col gap-space-sm sm:flex-row sm:items-center">
                 <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="tindakan"
                     placeholder="Nama tindakan baru"
                     class="<?= e($inp) ?>">
@@ -312,14 +336,15 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                 </button>
             </div>
             <p data-cepat-pesan="tindakan" class="mt-space-2xs text-label-md text-muted-foreground"></p>
-        </div>
+        </details>
     </section>
 
     <!-- ============================ Obat ============================ -->
-    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
+    <section class="border-t border-border pt-space-xl">
         <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-headline-sm text-foreground">
+                    <span class="mr-space-xs font-mono text-label-sm font-normal text-muted-foreground">04</span>
                     Obat <span data-obat-wajib-mark class="text-destructive" aria-hidden="true" <?= $obatWajib ? '' : 'hidden' ?>>*</span>
                 </h2>
                 <p class="text-body-sm text-muted-foreground">Pilih obat jika tindakan yang dipilih mewajibkan obat. Dosis tetap opsional.</p>
@@ -373,9 +398,9 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
             </p>
         <?php endif; ?>
 
-        <div class="mt-space-lg border-t border-border pt-space-md">
-            <p class="text-label-sm font-medium text-muted-foreground">Tidak ada di daftar? Tambah cepat</p>
-            <div class="mt-space-2xs flex flex-col gap-space-sm sm:flex-row sm:items-center">
+        <details class="mt-space-lg border-t border-border pt-space-md">
+            <summary class="cursor-pointer text-label-sm font-semibold text-primary">Tidak ada di daftar? Tambah obat</summary>
+            <div class="mt-space-sm flex flex-col gap-space-sm sm:flex-row sm:items-center">
                 <input type="text" maxlength="120" autocomplete="off" data-cepat-nama="obat"
                     placeholder="Nama obat baru"
                     class="<?= e($inp) ?>">
@@ -389,12 +414,15 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                 </button>
             </div>
             <p data-cepat-pesan="obat" class="mt-space-2xs text-label-md text-muted-foreground"></p>
-        </div>
+        </details>
     </section>
 
     <!-- ============================ Tindak lanjut ============================ -->
-    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card">
-        <h2 class="text-headline-sm text-foreground">Tindak lanjut</h2>
+    <section class="border-t border-border pt-space-xl">
+        <div class="mb-space-lg flex items-baseline gap-space-sm">
+            <span class="font-mono text-label-sm text-muted-foreground">05</span>
+            <h2 class="text-headline-sm text-foreground">Tindak lanjut</h2>
+        </div>
 
         <fieldset class="mt-space-lg">
             <legend class="text-label-sm font-medium text-muted-foreground">
@@ -426,18 +454,22 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
     </section>
 
     <!-- ============================ Aksi ============================ -->
-    <div class="flex flex-col gap-space-md sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-space-md border-t border-border pt-space-lg sm:flex-row sm:items-center sm:justify-between">
         <a href="<?= e(base_url('siswa/' . (int) $siswa['id'])) ?>"
             class="text-label-lg font-semibold text-muted-foreground hover:text-foreground hover:underline">
             Batal
         </a>
 
-        <button type="submit"
-            class="inline-flex h-[46px] items-center justify-center gap-space-sm rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover">
-            <?= icon('check', 'size-[18px]') ?>
-            <?= $ubah ? 'Simpan perbaikan' : 'Simpan catatan layanan' ?>
-        </button>
+        <div class="flex flex-col gap-space-2xs sm:items-end">
+            <button type="submit"
+                class="inline-flex h-[46px] items-center justify-center gap-space-sm rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors hover:bg-primary-hover">
+                <?= icon('check', 'size-[18px]') ?>
+                <?= $ubah ? 'Simpan perbaikan' : 'Simpan catatan layanan' ?>
+            </button>
+            <span class="text-label-sm text-muted-foreground">Periksa kembali sebelum menyimpan.</span>
+        </div>
     </div>
 </form>
 
 <script src="<?= e(asset('js/layanan.js') . '?v=' . config('app_version')) ?>"></script>
+</div>

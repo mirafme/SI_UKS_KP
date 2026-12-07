@@ -147,7 +147,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
 
     <!-- Filter dan model analitik -->
     <form method="get" action="<?= e(base_url('dashboard/analitik')) ?>"
-          class="rounded-2xl border border-border bg-card p-space-md shadow-card">
+          class="rounded-2xl border border-border bg-card p-space-md">
         <div class="grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:flex xl:items-end">
             <div class="flex flex-col gap-1 xl:w-36">
                 <label for="filter-jenis" class="text-label-sm font-semibold text-muted-foreground">Kelompokkan berdasarkan</label>
@@ -234,8 +234,28 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
         </p>
     </form>
 
+    <?php if ($adaData): ?>
+        <!-- Navigasi bagian: halaman ini panjang, jadi beri jalan pintas. -->
+        <nav class="sticky top-16 z-20 flex gap-space-xs overflow-x-auto border-y border-border bg-background py-space-sm" aria-label="Bagian analitik">
+            <?php foreach ([
+                ['kesimpulan-utama', 'Kesimpulan'],
+                ['angka-kunci', 'Angka kunci'],
+                ['dimensi-waktu', 'Waktu'],
+                ['dimensi-kategori', 'Kategori'],
+                ['dimensi-kelas', 'Kelas'],
+                ['dimensi-status', 'Status'],
+                ['mutu', 'Mutu data'],
+            ] as [$anchor, $label]): ?>
+                <a href="#<?= e($anchor) ?>"
+                   class="inline-flex h-8 shrink-0 items-center rounded-[8px] px-space-md text-label-md font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                    <?= e($label) ?>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+    <?php endif; ?>
+
     <?php if (!$adaData): ?>
-        <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center shadow-card">
+        <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center">
             <div class="mb-space-lg flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <?= icon('activity', 'size-8') ?>
             </div>
@@ -274,7 +294,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
         </div>
     <?php else: ?>
         <!-- Kesimpulan utama -->
-        <section aria-labelledby="judul-kesimpulan" class="flex flex-col gap-space-md">
+        <section id="kesimpulan-utama" aria-labelledby="judul-kesimpulan" class="flex flex-col gap-space-md">
             <div class="flex flex-col gap-space-xs">
                 <div class="flex flex-wrap items-center gap-space-sm">
                     <h2 id="judul-kesimpulan" class="text-headline-sm text-foreground">Kesimpulan utama</h2>
@@ -296,7 +316,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
             <div class="grid grid-cols-1 gap-space-lg lg:grid-cols-2">
                 <?php foreach ($insight as $satu): ?>
                     <?php $gaya = $nada[$satu['nada']] ?? $nada['muted']; ?>
-                    <article class="flex flex-col rounded-2xl border <?= e($gaya['kartu']) ?> bg-card p-space-xl shadow-card">
+                    <article class="flex flex-col rounded-2xl border <?= e($gaya['kartu']) ?> bg-card p-space-xl">
                         <div class="flex items-start gap-space-md">
                             <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= e($gaya['ikon']) ?>">
                                 <?= icon($satu['ikon'], 'size-5') ?>
@@ -323,17 +343,15 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
         </section>
 
         <!-- KPI dengan pembanding -->
-        <section aria-labelledby="judul-kpi" class="flex flex-col gap-space-md">
+        <section id="angka-kunci" aria-labelledby="judul-kpi" class="flex flex-col gap-space-md">
             <h2 id="judul-kpi" class="sr-only">Angka kunci</h2>
 
-            <div class="grid grid-cols-1 gap-space-lg sm:grid-cols-2 xl:grid-cols-4">
+            <div class="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
                 <?php
                 $kartuKpi = [
                     [
                         'label' => 'Total kunjungan',
                         'nilai' => $total,
-                        'ikon'  => 'activity',
-                        'kelas' => 'bg-primary text-primary-foreground',
                         'sub'   => 'Rata-rata ' . $fmt((float) $ringkas['rata_harian'], 1) . ' kunjungan/hari'
                             . ($periode['berjalan']
                                 ? ' · periode berjalan s.d. ' . format_tanggal_id((string) $periode['akhir'], 'short')
@@ -345,8 +363,6 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                     [
                         'label' => 'Siswa dilayani',
                         'nilai' => (int) $ringkas['siswa'],
-                        'ikon'  => 'users',
-                        'kelas' => 'bg-uks-bg text-uks-fg',
                         'sub'   => $berulang['rata_per_siswa'] > 0
                             ? 'Rata-rata ' . $fmt((float) $berulang['rata_per_siswa'], 1) . ' kunjungan per siswa'
                             : 'Belum ada siswa pada periode ini',
@@ -355,16 +371,12 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                     [
                         'label' => 'Dirujuk',
                         'nilai' => (int) $ringkas['rujuk'],
-                        'ikon'  => 'alert',
-                        'kelas' => 'bg-rujuk-bg text-rujuk-fg',
                         'sub'   => $pct((float) $ringkas['persen_rujuk']) . ' dari seluruh kunjungan',
                         'delta' => null,
                     ],
                     [
                         'label' => 'Siswa berulang',
                         'nilai' => (int) $berulang['berulang'],
-                        'ikon'  => 'clipboard-check',
-                        'kelas' => 'bg-kamar-bg text-kamar-fg',
                         'sub'   => $pct((float) $berulang['persen_berulang'], 0)
                             . ' dari ' . $fmt((int) $berulang['unik']) . ' siswa datang lebih dari sekali',
                         'delta' => null,
@@ -373,15 +385,10 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                 ?>
 
                 <?php foreach ($kartuKpi as $kartu): ?>
-                    <div class="flex flex-col justify-between rounded-2xl border border-border bg-card p-space-xl shadow-card">
-                        <div class="flex items-start justify-between gap-space-sm">
-                            <span class="text-label-lg font-medium text-muted-foreground"><?= e($kartu['label']) ?></span>
-                            <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= e($kartu['kelas']) ?>">
-                                <?= icon($kartu['ikon'], 'size-5') ?>
-                            </div>
-                        </div>
-                        <div class="my-space-md flex flex-wrap items-baseline gap-space-sm">
-                            <span class="text-headline-xl tracking-tight text-foreground"><?= e($fmt((int) $kartu['nilai'])) ?></span>
+                    <div class="flex flex-col justify-between bg-card p-space-xl">
+                        <p class="text-label-sm text-muted-foreground"><?= e($kartu['label']) ?></p>
+                        <div class="my-space-sm flex flex-wrap items-baseline gap-space-sm">
+                            <span class="font-mono text-headline-xl tracking-tight text-foreground"><?= e($fmt((int) $kartu['nilai'])) ?></span>
                             <?php if ($kartu['delta'] !== null): ?>
                                 <?php
                                 $naik = (float) $kartu['delta'] > 0;
@@ -419,7 +426,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
 
         <!-- Tren dan profil hari -->
         <div class="grid grid-cols-1 items-start gap-space-xl xl:grid-cols-3">
-            <section id="dimensi-waktu" class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card xl:col-span-2" aria-labelledby="judul-tren">
+            <section id="dimensi-waktu" class="flex flex-col rounded-2xl border border-border bg-card p-space-xl xl:col-span-2" aria-labelledby="judul-tren">
                 <div class="flex flex-col gap-space-sm border-b border-border pb-space-lg sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 id="judul-tren" class="text-headline-sm text-foreground">Arah kunjungan</h2>
@@ -462,7 +469,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                 </div>
             </section>
 
-            <section class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-hari">
+            <section class="flex flex-col rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-hari">
                 <div class="border-b border-border pb-space-md">
                     <h2 id="judul-hari" class="text-headline-sm text-foreground">Pola hari</h2>
                     <p class="mt-0.5 text-label-sm text-muted-foreground">
@@ -508,7 +515,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
         </div>
 
         <!-- Pareto kategori -->
-            <section id="dimensi-kategori" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-kategori">
+            <section id="dimensi-kategori" class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-kategori">
             <div class="flex flex-col gap-space-sm border-b border-border pb-space-lg sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <h2 id="judul-kategori" class="text-headline-sm text-foreground">Kategori keluhan</h2>
@@ -592,7 +599,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
 
         <!-- Kelas dan kunjungan berulang -->
         <div class="grid grid-cols-1 items-start gap-space-xl lg:grid-cols-2">
-            <section id="dimensi-kelas" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-kelas">
+            <section id="dimensi-kelas" class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-kelas">
                 <div class="border-b border-border pb-space-md">
                     <h2 id="judul-kelas" class="text-headline-sm text-foreground">Kelas</h2>
                     <p class="mt-0.5 text-label-sm text-muted-foreground">
@@ -695,7 +702,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                 <?php endif; ?>
             </section>
 
-            <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-berulang">
+            <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-berulang">
                 <div class="border-b border-border pb-space-md">
                     <h2 id="judul-berulang" class="text-headline-sm text-foreground">Kunjungan berulang</h2>
                     <p class="mt-0.5 text-label-sm text-muted-foreground">
@@ -759,7 +766,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
 
         <!-- Status, suhu, obat, tindakan -->
         <div class="grid grid-cols-1 items-start gap-space-xl lg:grid-cols-2">
-            <section id="dimensi-status" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-status">
+            <section id="dimensi-status" class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-status">
                 <div class="border-b border-border pb-space-md">
                     <h2 id="judul-status" class="text-headline-sm text-foreground">Status dan keparahan</h2>
                     <p class="mt-0.5 text-label-sm text-muted-foreground">
@@ -855,7 +862,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                 </div>
             </section>
 
-            <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-pemakaian">
+            <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-pemakaian">
                 <div class="border-b border-border pb-space-md">
                     <h2 id="judul-pemakaian" class="text-headline-sm text-foreground">Obat dan tindakan</h2>
                     <p class="mt-0.5 text-label-sm text-muted-foreground">
@@ -909,7 +916,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
         </div>
 
         <!-- Mutu data -->
-        <section class="overflow-hidden rounded-2xl border border-border bg-card shadow-card" aria-labelledby="judul-mutu">
+        <section id="mutu" class="overflow-hidden rounded-2xl border border-border bg-card" aria-labelledby="judul-mutu">
             <div class="flex flex-col gap-space-sm border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <h2 id="judul-mutu" class="text-headline-sm text-foreground">Mutu data</h2>

@@ -139,30 +139,25 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
     </div>
 
     <?php if ($modeVerifikasi): ?>
-        <!-- Ringkasan antrean: angka yang berguna untuk pekerjaan ini, bukan
-             hitungan seluruh sekolah seperti pada daftar biasa. -->
-        <div class="flex flex-col gap-space-md">
-            <div class="grid grid-cols-1 gap-space-md sm:grid-cols-3">
+        <!-- Ringkasan antrean: satu panel, angka dipisah garis tipis. -->
+        <section class="overflow-hidden rounded-2xl border border-border bg-card" aria-label="Ringkasan verifikasi">
+            <div class="grid grid-cols-3 gap-px bg-border">
                 <?php
                 $kartuAntrean = [
-                    [
-                        'label' => 'Menunggu verifikasi',
-                        'nilai' => $belumSiswa,
-                        'tint'  => $belumSiswa > 0 ? 'border-belum-line bg-belum-bg text-belum-fg' : '',
-                    ],
-                    ['label' => 'Sudah terverifikasi', 'nilai' => $sudahSiswa, 'tint' => ''],
-                    ['label' => 'Total siswa',         'nilai' => $totalSiswa, 'tint' => ''],
+                    ['label' => 'Menunggu', 'nilai' => $belumSiswa, 'nada' => $belumSiswa > 0 ? 'text-belum-fg' : 'text-foreground'],
+                    ['label' => 'Terverifikasi', 'nilai' => $sudahSiswa, 'nada' => 'text-foreground'],
+                    ['label' => 'Total siswa', 'nilai' => $totalSiswa, 'nada' => 'text-foreground'],
                 ];
                 ?>
                 <?php foreach ($kartuAntrean as $k): ?>
-                    <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card <?= $k['tint'] ?>">
-                        <p class="text-label-sm uppercase tracking-wide <?= $k['tint'] === '' ? 'text-muted-foreground' : '' ?>"><?= e($k['label']) ?></p>
-                        <p class="mt-space-2xs font-mono text-headline-lg tracking-tight"><?= (int) $k['nilai'] ?></p>
+                    <div class="bg-card p-space-md sm:p-space-lg">
+                        <p class="text-label-sm text-muted-foreground"><?= e($k['label']) ?></p>
+                        <p class="mt-space-2xs font-mono text-headline-lg tracking-tight <?= $k['nada'] ?>"><?= (int) $k['nilai'] ?></p>
                     </div>
                 <?php endforeach; ?>
             </div>
 
-            <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card">
+            <div class="border-t border-border p-space-md sm:p-space-lg">
                 <div class="flex flex-wrap items-baseline justify-between gap-space-sm">
                     <p class="text-label-lg font-semibold text-foreground">Progres verifikasi</p>
                     <p class="text-label-md text-muted-foreground">
@@ -172,7 +167,7 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
                 </div>
 
                 <div
-                    class="mt-space-md h-2 w-full overflow-hidden rounded-full bg-muted"
+                    class="mt-space-sm h-1.5 w-full overflow-hidden rounded-full bg-muted"
                     role="progressbar"
                     aria-valuenow="<?= $persen ?>"
                     aria-valuemin="0"
@@ -188,34 +183,33 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
                     <?= $belumSiswa ?> siswa masih menunggu rekonsiliasi
                 </p>
             </div>
-        </div>
+        </section>
     <?php else: ?>
-        <!-- Ringkasan -->
-        <div class="grid grid-cols-2 gap-space-md sm:grid-cols-4">
+        <!-- Ringkasan: satu pita angka dengan garis pemisah tipis, bukan empat
+             kartu kembar yang bersaing perhatian. -->
+        <section
+            class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-4"
+            aria-label="Ringkasan data siswa"
+        >
             <?php
             $kartu = [
-                ['label' => 'Total siswa',  'nilai' => (int) $ringkasan['total']],
-                ['label' => 'Aktif',        'nilai' => (int) $ringkasan['aktif']],
-                ['label' => 'Belum terverifikasi', 'nilai' => (int) $ringkasan['belum'], 'danger' => (int) $ringkasan['belum'] > 0],
-                ['label' => 'Nonaktif',     'nilai' => (int) $ringkasan['nonaktif']],
+                ['label' => 'Total siswa',         'nilai' => (int) $ringkasan['total'],   'nada' => 'text-foreground'],
+                ['label' => 'Aktif',               'nilai' => (int) $ringkasan['aktif'],   'nada' => 'text-foreground'],
+                ['label' => 'Belum terverifikasi', 'nilai' => (int) $ringkasan['belum'],   'nada' => (int) $ringkasan['belum'] > 0 ? 'text-belum-fg' : 'text-foreground'],
+                ['label' => 'Nonaktif',            'nilai' => (int) $ringkasan['nonaktif'], 'nada' => 'text-foreground'],
             ];
             ?>
             <?php foreach ($kartu as $k): ?>
-                <?php
-                $danger = $k['danger'] ?? false;
-                $card = 'rounded-2xl border bg-card p-space-lg shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft';
-                $card .= $danger ? ' border-belum-dot/40 ring-1 ring-belum-dot/30' : ' border-border';
-                ?>
-                <div class="<?= $card ?>">
-                    <p class="text-label-sm uppercase tracking-wide <?= $danger ? 'text-foreground' : 'text-muted-foreground' ?>"><?= e($k['label']) ?></p>
-                    <p class="mt-space-2xs text-headline-lg tracking-tight <?= $danger ? 'text-belum-fg' : 'text-foreground' ?>"><?= (int) $k['nilai'] ?></p>
+                <div class="bg-card p-space-lg">
+                    <p class="text-label-sm text-muted-foreground"><?= e($k['label']) ?></p>
+                    <p class="mt-space-2xs font-mono text-headline-lg tracking-tight <?= $k['nada'] ?>"><?= (int) $k['nilai'] ?></p>
                 </div>
             <?php endforeach; ?>
-        </div>
+        </section>
     <?php endif; ?>
 
     <!-- Pencarian & saringan -->
-    <form method="get" action="<?= e(base_url('siswa')) ?>" class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+    <form method="get" action="<?= e(base_url('siswa')) ?>" class="overflow-hidden rounded-2xl border border-border bg-card">
         <?php if ($modeVerifikasi): ?>
             <!-- Pemilih scope. Menggantikan dropdown "Verifikasi" yang dulu
                  berulang di dalam form saringan. -->
@@ -234,7 +228,7 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
                             <?php $aktif = $fVerifikasi === (string) $nilai; ?>
                             <a
                                 href="<?= e($tautanScope((string) $nilai)) ?>"
-                                class="<?= $gayaTautanScope ?> <?= $aktif ? 'bg-card text-primary shadow-card' : 'text-muted-foreground hover:text-foreground' ?>"
+                                class="<?= $gayaTautanScope ?> <?= $aktif ? 'bg-card text-primary' : 'text-muted-foreground hover:text-foreground' ?>"
                                 <?= $aktif ? 'aria-current="true"' : '' ?>
                             ><?= e($label) ?></a>
                         <?php endforeach; ?>
@@ -332,7 +326,7 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
     </form>
 
     <!-- Tabel -->
-    <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+    <div class="overflow-hidden rounded-2xl border border-border bg-card">
         <?php if ($baris === []): ?>
             <div class="flex flex-col items-center justify-center px-space-xl py-16 text-center">
                 <div class="mb-space-md flex size-14 items-center justify-center rounded-full bg-muted text-primary">

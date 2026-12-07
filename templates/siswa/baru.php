@@ -71,7 +71,7 @@ $kelasInput = static function (string $field) use ($galat): string {
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?= e(base_url('siswa/baru')) ?>" class="max-w-2xl rounded-2xl border border-border bg-card p-space-xl shadow-card">
+    <form method="post" action="<?= e(base_url('siswa/baru')) ?>" class="max-w-2xl rounded-2xl border border-border bg-card p-space-xl">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <?php if ($duplikat !== []): ?>
             <?php /* Peringatan sudah dibaca: kirim penanda supaya penyimpanan dilanjutkan. */ ?>

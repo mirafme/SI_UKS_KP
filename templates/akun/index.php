@@ -119,8 +119,10 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
         </div>
     <?php endif; ?>
 
+    <!-- Akun saya: dua pekerjaan dalam satu panel, dipisah garis tipis. -->
+    <section class="overflow-hidden rounded-2xl border border-border bg-card">
     <!-- Ganti sandi sendiri -->
-    <section id="form-sandi" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-form-sandi">
+    <div id="form-sandi" class="p-space-xl" aria-labelledby="judul-form-sandi">
         <div class="flex flex-col gap-space-2xs">
             <h2 id="judul-form-sandi" class="text-headline-sm text-foreground">Ganti Kata Sandi</h2>
             <p class="text-body-sm text-muted-foreground">
@@ -157,10 +159,10 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
                 </button>
             </div>
         </form>
-    </section>
+    </div>
 
     <!-- Ubah nama & nama pengguna -->
-    <section id="form-identitas" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-form-identitas">
+    <div id="form-identitas" class="border-t border-border p-space-xl" aria-labelledby="judul-form-identitas">
         <div class="flex flex-col gap-space-2xs">
             <h2 id="judul-form-identitas" class="text-headline-sm text-foreground">Ubah Nama &amp; Nama Pengguna</h2>
             <p class="text-body-sm text-pretty text-muted-foreground">
@@ -271,29 +273,33 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
                 <?php endif; ?>
             </div>
         </form>
+    </div>
     </section>
 
     <?php if ($kepala && $ringkasan !== null): ?>
         <!-- Ringkasan akun -->
-        <div class="grid grid-cols-2 gap-space-md md:grid-cols-4">
+        <section
+            class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-4"
+            aria-label="Ringkasan akun"
+        >
             <?php
             $kartu = [
                 ['label' => 'Total akun',  'nilai' => (int) $ringkasan['total']],
                 ['label' => 'Aktif',       'nilai' => (int) $ringkasan['aktif']],
                 ['label' => 'Nonaktif',    'nilai' => (int) $ringkasan['nonaktif']],
-                ['label' => 'Wajib ganti', 'nilai' => (int) $ringkasan['wajib']],
+                ['label' => 'Wajib ganti', 'nilai' => (int) $ringkasan['wajib'], 'nada' => (int) $ringkasan['wajib'] > 0 ? 'text-belum-fg' : 'text-foreground'],
             ];
             ?>
             <?php foreach ($kartu as $k): ?>
-                <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card">
-                    <p class="text-label-sm uppercase tracking-wide text-muted-foreground"><?= e($k['label']) ?></p>
-                    <p class="mt-space-2xs font-mono text-headline-lg tracking-tight text-foreground"><?= (int) $k['nilai'] ?></p>
+                <div class="bg-card p-space-lg">
+                    <p class="text-label-sm text-muted-foreground"><?= e($k['label']) ?></p>
+                    <p class="mt-space-2xs font-mono text-headline-lg tracking-tight <?= $k['nada'] ?? 'text-foreground' ?>"><?= (int) $k['nilai'] ?></p>
                 </div>
             <?php endforeach; ?>
-        </div>
+        </section>
 
         <!-- Tambah akun -->
-        <section id="form-tambah" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-form-tambah">
+        <section id="form-tambah" class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-form-tambah">
             <div class="flex flex-col gap-space-2xs">
                 <h2 id="judul-form-tambah" class="text-headline-sm text-foreground">Tambah Akun</h2>
                 <p class="text-body-sm text-muted-foreground">
@@ -399,7 +405,7 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
 
         <?php if ($reset !== null): ?>
             <!-- Reset sandi akun terpilih -->
-            <section id="form-reset" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-form-reset">
+            <section id="form-reset" class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-form-reset">
                 <div class="flex flex-col gap-space-2xs">
                     <h2 id="judul-form-reset" class="text-headline-sm text-foreground">
                         Reset Kata Sandi: <?= e((string) $reset['nama']) ?>
@@ -446,7 +452,7 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
         <?php endif; ?>
 
         <!-- Tabel akun -->
-        <div id="tabel-akun" class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+        <div id="tabel-akun" class="overflow-hidden rounded-2xl border border-border bg-card">
             <?php if ($daftar === []): ?>
                 <div class="flex flex-col items-center justify-center px-space-xl py-16 text-center">
                     <div class="mb-space-md flex size-14 items-center justify-center rounded-full bg-muted text-primary">

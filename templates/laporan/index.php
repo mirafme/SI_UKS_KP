@@ -112,30 +112,19 @@ if ($mode === 'tahunan') {
             ? 'Submit laporan hari ini'
             : 'Submit laporan ' . format_tanggal_id($tanggal_laporan, 'singkat');
         ?>
-        <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-laporan-harian">
+        <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-laporan-harian">
             <div class="flex flex-col gap-space-lg lg:flex-row lg:items-start lg:justify-between">
                 <div class="min-w-0">
                     <h2 id="judul-laporan-harian" class="text-headline-sm text-foreground">Laporan Kerja Harian</h2>
                     <p class="mt-space-2xs text-body-sm text-muted-foreground">
                         <?= e(format_tanggal_id($tanggal_laporan)) ?> &middot; ringkasan diambil otomatis dari layanan yang Anda catat.
                     </p>
-                    <div class="mt-space-lg grid grid-cols-2 gap-space-md sm:grid-cols-3">
-                        <div class="rounded-xl border border-border bg-muted/40 p-space-md">
-                            <span class="block text-label-sm text-muted-foreground">Kunjungan</span>
-                            <span class="mt-space-2xs block text-headline-md text-foreground"><?= $jumlah ?></span>
-                        </div>
-                        <div class="rounded-xl border border-border bg-muted/40 p-space-md">
-                            <span class="block text-label-sm text-muted-foreground">Status</span>
-                            <span class="mt-space-2xs block text-label-lg <?= $sudahSubmit ? 'text-primary' : 'text-belum-fg' ?>">
-                                <?= $sudahSubmit ? 'Sudah disubmit' : 'Draf' ?>
-                            </span>
-                        </div>
-                        <div class="rounded-xl border border-border bg-muted/40 p-space-md">
-                            <span class="block text-label-sm text-muted-foreground">Presensi pulang</span>
-                            <span class="mt-space-2xs block text-label-lg text-foreground">
-                                <?= $sudahSubmit ? 'Terbuka' : 'Terkunci' ?>
-                            </span>
-                        </div>
+                    <div class="mt-space-lg flex flex-wrap items-center gap-x-space-lg gap-y-space-sm text-body-sm text-muted-foreground">
+                        <span>Kunjungan <span class="ml-1 font-mono text-body-md text-foreground"><?= $jumlah ?></span></span>
+                        <span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true"></span>
+                        <span>Status <span class="ml-1 font-medium <?= $sudahSubmit ? 'text-primary' : 'text-belum-fg' ?>"><?= $sudahSubmit ? 'Sudah disubmit' : 'Draf' ?></span></span>
+                        <span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true"></span>
+                        <span>Presensi pulang <span class="ml-1 font-medium text-foreground"><?= $sudahSubmit ? 'Terbuka' : 'Terkunci' ?></span></span>
                     </div>
                 </div>
 
@@ -220,7 +209,7 @@ if ($mode === 'tahunan') {
     <?php endif; ?>
 
     <!-- Pemilih periode -->
-    <div class="flex flex-col gap-space-lg rounded-2xl border border-border bg-card p-space-lg shadow-card md:flex-row md:items-end md:justify-between">
+    <div class="flex flex-col gap-space-lg rounded-2xl border border-border bg-card p-space-lg md:flex-row md:items-end md:justify-between">
         <div class="flex flex-col gap-space-2xs">
             <span class="text-label-sm font-medium text-muted-foreground">Jenis periode</span>
             <div class="inline-flex rounded-[10px] border border-border bg-muted p-0.5" role="group" aria-label="Jenis periode">
@@ -228,7 +217,7 @@ if ($mode === 'tahunan') {
                     <?php $aktif = $kunci === $mode; ?>
                     <a
                         href="<?= e($tautanMode[$kunci]) ?>"
-                        class="inline-flex h-9 items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors duration-200 <?= $aktif ? 'bg-card text-primary shadow-card' : 'text-muted-foreground hover:text-foreground' ?>"
+                        class="inline-flex h-9 items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors duration-200 <?= $aktif ? 'bg-card text-primary' : 'text-muted-foreground hover:text-foreground' ?>"
                         <?= $aktif ? 'aria-current="true"' : '' ?>
                     ><?= e($label) ?></a>
                 <?php endforeach; ?>
@@ -318,14 +307,17 @@ if ($mode === 'tahunan') {
     <?php endif; ?>
 
     <!-- Ringkasan -->
-    <div class="grid grid-cols-2 gap-space-md sm:grid-cols-4">
+    <section
+        class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-4"
+        aria-label="Ringkasan laporan"
+    >
         <?php foreach ($kartuRingkas as $kartu): ?>
-            <div class="rounded-2xl border border-border bg-card p-space-lg shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
-                <p class="text-label-sm uppercase tracking-wide text-muted-foreground"><?= e($kartu['label']) ?></p>
-                <p class="mt-space-2xs text-headline-lg tracking-tight text-foreground"><?= (int) $kartu['nilai'] ?></p>
+            <div class="bg-card p-space-lg">
+                <p class="text-label-sm text-muted-foreground"><?= e($kartu['label']) ?></p>
+                <p class="mt-space-2xs font-mono text-headline-lg tracking-tight text-foreground"><?= (int) $kartu['nilai'] ?></p>
             </div>
         <?php endforeach; ?>
-    </div>
+    </section>
 
     <?php if ((int) $ringkas['belum'] > 0): ?>
         <p class="flex items-start gap-space-sm rounded-[10px] border border-dashed border-belum-line bg-belum-bg px-space-md py-space-sm text-body-md text-belum-fg">
@@ -336,7 +328,7 @@ if ($mode === 'tahunan') {
 
     <?php if ($kategori !== []): ?>
         <!-- Peringkat kategori keluhan: inti analisis trend -->
-        <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+        <div class="overflow-hidden rounded-2xl border border-border bg-card">
             <div class="flex flex-col gap-space-xs border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-headline-sm text-foreground">Kategori keluhan</h2>
@@ -381,7 +373,7 @@ if ($mode === 'tahunan') {
 
     <?php if ($mode === 'tahunan'): ?>
         <!-- Rekap per bulan -->
-        <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+        <div class="overflow-hidden rounded-2xl border border-border bg-card">
             <div class="flex flex-col gap-space-xs border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-headline-sm text-foreground">Rekap per bulan</h2>
@@ -450,7 +442,7 @@ if ($mode === 'tahunan') {
         $jumlah        = count($rinci['layanan']);
         ?>
         <!-- Daftar rinci -->
-        <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+        <div class="overflow-hidden rounded-2xl border border-border bg-card">
             <div class="flex flex-col gap-space-sm border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-headline-sm text-foreground"><?= e(periode_rentang_teks($periode)) ?></h2>

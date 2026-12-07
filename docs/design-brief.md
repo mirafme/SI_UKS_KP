@@ -74,17 +74,28 @@ default generik.
 
 | Elemen | Radius |
 |---|---|
-| Kartu / panel | 16px |
+| Kartu / panel | 12px |
 | Input & tombol | 10px |
 | Chip & badge status | **pill** (9999px) |
 
-### 2.4 Shadow
+### 2.4 Shadow dan garis
 
-Lembut, bernuansa latar (tanpa hitam pekat):
+Garis 1px adalah pemisah utama. Shadow hanya untuk permukaan yang benar-benar
+mengambang (mis. tooltip sidebar), bukan untuk setiap kartu:
 
 ```
-0 1px 2px rgba(38, 69, 65, .06), 0 4px 12px rgba(38, 69, 65, .05)
+--shadow-card: 0 1px 2px rgba(38, 69, 65, .04)
+--shadow-soft: 0 1px 2px rgba(38, 69, 65, .05), 0 2px 6px rgba(38, 69, 65, .04)
 ```
+
+Aturan praktis:
+
+- Ringkasan angka (KPI, total, progres) memakai **satu pita** dengan garis
+  pemisah tipis, bukan empat kartu kembar yang masing-masing punya bayangan.
+- Kartu dipakai untuk blok yang perlu ditegaskan atau memang interaktif (form,
+  tabel, panel tindakan). Bagian informasi biasa cukup dipisah garis dan jarak.
+- Jangan memakai efek angkat (`hover:-translate-y`) pada kartu statis.
+- Angka penting memakai JetBrains Mono agar mudah dibandingkan antarbaris.
 
 ### 2.5 Gerak (motion)
 

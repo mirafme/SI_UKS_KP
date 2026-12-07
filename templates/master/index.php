@@ -96,14 +96,17 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
             <?php $aktif = $kunci === $jenis; ?>
             <a
                 href="<?= e($tautanJenis($kunci)) ?>"
-                class="inline-flex h-9 whitespace-nowrap items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors <?= $gayaFokus ?> <?= $aktif ? 'bg-card text-primary shadow-card' : 'text-muted-foreground hover:text-foreground' ?>"
+                class="inline-flex h-9 whitespace-nowrap items-center rounded-[8px] px-space-lg text-label-lg font-semibold transition-colors <?= $gayaFokus ?> <?= $aktif ? 'bg-card text-primary' : 'text-muted-foreground hover:text-foreground' ?>"
                 <?= $aktif ? 'aria-current="page"' : '' ?>
             ><?= e($info['judul']) ?></a>
         <?php endforeach; ?>
     </div>
 
     <!-- Ringkasan jenis yang sedang dibuka -->
-    <div class="grid grid-cols-3 gap-space-sm sm:gap-space-md">
+    <section
+        class="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-border bg-border"
+        aria-label="Ringkasan master data"
+    >
         <?php
         $kartu = [
             ['label' => 'Total',    'nilai' => (int) $ringkasan['total']],
@@ -112,16 +115,16 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
         ];
         ?>
         <?php foreach ($kartu as $k): ?>
-            <div class="rounded-2xl border border-border bg-card p-space-md shadow-card sm:p-space-lg">
-                <p class="text-label-sm uppercase tracking-wide text-muted-foreground"><?= e($k['label']) ?></p>
+            <div class="bg-card p-space-md sm:p-space-lg">
+                <p class="text-label-sm text-muted-foreground"><?= e($k['label']) ?></p>
                 <p class="mt-space-2xs font-mono text-headline-lg tracking-tight text-foreground"><?= (int) $k['nilai'] ?></p>
             </div>
         <?php endforeach; ?>
-    </div>
+    </section>
 
     <?php if ($kepala): ?>
         <!-- Form tambah / ubah -->
-        <section id="form-master" class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-form-master">
+        <section id="form-master" class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-form-master">
             <div class="flex flex-col gap-space-2xs">
                 <h2 id="judul-form-master" class="text-headline-sm text-foreground">
                     <?= $sedangUbah ? 'Ubah ' . e($label) : 'Tambah ' . e($label) ?>
@@ -286,7 +289,7 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
     <?php endif; ?>
 
     <!-- Tabel master -->
-    <div id="tabel-master" class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+    <div id="tabel-master" class="overflow-hidden rounded-2xl border border-border bg-card">
         <?php if ($daftar === []): ?>
             <div class="flex flex-col items-center justify-center px-space-xl py-16 text-center">
                 <div class="mb-space-md flex size-14 items-center justify-center rounded-full bg-muted text-primary">

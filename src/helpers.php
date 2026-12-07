@@ -174,22 +174,65 @@ function icon(string $name, string $class = 'size-5'): string
 function nav_items(): array
 {
     return [
-        ['key' => 'dashboard',  'label' => 'Dashboard',              'path' => 'dashboard',     'icon' => 'dashboard', 'siap' => true],
-        ['key' => 'analitik',   'label' => 'Analitik',               'path' => 'dashboard/analitik', 'icon' => 'activity', 'siap' => true],
-        ['key' => 'siswa',      'label' => 'Daftar Siswa',           'path' => 'siswa',         'icon' => 'users',     'siap' => true],
-        ['key' => 'layanan',    'label' => 'Catat Layanan',          'path' => 'layanan/baru',  'icon' => 'pen',       'siap' => true],
-        ['key' => 'verifikasi', 'label' => 'Verifikasi',             'path' => 'verifikasi',    'icon' => 'verified',  'siap' => true],
-        ['key' => 'laporan',    'label' => 'Laporan',                'path' => 'laporan',       'icon' => 'report',    'siap' => true],
+        ['key' => 'dashboard',  'label' => 'Dashboard',          'path' => 'dashboard',     'icon' => 'dashboard', 'siap' => true],
+        ['key' => 'analitik',   'label' => 'Analitik',           'path' => 'dashboard/analitik', 'icon' => 'activity', 'siap' => true],
+        ['key' => 'layanan',    'label' => 'Catat Layanan',      'path' => 'layanan/baru',  'icon' => 'pen',       'siap' => true],
+        ['key' => 'siswa',      'label' => 'Daftar Siswa',       'path' => 'siswa',         'icon' => 'users',     'siap' => true],
+        ['key' => 'verifikasi', 'label' => 'Verifikasi',         'path' => 'verifikasi',    'icon' => 'verified',  'siap' => true],
+        ['key' => 'laporan',    'label' => 'Laporan',            'path' => 'laporan',       'icon' => 'report',    'siap' => true],
         /*
          | Presensi Kerja UKS adalah mekanisme kontrol pelaporan petugas.
          | Kepala UKS mendapat halaman kepatuhan, bukan presensi.
          */
         Auth::isKepala()
             ? ['key' => 'kepatuhan', 'label' => 'Kepatuhan Presensi', 'path' => 'kepatuhan', 'icon' => 'clipboard', 'siap' => true]
-            : ['key' => 'presensi',  'label' => 'Presensi Kerja UKS', 'path' => 'presensi',  'icon' => 'clipboard-check', 'siap' => true],
-        ['key' => 'master',     'label' => 'Master Obat, Tindakan & Kategori', 'path' => 'master', 'icon' => 'pill', 'siap' => true],
+            : ['key' => 'presensi',  'label' => 'Presensi Kerja',     'path' => 'presensi',  'icon' => 'clipboard-check', 'siap' => true],
+        ['key' => 'master',     'label' => 'Master Data',        'path' => 'master', 'icon' => 'pill', 'siap' => true],
         ['key' => 'akun',       'label' => Auth::isKepala() ? 'Kelola Akun' : 'Akun Saya', 'path' => 'akun', 'icon' => 'key', 'siap' => true],
     ];
+}
+
+/**
+ * Menu sidebar yang sudah dikelompokkan.
+ *
+ * Sembilan menu datar sulit dipindai, terutama bagi staf non-teknis.
+ * Pengelompokan di sini hanya soal tampilan; `key`, `path`, dan aturan
+ * peran tetap sama dengan `nav_items()`.
+ *
+ * @return list<array{label:string,items:list<array{key:string,label:string,path:string,icon:string,siap:bool}>}>
+ */
+function nav_groups(): array
+{
+    $items = [];
+
+    foreach (nav_items() as $item) {
+        $items[$item['key']] = $item;
+    }
+
+    $susunan = [
+        ['label' => 'Ringkasan', 'keys' => ['dashboard', 'analitik']],
+        ['label' => 'Pelayanan', 'keys' => ['layanan', 'siswa', 'verifikasi']],
+        ['label' => 'Laporan',   'keys' => ['laporan', Auth::isKepala() ? 'kepatuhan' : 'presensi']],
+        ['label' => 'Pengaturan', 'keys' => ['master', 'akun']],
+    ];
+
+    $grup = [];
+
+    foreach ($susunan as $bagian) {
+        $isi = [];
+
+        foreach ($bagian['keys'] as $key) {
+            if (isset($items[$key])) {
+                $isi[] = $items[$key];
+            }
+        }
+
+        if ($isi !== []) {
+            $grup[] = ['label' => $bagian['label'], 'items' => $isi];
+        }
+    }
+
+    return $grup;
 }
 
 /**

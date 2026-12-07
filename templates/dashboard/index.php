@@ -40,36 +40,45 @@ $periode = format_tanggal_id((string) $ringkasan['windowStart'], 'short')
 $teksPembanding = 'rata-rata ' . $windowDays . ' hari: '
     . number_format($rataRata, 1, ',', '') . '/hari';
 
-$kartu = [
+/*
+ | Ringkasan hari ini dibuat sebagai satu pita angka, bukan empat kartu
+ | kembar. Angka kunjungan adalah fokus; status lain menjadi konteks.
+ | "Perlu Verifikasi" hanya relevan untuk Kepala UKS (satu-satunya peran
+ | yang boleh memverifikasi siswa), jadi Petugas tidak melihatnya.
+ */
+$metrik = [
     [
-        'label'      => 'Kunjungan Hari Ini',
-        'nilai'      => $kunjungan,
-        'ikon'       => 'activity',
-        'ikon_kelas' => 'bg-primary text-primary-foreground',
-        'sub'        => e($teksPembanding),
+        'label'     => 'Kunjungan hari ini',
+        'nilai'     => $kunjungan,
+        'sub'       => e($teksPembanding),
+        'nada'      => 'text-foreground',
+        'utama'     => true,
     ],
     [
-        'label'      => 'Di kamar - hari ini',
-        'nilai'      => $kamar,
-        'ikon'       => 'bed',
-        'ikon_kelas' => 'bg-kamar-bg text-kamar-fg',
-        'sub'        => e($kamar > 0 ? $kamar . ' siswa istirahat di kamar' : 'Belum ada siswa di kamar'),
+        'label'     => 'Di kamar',
+        'nilai'     => $kamar,
+        'sub'       => e($kamar > 0 ? 'sedang istirahat di UKS' : 'belum ada'),
+        'nada'      => $kamar > 0 ? 'text-kamar-fg' : 'text-foreground',
+        'utama'     => false,
     ],
     [
-        'label'      => 'Dirujuk - hari ini',
-        'nilai'      => $rujuk,
-        'ikon'       => 'alert',
-        'ikon_kelas' => 'bg-rujuk-bg text-rujuk-fg',
-        'sub'        => e($rujuk > 0 ? $rujuk . ' siswa dirujuk keluar UKS' : 'Belum ada rujukan hari ini'),
-    ],
-    [
-        'label'      => 'Perlu Verifikasi',
-        'nilai'      => $belum,
-        'ikon'       => 'clipboard-check',
-        'ikon_kelas' => 'bg-muted text-muted-foreground',
-        'sub'        => e($belum > 0 ? 'Menunggu verifikasi Kepala UKS' : 'Semua siswa sudah terverifikasi'),
+        'label'     => 'Dirujuk',
+        'nilai'     => $rujuk,
+        'sub'       => e($rujuk > 0 ? 'dirujuk keluar UKS' : 'belum ada'),
+        'nada'      => $rujuk > 0 ? 'text-rujuk-fg' : 'text-foreground',
+        'utama'     => false,
     ],
 ];
+
+if (Auth::isKepala()) {
+    $metrik[] = [
+        'label'     => 'Perlu verifikasi',
+        'nilai'     => $belum,
+        'sub'       => e($belum > 0 ? 'menunggu pencocokan data' : 'semua sudah cocok'),
+        'nada'      => $belum > 0 ? 'text-belum-fg' : 'text-foreground',
+        'utama'     => false,
+    ];
+}
 ?>
 
 <div class="flex flex-col gap-space-xl">
@@ -83,10 +92,10 @@ $kartu = [
         </div>
         <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center">
             <a href="<?= e(base_url('dashboard/analitik')) ?>"
-                class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] border border-border bg-card px-space-lg text-label-lg font-semibold text-foreground transition-colors duration-200 hover:bg-muted"
+                class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] px-space-md text-label-lg font-semibold text-primary transition-colors duration-200 hover:bg-muted"
             >
                 <?= icon('activity', 'size-[19px]') ?>
-                <span>Lihat Analitik</span>
+                <span>Lihat analitik</span>
             </a>
             <a href="<?= e(base_url('layanan/baru')) ?>"
                 class="inline-flex h-[42px] shrink-0 items-center justify-center gap-space-xs rounded-[10px] bg-primary px-space-xl text-label-lg font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary-hover"
@@ -111,7 +120,7 @@ $kartu = [
             ? base_url('laporan?periode=' . urlencode((string) $hari_ini['tanggal']))
             : base_url('presensi');
         ?>
-        <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-hari-ini">
+        <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-hari-ini">
             <div class="flex flex-col gap-space-lg md:flex-row md:items-center md:justify-between">
                 <div>
                     <h2 id="judul-hari-ini" class="text-headline-sm text-foreground">Hari Ini &mdash; <?= e(format_tanggal_id((string) $hari_ini['tanggal'])) ?></h2>
@@ -143,7 +152,7 @@ $kartu = [
             </div>
         </section>
     <?php elseif (Auth::isKepala()): ?>
-        <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-hari-ini-kepala">
+        <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-hari-ini-kepala">
             <div class="flex flex-col gap-space-lg md:flex-row md:items-center md:justify-between">
                 <div>
                     <h2 id="judul-hari-ini-kepala" class="text-headline-sm text-foreground">Kepatuhan Presensi</h2>
@@ -162,35 +171,22 @@ $kartu = [
         </section>
     <?php endif; ?>
 
-    <!-- Kartu KPI -->
-    <div class="grid grid-cols-1 gap-space-lg sm:grid-cols-2 lg:grid-cols-4">
-        <?php foreach ($kartu as $item): ?>
-            <?php
-            $isDanger = $item['label'] === 'Perlu Verifikasi' && (int) $item['nilai'] > 0;
-            $cardClasses = 'flex flex-col justify-between rounded-2xl border bg-card p-space-xl shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft';
-            if ($isDanger) {
-                $cardClasses .= ' border-belum-dot/40 ring-1 ring-belum-dot/30';
-            } else {
-                $cardClasses .= ' border-border';
-            }
-            ?>
-            <div class="<?= $cardClasses ?>">
-                <div class="flex items-start justify-between gap-space-sm">
-                    <span class="text-label-lg font-medium <?= $isDanger ? 'text-foreground' : 'text-muted-foreground' ?>"><?= e($item['label']) ?></span>
-                    <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= e($item['ikon_kelas']) ?>">
-                        <?= icon($item['ikon'], 'size-5') ?>
-                    </div>
-                </div>
-                <div class="my-space-md">
-                    <span class="text-headline-xl tracking-tight <?= $isDanger ? 'text-belum-fg' : 'text-foreground' ?>"><?= e((string) $item['nilai']) ?></span>
-                </div>
-                <div class="text-body-sm <?= $isDanger ? 'text-foreground/80' : 'text-muted-foreground' ?>"><?= $item['sub'] ?></div>
+    <!-- Ringkasan hari ini: satu pita angka dengan garis pemisah tipis -->
+    <section
+        class="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3 <?= Auth::isKepala() ? 'xl:grid-cols-4' : '' ?>"
+        aria-label="Ringkasan layanan hari ini"
+    >
+        <?php foreach ($metrik as $item): ?>
+            <div class="flex flex-col gap-space-2xs bg-card p-space-lg">
+                <p class="text-label-sm font-medium text-muted-foreground"><?= e($item['label']) ?></p>
+                <p class="font-mono text-headline-xl tracking-tight <?= e($item['nada']) ?>"><?= (int) $item['nilai'] ?></p>
+                <p class="text-body-sm text-muted-foreground"><?= $item['sub'] ?></p>
             </div>
         <?php endforeach; ?>
-    </div>
+    </section>
 
     <!-- Antrean kasus belum ditutup: pintasan menutup tanpa membuka riwayat dulu -->
-    <section class="overflow-hidden rounded-2xl border border-border bg-card shadow-card" aria-labelledby="judul-kasus-terbuka">
+    <section class="overflow-hidden rounded-2xl border border-border bg-card" aria-labelledby="judul-kasus-terbuka">
         <div class="flex flex-col gap-space-sm border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 id="judul-kasus-terbuka" class="text-headline-sm text-foreground">Kasus belum ditutup</h2>
@@ -215,8 +211,7 @@ $kartu = [
                             <th scope="col" class="px-space-xl py-space-md font-semibold">Tanggal</th>
                             <th scope="col" class="px-space-md py-space-md font-semibold">Siswa</th>
                             <th scope="col" class="px-space-md py-space-md font-semibold">Keluhan</th>
-                            <th scope="col" class="px-space-md py-space-md font-semibold">Tindak lanjut</th>
-                            <th scope="col" class="px-space-md py-space-md font-semibold">Keadaan</th>
+                            <th scope="col" class="px-space-md py-space-md font-semibold">Status</th>
                             <th scope="col" class="px-space-xl py-space-md font-semibold">Aksi</th>
                         </tr>
                     </thead>
@@ -238,11 +233,6 @@ $kartu = [
                                     <?= e(trim((string) ($k['keluhan'] ?? '')) !== '' ? (string) $k['keluhan'] : '-') ?>
                                 </td>
                                 <td class="whitespace-nowrap px-space-md py-space-md"><?= status_chip((string) $k['status']) ?></td>
-                                <td class="whitespace-nowrap px-space-md py-space-md">
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-space-sm py-0.5 text-label-sm font-medium text-muted-foreground">
-                                        <span class="size-1.5 shrink-0 rounded-full bg-muted-foreground"></span>Terbuka
-                                    </span>
-                                </td>
                                 <td class="px-space-xl py-space-md">
                                     <form method="post" action="<?= e(base_url('layanan/' . $idKasus . '/selesai')) ?>"
                                           class="flex flex-wrap items-center gap-space-xs">
@@ -284,7 +274,7 @@ $kartu = [
 
     <?php if ($totalLayanan === 0): ?>
         <!-- Keadaan kosong: belum ada satu pun layanan tercatat -->
-        <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center shadow-card">
+        <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center">
             <div class="mb-space-lg flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <?= icon('clipboard', 'size-8') ?>
             </div>
@@ -298,7 +288,7 @@ $kartu = [
     <?php else: ?>
         <!-- Grafik tren dan layanan terakhir -->
         <div class="grid grid-cols-1 items-start gap-space-xl lg:grid-cols-3">
-            <div class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card lg:col-span-2">
+            <div class="flex flex-col rounded-2xl border border-border bg-card p-space-xl lg:col-span-2">
                 <div class="flex flex-col gap-space-sm border-b border-border pb-space-lg sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-headline-sm text-foreground">Kunjungan <?= (int) $ringkasan['windowDays'] ?> Hari Terakhir</h2>
@@ -342,7 +332,7 @@ $kartu = [
                 </div>
             </div>
 
-            <div class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card">
+            <div class="flex flex-col rounded-2xl border border-border bg-card p-space-xl">
                 <div class="border-b border-border pb-space-md">
                     <h2 class="text-headline-sm text-foreground">Keluhan Terbanyak</h2>
                     <p class="mt-0.5 text-label-sm text-muted-foreground">
@@ -397,7 +387,7 @@ $kartu = [
         </div>
 
         <!-- Tabel riwayat layanan terbaru -->
-        <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+        <div class="overflow-hidden rounded-2xl border border-border bg-card">
             <div class="flex flex-col gap-space-sm border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-headline-sm text-foreground">Layanan Terbaru</h2>

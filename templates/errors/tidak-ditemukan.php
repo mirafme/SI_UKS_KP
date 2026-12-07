@@ -10,7 +10,7 @@ $catatan = $catatan ?? 'Data yang Anda cari tidak ada.';
         <h1 class="text-headline-lg tracking-tight text-foreground"><?= e($judul) ?></h1>
     </div>
 
-    <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center shadow-card">
+    <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center">
         <div class="mb-space-lg flex size-16 items-center justify-center rounded-full bg-muted text-primary">
             <?= icon('search', 'size-8') ?>
         </div>

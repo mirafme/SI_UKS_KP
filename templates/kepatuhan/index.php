@@ -48,22 +48,22 @@ foreach ($daftar as $baris) {
         </form>
     </div>
 
-    <div class="grid grid-cols-2 gap-space-lg lg:grid-cols-4">
+    <section
+        class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-4"
+        aria-label="Ringkasan kepatuhan"
+    >
         <?php foreach ([
-            ['Petugas UKS', $totalPetugas, 'users'],
-            ['Laporan submitted', $totalSubmit, 'clipboard-check'],
-            ['Shift belum diatur', $totalShiftKosong, 'clock'],
-            ['Penanda waktu', $totalPenanda, 'alert'],
-        ] as [$label, $nilai, $ikon]): ?>
-            <div class="flex flex-col justify-between rounded-2xl border border-border bg-card p-space-lg shadow-card">
-                <div class="flex items-center justify-between gap-space-sm">
-                    <span class="text-label-lg font-medium text-muted-foreground"><?= e($label) ?></span>
-                    <span class="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground"><?= icon($ikon, 'size-5') ?></span>
-                </div>
-                <span class="mt-space-md text-headline-lg text-foreground"><?= (int) $nilai ?></span>
+            ['Petugas UKS', $totalPetugas, 'text-foreground'],
+            ['Laporan submitted', $totalSubmit, 'text-foreground'],
+            ['Shift belum diatur', $totalShiftKosong, $totalShiftKosong > 0 ? 'text-belum-fg' : 'text-foreground'],
+            ['Penanda waktu', $totalPenanda, $totalPenanda > 0 ? 'text-belum-fg' : 'text-foreground'],
+        ] as [$label, $nilai, $nada]): ?>
+            <div class="bg-card p-space-lg">
+                <p class="text-label-sm text-muted-foreground"><?= e($label) ?></p>
+                <p class="mt-space-2xs font-mono text-headline-lg tracking-tight <?= $nada ?>"><?= (int) $nilai ?></p>
             </div>
         <?php endforeach; ?>
-    </div>
+    </section>
 
     <?php if ($totalShiftKosong > 0): ?>
         <div class="flex flex-col gap-space-sm rounded-2xl border border-belum-dot/40 bg-belum-bg/50 p-space-lg text-body-md text-belum-fg sm:flex-row sm:items-center">
@@ -72,7 +72,7 @@ foreach ($daftar as $baris) {
         </div>
     <?php endif; ?>
 
-    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-penanda">
+    <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-penanda">
         <h2 id="judul-penanda" class="text-headline-sm text-foreground">Daftar Penanda Terlambat / Pulang Lebih Awal</h2>
         <p class="mt-space-2xs text-body-sm text-muted-foreground">Penanda bersifat informasi, bukan penghalang dan bukan penilaian kepegawaian.</p>
         <?php if ($totalPenanda === 0): ?>
@@ -116,7 +116,7 @@ foreach ($daftar as $baris) {
         <?php endif; ?>
     </section>
 
-    <section class="rounded-2xl border border-border bg-card p-space-xl shadow-card" aria-labelledby="judul-daftar">
+    <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-daftar">
         <h2 id="judul-daftar" class="text-headline-sm text-foreground">Kepatuhan per Pegawai</h2>
         <div class="mt-space-md overflow-x-auto">
             <table class="w-full min-w-[980px] border-collapse text-left text-body-md">

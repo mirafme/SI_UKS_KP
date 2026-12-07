@@ -35,17 +35,21 @@
         </div>
     <?php endif; ?>
 
-    <div class="grid grid-cols-1 gap-space-lg lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-3">
         <!-- 1. Datang -->
-        <section class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <section class="flex flex-col bg-card p-space-xl">
             <div class="flex items-start justify-between gap-space-sm">
                 <div>
-                    <h2 class="text-headline-sm text-foreground">1. Presensi Datang</h2>
+                    <h2 class="text-label-lg font-semibold text-foreground">
+                        <span class="mr-space-xs font-mono text-label-sm font-normal text-muted-foreground">01</span>
+                        Presensi Datang
+                    </h2>
                     <p class="mt-space-2xs text-body-sm text-muted-foreground">Bebas jam, sekali untuk tanggal ini.</p>
                 </div>
-                <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= $status['datang'] !== null ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground' ?>">
-                    <?= icon($status['datang'] !== null ? 'check' : 'clock', 'size-5') ?>
-                </div>
+                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-space-sm py-0.5 text-label-sm font-medium <?= $status['datang'] !== null ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground' ?>">
+                    <?= $status['datang'] !== null ? icon('check', 'size-3.5') : '' ?>
+                    <?= $status['datang'] !== null ? 'Tercatat' : 'Belum' ?>
+                </span>
             </div>
 
             <div class="my-space-lg">
@@ -77,15 +81,19 @@
         </section>
 
         <!-- 2. Laporan harian -->
-        <section class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <section class="flex flex-col bg-card p-space-xl">
             <div class="flex items-start justify-between gap-space-sm">
                 <div>
-                    <h2 class="text-headline-sm text-foreground">2. Laporan Harian</h2>
+                    <h2 class="text-label-lg font-semibold text-foreground">
+                        <span class="mr-space-xs font-mono text-label-sm font-normal text-muted-foreground">02</span>
+                        Laporan Harian
+                    </h2>
                     <p class="mt-space-2xs text-body-sm text-muted-foreground">Ringkasan otomatis dari layanan yang Anda catat.</p>
                 </div>
-                <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= $status['laporan_submitted'] ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground' ?>">
-                    <?= icon($status['laporan_submitted'] ? 'check' : 'clipboard', 'size-5') ?>
-                </div>
+                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-space-sm py-0.5 text-label-sm font-medium <?= $status['laporan_submitted'] ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground' ?>">
+                    <?= $status['laporan_submitted'] ? icon('check', 'size-3.5') : '' ?>
+                    <?= $status['laporan_submitted'] ? 'Disubmit' : 'Draf' ?>
+                </span>
             </div>
 
             <div class="my-space-lg">
@@ -112,15 +120,19 @@
         </section>
 
         <!-- 3. Pulang -->
-        <section class="flex flex-col rounded-2xl border border-border bg-card p-space-xl shadow-card">
+        <section class="flex flex-col bg-card p-space-xl">
             <div class="flex items-start justify-between gap-space-sm">
                 <div>
-                    <h2 class="text-headline-sm text-foreground">3. Presensi Pulang</h2>
+                    <h2 class="text-label-lg font-semibold text-foreground">
+                        <span class="mr-space-xs font-mono text-label-sm font-normal text-muted-foreground">03</span>
+                        Presensi Pulang
+                    </h2>
                     <p class="mt-space-2xs text-body-sm text-muted-foreground">Terbuka setelah laporan harian disubmit.</p>
                 </div>
-                <div class="flex size-10 shrink-0 items-center justify-center rounded-full <?= $status['pulang'] !== null ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground' ?>">
-                    <?= icon($status['pulang'] !== null ? 'check' : ($status['terkunci'] ? 'key' : 'clock'), 'size-5') ?>
-                </div>
+                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-space-sm py-0.5 text-label-sm font-medium <?= $status['pulang'] !== null ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground' ?>">
+                    <?= $status['pulang'] !== null ? icon('check', 'size-3.5') : '' ?>
+                    <?= $status['pulang'] !== null ? 'Tercatat' : ($status['terkunci'] ? 'Terkunci' : 'Terbuka') ?>
+                </span>
             </div>
 
             <div class="my-space-lg">

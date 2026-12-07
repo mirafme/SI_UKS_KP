@@ -50,7 +50,7 @@ $tautan = static function (array $tambahan = []) use ($filter): string {
     <div class="grid gap-space-xl lg:grid-cols-3">
         <!-- Pencarian -->
         <div class="flex flex-col gap-space-lg lg:col-span-2">
-            <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+            <div class="overflow-hidden rounded-2xl border border-border bg-card">
                 <div class="border-b border-border px-space-xl py-space-lg">
                     <form method="get" action="<?= e(base_url('layanan/baru')) ?>" class="flex flex-col gap-space-sm sm:flex-row sm:items-center">
                         <div class="relative flex-1">
@@ -145,19 +145,17 @@ $tautan = static function (array $tambahan = []) use ($filter): string {
 
         <!-- Tambah cepat siswa -->
         <div class="flex flex-col gap-space-lg">
-            <div class="rounded-2xl border border-dashed border-belum-line bg-card p-space-xl shadow-card">
-                <div class="flex items-start gap-space-sm">
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-belum-bg text-belum-fg">
-                        <?= icon('plus', 'size-5') ?>
+            <div class="rounded-2xl border border-dashed border-border bg-card p-space-xl">
+                <div class="flex items-center gap-space-sm">
+                    <span class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-muted text-primary">
+                        <?= icon('plus', 'size-4') ?>
                     </span>
-                    <div>
-                        <h2 class="text-headline-sm text-foreground">Siswa belum terdaftar?</h2>
-                        <p class="mt-space-2xs text-body-sm text-muted-foreground">
-                            Tambahkan nama dan kelas saja supaya layanan hari ini tetap tercatat. Data ini ditandai
-                            belum terverifikasi dan dicocokkan oleh Kepala UKS nanti.
-                        </p>
-                    </div>
+                    <h2 class="text-headline-sm text-foreground">Siswa belum terdaftar?</h2>
                 </div>
+                <p class="mt-space-sm text-body-sm text-muted-foreground">
+                    Tambahkan nama dan kelas saja supaya layanan hari ini tetap tercatat. Data ini ditandai
+                    belum terverifikasi dan dicocokkan oleh Kepala UKS nanti.
+                </p>
 
                 <form method="post" action="<?= e(base_url('siswa/baru')) ?>" class="mt-space-lg flex flex-col gap-space-md">
                     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">

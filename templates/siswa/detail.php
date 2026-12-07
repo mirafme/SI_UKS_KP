@@ -109,29 +109,29 @@ $peristiwaBaris = static function (array $r): array {
 
     <div class="grid gap-space-xl lg:grid-cols-3">
         <!-- Profil -->
-        <div class="flex flex-col gap-space-lg rounded-2xl border border-border bg-card p-space-xl shadow-card">
-            <h2 class="text-headline-sm text-foreground">Profil</h2>
+        <div class="flex flex-col gap-space-lg">
+            <h2 class="border-b border-border pb-space-sm text-headline-sm text-foreground">Profil</h2>
 
-            <dl class="flex flex-col gap-space-md text-body-md">
-                <div class="flex flex-col">
-                    <dt class="text-label-sm uppercase tracking-wide text-muted-foreground">NISN</dt>
+            <dl class="flex flex-col divide-y divide-border text-body-md">
+                <div class="flex items-baseline justify-between gap-space-md py-space-sm first:pt-0">
+                    <dt class="text-label-md text-muted-foreground">NISN</dt>
                     <dd class="font-mono text-code-md text-foreground"><?= $siswa['nisn'] !== null && $siswa['nisn'] !== '' ? e((string) $siswa['nisn']) : '-' ?></dd>
                 </div>
-                <div class="flex flex-col">
-                    <dt class="text-label-sm uppercase tracking-wide text-muted-foreground">Kelas</dt>
+                <div class="flex items-baseline justify-between gap-space-md py-space-sm">
+                    <dt class="text-label-md text-muted-foreground">Kelas</dt>
                     <dd class="text-foreground"><?= e((string) $siswa['kelas']) ?></dd>
                 </div>
-                <div class="flex flex-col">
-                    <dt class="text-label-sm uppercase tracking-wide text-muted-foreground">Status</dt>
+                <div class="flex items-baseline justify-between gap-space-md py-space-sm">
+                    <dt class="text-label-md text-muted-foreground">Status</dt>
                     <dd class="text-foreground"><?= e(Siswa::statusLabel((string) $siswa['status'])) ?></dd>
                 </div>
-                <div class="flex flex-col">
-                    <dt class="text-label-sm uppercase tracking-wide text-muted-foreground">Layanan terakhir</dt>
-                    <dd class="text-foreground"><?= $siswa['terakhir'] ? e(format_tanggal_id((string) $siswa['terakhir'], 'panjang')) : '-' ?></dd>
+                <div class="flex items-baseline justify-between gap-space-md py-space-sm">
+                    <dt class="text-label-md text-muted-foreground">Layanan terakhir</dt>
+                    <dd class="text-right text-foreground"><?= $siswa['terakhir'] ? e(format_tanggal_id((string) $siswa['terakhir'], 'panjang')) : '-' ?></dd>
                 </div>
-                <div class="flex flex-col">
-                    <dt class="text-label-sm uppercase tracking-wide text-muted-foreground">Ditambahkan</dt>
-                    <dd class="text-muted-foreground"><?= e(format_tanggal_id(date('Y-m-d', (int) strtotime((string) $siswa['created_at'])), 'panjang')) ?></dd>
+                <div class="flex items-baseline justify-between gap-space-md py-space-sm">
+                    <dt class="text-label-md text-muted-foreground">Ditambahkan</dt>
+                    <dd class="text-right text-muted-foreground"><?= e(format_tanggal_id(date('Y-m-d', (int) strtotime((string) $siswa['created_at'])), 'panjang')) ?></dd>
                 </div>
             </dl>
 
@@ -187,7 +187,7 @@ $peristiwaBaris = static function (array $r): array {
 
         <!-- Riwayat -->
         <div class="flex flex-col gap-space-lg lg:col-span-2">
-            <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+            <div class="overflow-hidden rounded-2xl border border-border bg-card">
                 <div class="flex flex-col gap-space-xs border-b border-border px-space-xl py-space-lg sm:flex-row sm:items-center sm:justify-between">
                     <h2 class="text-headline-sm text-foreground">Riwayat layanan</h2>
                     <p class="text-label-sm text-muted-foreground">
@@ -378,7 +378,7 @@ $peristiwaBaris = static function (array $r): array {
             </div>
 
             <?php if ($boleh_koreksi && (int) $siswa['terverifikasi'] !== 1): ?>
-                <div id="rekonsiliasi" class="scroll-mt-24 rounded-2xl border border-border bg-card p-space-xl shadow-card">
+                <div id="rekonsiliasi" class="scroll-mt-24 rounded-2xl border border-border bg-card p-space-xl">
                     <h2 class="text-headline-sm text-foreground">Rekonsiliasi data siswa</h2>
                     <p class="mt-space-2xs text-body-md text-muted-foreground">
                         Isi NISN dari daftar resmi (bila ada), lalu tandai terverifikasi. Biarkan kosong bila NISN belum diketahui.

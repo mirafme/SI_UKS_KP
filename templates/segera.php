@@ -11,7 +11,7 @@ $catatan = $catatan ?? 'Modul ini belum tersedia.';
         <p class="mt-space-2xs text-body-md text-muted-foreground">Modul ini sedang dikembangkan.</p>
     </div>
 
-    <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center shadow-card">
+    <div class="flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-space-3xl py-20 text-center">
         <div class="mb-space-lg flex size-16 items-center justify-center rounded-full bg-muted text-primary">
             <?= icon('settings', 'size-8') ?>
         </div>
