@@ -107,7 +107,7 @@ $obatWajib = $tindakanObatTerpilih && !$obatTerpilih;
                     <p class="text-headline-sm text-foreground"><?= e((string) $siswa['nama']) ?></p>
                     <p class="text-body-sm text-muted-foreground">
                         Kelas <?= e((string) $siswa['kelas']) ?>
-                        &middot;
+                        -
                         <?= $siswa['nisn'] !== null && $siswa['nisn'] !== ''
                             ? 'NISN <span class="font-mono text-code-sm">' . e((string) $siswa['nisn']) . '</span>'
                             : 'NISN belum ada' ?>

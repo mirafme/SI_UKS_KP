@@ -278,5 +278,9 @@ $notice = take_flash();
     </script>
 
     <?= $scripts ?? '' ?>
+
+    <script src="<?= e(asset('js/vendor/motion.min.js') . '?v=' . config('app_version')) ?>" defer></script>
+    <script src="<?= e(asset('js/vendor/lenis.min.js') . '?v=' . config('app_version')) ?>" defer></script>
+    <script src="<?= e(asset('js/gerak.js') . '?v=' . config('app_version')) ?>" defer></script>
 </body>
 </html>

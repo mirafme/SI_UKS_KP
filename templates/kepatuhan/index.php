@@ -27,7 +27,7 @@ foreach ($daftar as $baris) {
         <div>
             <h1 class="text-headline-lg tracking-tight text-foreground">Kepatuhan Presensi</h1>
             <p class="mt-space-2xs text-body-md text-muted-foreground">
-                <?= e(format_tanggal_id($tanggal)) ?> &middot; khusus Kepala UKS.
+                <?= e(format_tanggal_id($tanggal)) ?> - khusus Kepala UKS.
             </p>
         </div>
         <form method="get" action="<?= e(base_url('kepatuhan')) ?>" class="flex items-end gap-space-sm">

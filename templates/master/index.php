@@ -74,7 +74,7 @@ $gayaTombolKecil = 'inline-flex h-8 items-center gap-1.5 rounded-[10px] border b
             <h1 class="text-headline-lg text-balance tracking-tight text-foreground">Master Data</h1>
             <p class="mt-space-2xs max-w-2xl text-body-md text-pretty text-muted-foreground">
                 Obat, tindakan, kategori keluhan, dan gejala dipakai berulang saat mencatat layanan.
-                Data lama tidak dihapus &mdash; entri yang tidak dipakai lagi cukup dinonaktifkan.
+                Data lama tidak dihapus. Entri yang tidak dipakai lagi cukup dinonaktifkan.
             </p>
         </div>
     </div>

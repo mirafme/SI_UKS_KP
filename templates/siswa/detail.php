@@ -78,9 +78,9 @@ $peristiwaBaris = static function (array $r): array {
 
             <p class="mt-space-2xs text-body-md text-muted-foreground">
                 Kelas <?= e((string) $siswa['kelas']) ?>
-                &middot;
+                -
                 <?= $siswa['nisn'] !== null && $siswa['nisn'] !== '' ? 'NISN <span class="font-mono text-code-sm">' . e((string) $siswa['nisn']) . '</span>' : 'NISN belum ada' ?>
-                &middot;
+                -
                 <?= (int) $siswa['jumlah_layanan'] ?> layanan tercatat
             </p>
         </div>
@@ -360,9 +360,9 @@ $peristiwaBaris = static function (array $r): array {
                                                     <?php foreach ($daftarPeristiwa as $p): ?>
                                                         <li class="text-label-sm text-muted-foreground">
                                                             <span class="font-medium text-foreground"><?= e(peristiwa_label((string) $p['jenis'])) ?></span>
-                                                            <span>&middot; <?= e(format_tanggal_id(date('Y-m-d', (int) strtotime((string) $p['terjadi_pada'])), 'short')) ?> <?= e(format_jam((string) $p['terjadi_pada'])) ?></span>
+                                                            <span>- <?= e(format_tanggal_id(date('Y-m-d', (int) strtotime((string) $p['terjadi_pada'])), 'short')) ?> <?= e(format_jam((string) $p['terjadi_pada'])) ?></span>
                                                             <div>
-                                                                <?= e((string) $p['oleh']) ?><?= trim((string) ($p['keterangan'] ?? '')) !== '' ? ' &mdash; ' . e((string) $p['keterangan']) : '' ?>
+                                                                <?= e((string) $p['oleh']) ?><?= trim((string) ($p['keterangan'] ?? '')) !== '' ? ' - ' . e((string) $p['keterangan']) : '' ?>
                                                             </div>
                                                         </li>
                                                     <?php endforeach; ?>

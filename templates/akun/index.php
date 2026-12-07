@@ -97,7 +97,7 @@ $fieldSandi = static function (string $id, string $name, string $label, string $
             <h1 class="text-headline-lg text-balance tracking-tight text-foreground"><?= e($judulHalaman) ?></h1>
             <p class="mt-space-2xs max-w-2xl text-body-md text-pretty text-muted-foreground">
                 <?php if ($kepala): ?>
-                    Kelola akun Kepala UKS dan Petugas UKS. Akun tidak pernah dihapus &mdash; yang tidak dipakai lagi cukup dinonaktifkan.
+                    Kelola akun Kepala UKS dan Petugas UKS. Akun tidak pernah dihapus. Yang tidak dipakai lagi cukup dinonaktifkan.
                 <?php else: ?>
                     Ubah nama, nama pengguna, dan kata sandi akun Anda sendiri. Hubungi Kepala UKS bila akun perlu diaktifkan kembali atau sandi perlu direset.
                 <?php endif; ?>

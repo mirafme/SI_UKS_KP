@@ -109,9 +109,9 @@ $tautan = static function (array $tambahan = []) use ($filter): string {
                                         </div>
                                         <p class="mt-space-2xs text-label-md text-muted-foreground">
                                             Kelas <?= e((string) $s['kelas']) ?>
-                                            &middot;
+                                            -
                                             <?= $s['nisn'] !== null && $s['nisn'] !== '' ? 'NISN <span class="font-mono text-code-sm">' . e((string) $s['nisn']) . '</span>' : 'NISN belum ada' ?>
-                                            &middot;
+                                            -
                                             <?= (int) $s['jumlah_layanan'] ?> layanan
                                         </p>
                                     </div>
@@ -126,7 +126,7 @@ $tautan = static function (array $tambahan = []) use ($filter): string {
 
                     <?php if ((int) $hasil['total_halaman'] > 1): ?>
                         <div class="flex items-center justify-between gap-space-md border-t border-border px-space-xl py-space-md text-label-md text-muted-foreground">
-                            <span>Halaman <?= (int) $hasil['halaman'] ?> dari <?= (int) $hasil['total_halaman'] ?> &middot; <?= (int) $hasil['total'] ?> siswa</span>
+                            <span>Halaman <?= (int) $hasil['halaman'] ?> dari <?= (int) $hasil['total_halaman'] ?> - <?= (int) $hasil['total'] ?> siswa</span>
                             <div class="flex items-center gap-space-xs">
                                 <?php if ((int) $hasil['halaman'] > 1): ?>
                                     <a href="<?= e($tautan(['halaman' => (int) $hasil['halaman'] - 1])) ?>"

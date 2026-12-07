@@ -147,9 +147,122 @@ $title = $title ?? (string) config('app_name');
         * {
             border-color: var(--color-border);
         }
+    }
+</style>
 
-        html {
-            scroll-padding-top: 5rem;
+<style>
+    /*
+     * Lapisan gerak SI UKS.
+     *
+     * Hanya transform dan opacity. Entrance di atas lipatan memakai animasi
+     * CSS, jadi konten tetap terlihat walau JavaScript gagal dimuat.
+     * Semua gerak berhenti saat pengguna memilih gerak minimal.
+     */
+    @keyframes uks-masuk {
+        from {
+            opacity: 0;
+            transform: translate3d(0, 6px, 0);
+        }
+        to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+    }
+
+    @keyframes uks-kata {
+        from {
+            opacity: 0;
+            transform: translate3d(0, 8px, 0);
+        }
+        to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+    }
+
+    /*
+     * Beri ruang untuk topbar 64px dan navigasi bagian yang sticky.
+     * Lenis membaca nilai ini juga, jadi anchor tetap sejajar di mode
+     * smooth scroll maupun scroll native.
+     */
+    #konten-utama section[id] {
+        scroll-margin-top: 8rem;
+    }
+
+    /* Penyesuaian minimal saat Lenis aktif. */
+    html.lenis,
+    html.lenis body {
+        height: auto;
+    }
+
+    .lenis.lenis-smooth {
+        scroll-behavior: auto !important;
+    }
+
+    .lenis.lenis-smooth [data-lenis-prevent] {
+        overscroll-behavior: contain;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        /* Header dan blok pertama tiap halaman tampil saat muat. */
+        #konten-utama > div > div > :nth-child(-n + 2) {
+            animation: uks-masuk 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        }
+
+        #konten-utama > div > div > :nth-child(2) {
+            animation-delay: 45ms;
+        }
+
+        /* Judul login dan sapaan dashboard muncul per kata. */
+        .gerak-kata {
+            display: inline-block;
+            animation: uks-kata 400ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+            animation-delay: calc(var(--gerak-i, 0) * 40ms + 80ms);
+        }
+
+        .gerak-masuk {
+            animation: uks-masuk 400ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        }
+    }
+
+    /*
+     * Umpan balik hover dan tekan. Hanya untuk pointer presisi supaya layar
+     * sentuh tidak tertinggal dalam keadaan hover.
+     */
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        body [data-gerak-angkat] {
+            transition-property: transform, border-color, background-color, color, box-shadow;
+            transition-duration: 180ms;
+            transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        body [data-gerak-angkat]:hover {
+            transform: translate3d(0, -1px, 0);
+        }
+
+        body [data-gerak-angkat]:active {
+            transform: translate3d(0, 0, 0) scale(0.995);
+        }
+    }
+
+    /* Penanda bagian aktif di navigasi analitik. */
+    nav[aria-label="Bagian analitik"] a[aria-current="location"] {
+        background-color: var(--color-muted);
+        color: var(--color-foreground);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        #konten-utama > div > div > :nth-child(-n + 2),
+        .gerak-kata,
+        .gerak-masuk {
+            animation: none;
+        }
+
+        body [data-gerak-angkat],
+        body [data-gerak-angkat]:hover,
+        body [data-gerak-angkat]:active {
+            transition: none;
+            transform: none;
         }
     }
 </style>

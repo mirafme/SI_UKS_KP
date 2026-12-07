@@ -9,13 +9,18 @@ $notice = $notice ?? take_flash();
 <main class="grid min-h-svh md:grid-cols-2">
     <aside class="flex flex-col items-center justify-between bg-primary px-8 py-10 text-center text-primary-foreground md:px-12 md:py-14" aria-label="Sistem Informasi UKS">
         <div class="flex flex-1 flex-col items-center justify-center">
-            <h1 class="text-2xl font-bold md:text-3xl">Sistem Informasi UKS</h1>
+            <h1 class="text-2xl font-bold md:text-3xl">
+                <?php foreach (['Sistem', 'Informasi', 'UKS'] as $i => $kata): ?>
+                    <span class="gerak-kata" style="--gerak-i: <?= (int) $i ?>"><?= e($kata) ?></span><?= $i < 2 ? ' ' : '' ?>
+                <?php endforeach; ?>
+            </h1>
             <p class="mt-3 max-w-sm text-sm leading-6 text-sage">Pencatatan, pencarian, dan penelusuran riwayat layanan siswa.</p>
             <img
                 src="<?= e(asset('img/uks-login.jpg')) ?>"
                 alt="Kotak pertolongan pertama, obat, dan plester UKS"
                 width="1024" height="1024"
-                class="mt-10 aspect-square w-48 rounded-2xl object-cover sm:w-56 md:w-64"
+                class="gerak-masuk mt-10 aspect-square w-48 rounded-2xl object-cover sm:w-56 md:w-64"
+                style="animation-delay: 180ms"
             >
         </div>
         <footer class="mt-10 space-y-1">
@@ -26,7 +31,7 @@ $notice = $notice ?? take_flash();
     </aside>
 
     <section class="flex flex-col items-center justify-center bg-card px-6 py-12 sm:px-12" aria-labelledby="login-heading">
-        <div class="w-full max-w-sm">
+        <div class="gerak-masuk w-full max-w-sm" style="animation-delay: 120ms">
             <h2 id="login-heading" class="text-2xl font-bold text-foreground">Selamat datang kembali</h2>
             <p class="mt-2 text-sm leading-6 text-muted-foreground">Masuk ke akun <?= e((string) config('app_name')) ?> Anda.</p>
 

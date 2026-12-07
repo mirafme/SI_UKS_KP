@@ -86,8 +86,14 @@ if (Auth::isKepala()) {
     <div class="flex flex-col justify-between gap-space-lg md:flex-row md:items-center">
         <div class="flex flex-col">
             <h1 class="text-headline-lg tracking-tight text-foreground">Dashboard</h1>
+            <?php
+            $sapaan = 'Selamat datang, ' . ($user['nama'] ?? 'Pengguna') . ' - ' . Auth::roleLabel() . ' ' . (string) config('school_name');
+            $kataSapaan = preg_split('/\s+/', trim($sapaan)) ?: [];
+            ?>
             <p class="mt-space-2xs text-body-md text-muted-foreground">
-                Selamat datang, <?= e($user['nama'] ?? 'Pengguna') ?> - <?= e(Auth::roleLabel()) ?> <?= e((string) config('school_name')) ?>
+                <?php foreach ($kataSapaan as $i => $kata): ?>
+                    <span class="gerak-kata" style="--gerak-i: <?= (int) $i ?>"><?= e($kata) ?></span><?= $i < count($kataSapaan) - 1 ? ' ' : '' ?>
+                <?php endforeach; ?>
             </p>
         </div>
         <div class="flex flex-col gap-space-sm sm:flex-row sm:items-center">
@@ -123,9 +129,9 @@ if (Auth::isKepala()) {
         <section class="rounded-2xl border border-border bg-card p-space-xl" aria-labelledby="judul-hari-ini">
             <div class="flex flex-col gap-space-lg md:flex-row md:items-center md:justify-between">
                 <div>
-                    <h2 id="judul-hari-ini" class="text-headline-sm text-foreground">Hari Ini &mdash; <?= e(format_tanggal_id((string) $hari_ini['tanggal'])) ?></h2>
+                    <h2 id="judul-hari-ini" class="text-headline-sm text-foreground">Hari Ini - <?= e(format_tanggal_id((string) $hari_ini['tanggal'])) ?></h2>
                     <p class="mt-space-2xs text-body-sm text-muted-foreground">
-                        Presensi Kerja UKS &middot; Kepala UKS dikecualikan dari presensi.
+                        Presensi Kerja UKS - Kepala UKS dikecualikan dari presensi.
                     </p>
                     <div class="mt-space-md flex flex-wrap gap-space-sm">
                         <span class="rounded-full bg-muted px-space-md py-space-2xs text-label-sm text-foreground">
@@ -192,7 +198,7 @@ if (Auth::isKepala()) {
                 <h2 id="judul-kasus-terbuka" class="text-headline-sm text-foreground">Kasus belum ditutup</h2>
                 <p class="mt-0.5 text-label-sm text-muted-foreground">
                     <?= count($kasusTerbuka) ?> kasus pada <?= (int) $windowDays ?> hari terakhir
-                    <span aria-hidden="true">&middot;</span>
+                    <span aria-hidden="true">-</span>
                     diurutkan dari yang terlama
                 </p>
             </div>
@@ -337,7 +343,7 @@ if (Auth::isKepala()) {
                     <h2 class="text-headline-sm text-foreground">Keluhan Terbanyak</h2>
                     <p class="mt-0.5 text-label-sm text-muted-foreground">
                         <?= e($keluhan['label']) ?>
-                        <span aria-hidden="true">&middot;</span>
+                        <span aria-hidden="true">-</span>
                         dari <?= (int) $keluhan['total'] ?> kunjungan terkategori
                     </p>
                 </div>
@@ -359,7 +365,7 @@ if (Auth::isKepala()) {
                                     <span class="truncate text-label-lg text-foreground"><?= e((string) $k['kategori']) ?></span>
                                     <span class="shrink-0 text-label-md text-muted-foreground">
                                         <span class="font-mono text-code-sm text-foreground"><?= (int) $k['total'] ?></span>
-                                        <span aria-hidden="true">&middot;</span>
+                                        <span aria-hidden="true">-</span>
                                         <?= $persen ?>%
                                     </span>
                                 </div>
@@ -396,9 +402,9 @@ if (Auth::isKepala()) {
                 <p class="text-label-sm text-muted-foreground">
                     Suhu:
                     <span class="font-semibold text-foreground">&lt; 37,5</span>
-                    <span aria-hidden="true">&middot;</span>
+                    <span aria-hidden="true" class="text-border">|</span>
                     <span class="font-semibold text-kamar-fg">37,5 - 37,9</span>
-                    <span aria-hidden="true">&middot;</span>
+                    <span aria-hidden="true" class="text-border">|</span>
                     <span class="font-semibold text-rujuk-fg">&ge; 38,0</span>
                 </p>
             </div>

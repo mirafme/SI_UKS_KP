@@ -118,9 +118,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
             <p class="mt-space-sm flex flex-wrap items-center gap-space-xs text-label-sm text-muted-foreground">
                 <?= icon('calendar', 'size-3.5') ?>
                 <span class="font-semibold text-foreground"><?= e((string) $periode['label']) ?></span>
-                <span aria-hidden="true">&middot;</span>
                 <span><?= e(format_tanggal_id((string) $periode['awal'], 'short')) ?> - <?= e(format_tanggal_id((string) $periode['akhir'], 'short')) ?></span>
-                <span aria-hidden="true">&middot;</span>
                 <span><?= (int) $periode['hari'] ?> hari kalender</span>
                 <?php if ($periode['berjalan']): ?>
                     <span class="inline-flex items-center gap-1 rounded-full border border-belum-line bg-belum-bg px-space-sm py-0.5 text-label-sm font-semibold text-belum-fg">
@@ -224,7 +222,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                 Pembanding: <span class="text-foreground"><?= e((string) ($pembanding['label'] ?? '')) ?></span>
                 (<?= e(format_tanggal_id((string) $pembanding['awal'], 'short')) ?> -
                 <?= e(format_tanggal_id((string) $pembanding['akhir'], 'short')) ?>)<?php if (($pembanding['lengkap'] ?? false) !== true): ?>
-                    <span class="text-kamar-fg">&middot; belum lengkap</span><?php endif; ?>.
+                    <span class="text-kamar-fg">- belum lengkap</span><?php endif; ?>.
             <?php else: ?>
                 Tanpa periode pembanding.
             <?php endif; ?>
@@ -431,7 +429,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                     <div>
                         <h2 id="judul-tren" class="text-headline-sm text-foreground">Arah kunjungan</h2>
                         <p class="mt-0.5 text-label-sm text-muted-foreground">
-                            <?= e($labelMode) ?> &middot; <?= e($fmt((int) $tren['total'])) ?> kunjungan
+                            <?= e($labelMode) ?>, <?= e($fmt((int) $tren['total'])) ?> kunjungan
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-space-md">
@@ -458,10 +456,10 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                             Puncak: <?= e($fmt((int) $tren['puncak']['value'])) ?> kunjungan pada <?= e((string) $tren['puncak']['label']) ?>
                         <?php else: ?>
                             Belum ada kunjungan pada periode ini
-                        <?php endif; ?>
+                        <?php endif; ?>.
                         <?php if ((int) ($tren['sebagian'] ?? 0) > 0): ?>
                             <span class="block sm:inline">
-                                &middot; <?= (int) $tren['sebagian'] ?> butir belum penuh tidak ikut rata-rata.
+                                <?= (int) $tren['sebagian'] ?> butir belum penuh tidak ikut rata-rata.
                             </span>
                         <?php endif; ?>
                     </span>
@@ -496,7 +494,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                                 </span>
                                 <span class="shrink-0 text-label-sm text-muted-foreground">
                                     <span class="font-mono text-code-sm text-foreground"><?= e($fmt((float) $hari['rata'], 1)) ?></span>/hari
-                                    <span aria-hidden="true">&middot;</span>
+                                    <span aria-hidden="true">-</span>
                                     total <?= e($fmt((int) $hari['total'])) ?>
                                 </span>
                             </div>
@@ -569,9 +567,9 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                                         </span>
                                         <span class="shrink-0 text-label-sm text-muted-foreground">
                                             <span class="font-mono text-code-sm text-foreground"><?= e($fmt((int) $satu['total'])) ?></span>
-                                            <span aria-hidden="true">&middot;</span>
+                                            <span aria-hidden="true">-</span>
                                             <?= e($pct((float) $satu['persen'], 0)) ?>
-                                            <span aria-hidden="true">&middot;</span>
+                                            <span aria-hidden="true">-</span>
                                             kum. <?= e($pct((float) $satu['kumulatif'], 0)) ?>
                                         </span>
                                     </div>
@@ -788,7 +786,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                                 <span class="text-label-lg text-foreground"><?= e($satu['label']) ?></span>
                                 <span class="text-label-sm text-muted-foreground">
                                     <span class="font-mono text-code-sm text-foreground"><?= e($fmt((int) $satu['jumlah'])) ?></span>
-                                    <span aria-hidden="true">&middot;</span>
+                                    <span aria-hidden="true">-</span>
                                     <?= e($pct((float) $satu['persen'], 0)) ?>
                                 </span>
                             </div>
@@ -798,7 +796,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                         </div>
                     <?php endforeach; ?>
                     <p class="text-label-sm text-muted-foreground">
-                        Persentase dibulatkan ke bilangan bulat, jadi totalnya bisa 99–101%.
+                        Persentase dibulatkan ke bilangan bulat, jadi totalnya bisa 99-101%.
                     </p>
                 </div>
 
@@ -893,7 +891,7 @@ $resetUrl  = base_url('dashboard/analitik?' . http_build_query([
                                                 <span class="truncate text-label-md text-foreground"><?= e((string) $satu['nama']) ?></span>
                                                 <span class="shrink-0 text-label-sm text-muted-foreground">
                                                     <span class="font-mono text-code-sm text-foreground"><?= e($fmt((int) $satu['jumlah'])) ?></span>
-                                                    <span aria-hidden="true">&middot;</span>
+                                                    <span aria-hidden="true">-</span>
                                                     <?= e($pct((float) $satu['persen'], 0)) ?>
                                                 </span>
                                             </div>

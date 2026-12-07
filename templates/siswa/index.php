@@ -179,7 +179,7 @@ $gayaTautanScope = 'inline-flex h-9 whitespace-nowrap items-center rounded-[8px]
 
                 <p class="mt-space-xs text-label-md text-muted-foreground">
                     <?= $persen ?>% selesai
-                    &middot;
+                    -
                     <?= $belumSiswa ?> siswa masih menunggu rekonsiliasi
                 </p>
             </div>

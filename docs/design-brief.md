@@ -23,7 +23,7 @@
 | Dial | Nilai | Alasan |
 |---|---|---|
 | `DESIGN_VARIANCE` | **3** | Alat kerja; konsistensi > eksperimen visual |
-| `MOTION_INTENSITY` | **2** | Pengguna non-teknis; animasi berlebihan mengganggu |
+| `MOTION_INTENSITY` | **3** | Pengguna non-teknis; gerak halus untuk hierarki dan feedback, tanpa scroll-jacking |
 | `VISUAL_DENSITY` | **5** | Banyak data (tabel riwayat, laporan) → perlu rapi & padat tapi terbaca |
 
 ---
@@ -94,13 +94,35 @@ Aturan praktis:
   pemisah tipis, bukan empat kartu kembar yang masing-masing punya bayangan.
 - Kartu dipakai untuk blok yang perlu ditegaskan atau memang interaktif (form,
   tabel, panel tindakan). Bagian informasi biasa cukup dipisah garis dan jarak.
-- Jangan memakai efek angkat (`hover:-translate-y`) pada kartu statis.
+- Jangan memakai efek angkat (`hover:-translate-y`) pada kartu statis. Angkat 1px
+  hanya untuk elemen interaktif (tombol, tautan berbentuk kartu).
 - Angka penting memakai JetBrains Mono agar mudah dibandingkan antarbaris.
 
 ### 2.5 Gerak (motion)
 
-Minim: transisi hover/press halus (~150ms), **tanpa** parallax/scroll-hijack.
-Feedback jelas saat simpan/berhasil/gagal (toast), karena pengguna non-teknis butuh konfirmasi.
+Alat bantu hierarki, bukan dekorasi. Batasnya:
+
+| Lapisan | Perilaku |
+|---|---|
+| Entrance di atas lipatan | Header dan blok pertama fade-up 6px, 320ms, CSS murni |
+| Reveal saat menggulir | Blok ketiga dan seterusnya fade-up 8px, 350ms, sekali, Motion `inView` |
+| Jaring gulir | Lompatan instan (anchor sentuh, Home/End) yang melewati blok langsung menampilkannya |
+| Judul | Login dan sapaan dashboard muncul per kata dari server, 40ms stagger |
+| Hover/press | Angkat 1px dan `scale(.995)`, 180ms, hanya pointer presisi |
+| Navigasi analitik | Scrollspy `aria-current="location"` pada nav sticky |
+| Smooth scroll | Lenis di desktop berpointer presisi; perangkat sentuh tetap native |
+
+**Dilarang:** parallax, pinning, horizontal scroll, marquee, count-up angka,
+animasi pada baris tabel atau field input, dan scroll listener untuk animasi.
+Scroll listener hanya dipakai sebagai jaring pengaman sekali pakai yang mati
+sendiri setelah semua blok tampil.
+
+**Guardrail:** hormati `prefers-reduced-motion: reduce` (semua gerak berhenti,
+Lenis tidak diinisialisasi). Tanpa JavaScript, konten tetap terlihat karena
+tidak ada opacity awal di CSS. Hanya `transform` dan `opacity` yang dianimasikan.
+
+Library: `motion@11.18.2` dan `lenis@1.3.30`, disimpan lokal di
+`public/assets/js/vendor/`. Controller: `public/assets/js/gerak.js`.
 
 ---
 

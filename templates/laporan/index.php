@@ -117,7 +117,7 @@ if ($mode === 'tahunan') {
                 <div class="min-w-0">
                     <h2 id="judul-laporan-harian" class="text-headline-sm text-foreground">Laporan Kerja Harian</h2>
                     <p class="mt-space-2xs text-body-sm text-muted-foreground">
-                        <?= e(format_tanggal_id($tanggal_laporan)) ?> &middot; ringkasan diambil otomatis dari layanan yang Anda catat.
+                        <?= e(format_tanggal_id($tanggal_laporan)) ?> - ringkasan diambil otomatis dari layanan yang Anda catat.
                     </p>
                     <div class="mt-space-lg flex flex-wrap items-center gap-x-space-lg gap-y-space-sm text-body-sm text-muted-foreground">
                         <span>Kunjungan <span class="ml-1 font-mono text-body-md text-foreground"><?= $jumlah ?></span></span>
@@ -451,9 +451,9 @@ if ($mode === 'tahunan') {
                 <p class="text-label-sm text-muted-foreground">
                     Suhu:
                     <span class="font-semibold text-foreground">&lt; 37,5</span>
-                    <span aria-hidden="true">&middot;</span>
+                    <span aria-hidden="true" class="text-border">|</span>
                     <span class="font-semibold text-kamar-fg">37,5 - 37,9</span>
-                    <span aria-hidden="true">&middot;</span>
+                    <span aria-hidden="true" class="text-border">|</span>
                     <span class="font-semibold text-rujuk-fg">&ge; 38,0</span>
                 </p>
             </div>

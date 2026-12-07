@@ -42,7 +42,7 @@ $peranPengguna = Auth::roleLabel($user['role'] ?? null);
             </button>
         </div>
 
-        <nav class="flex flex-col gap-space-lg overflow-y-auto px-space-sm py-space-lg" aria-label="Menu utama">
+        <nav class="flex flex-col gap-space-lg overflow-y-auto px-space-sm py-space-lg" aria-label="Menu utama" data-lenis-prevent>
             <?php foreach (nav_groups() as $grup): ?>
                 <div class="flex flex-col gap-space-2xs">
                     <p class="sidebar-group-label px-space-md pb-space-2xs text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
