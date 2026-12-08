@@ -1,0 +1,16 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 8
+skinparam ranksep 14
+
+start
+:Studi literatur dan\nobservasi awal;
+:Analisis kebutuhan\nfungsional dan nonfungsional;
+:Perancangan sistem:\nDFD, ERD, use case, activity,\nsequence, class, dan antarmuka;
+repeat
+  :Implementasi\n(PHP dan MySQL);
+  :Pengujian\n(black box dan UAT);
+repeat while (Hasil pengujian\nbelum sesuai?) is (ya)
+:Evaluasi dan\npenyusunan laporan;
+stop
+@enduml

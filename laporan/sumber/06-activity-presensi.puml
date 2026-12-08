@@ -1,0 +1,34 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 8
+skinparam ranksep 12
+
+|Petugas UKS|
+start
+:Buka menu Presensi;
+|Sistem|
+:Hitung status hari\n(datang, laporan, pulang);
+if (Ditandai tidak bertugas?) then (ya)
+  :Tampilkan keterangan\ntidak bertugas;
+  stop
+else (tidak)
+endif
+if (Sudah catat datang?) then (tidak)
+  |Petugas UKS|
+  :Klik Catat Datang;
+  |Sistem|
+  :Simpan jam_datang\ndan hitung terlambat;
+  stop
+else (ya)
+endif
+if (Laporan sudah disubmit\natau kunci darurat aktif?) then (tidak)
+  :Tampilkan pesan\n"submit laporan harian dulu";
+  stop
+else (ya)
+endif
+|Petugas UKS|
+:Klik Catat Pulang;
+|Sistem|
+:Validasi, simpan jam_pulang,\ndan hitung pulang awal;
+stop
+@enduml

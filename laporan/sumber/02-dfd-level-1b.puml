@@ -1,0 +1,43 @@
+﻿@startuml
+!include tema-akademik.puml
+skinparam nodesep 10
+skinparam ranksep 16
+left to right direction
+
+rectangle "Petugas UKS" as E1
+rectangle "Kepala UKS" as E2
+
+usecase "5.0\nDashboard\ndan Analitik" as P5
+usecase "6.0\nLaporan\ndan Ekspor" as P6
+
+database "D2 siswa" as D2
+database "D3 layanan" as D3
+database "D4 layanan_obat" as D4
+database "D5 layanan_tindakan" as D5
+
+E1 --> P5 : filter periode
+E2 --> P5 : filter periode
+D2 --> P5 : dimensi siswa
+D3 --> P5 : fakta kunjungan
+D4 --> P5 : pemakaian obat
+D5 --> P5 : pemakaian tindakan
+P5 --> E1 : KPI dan grafik
+P5 --> E2 : KPI dan grafik
+
+E1 --> P6 : parameter periode
+E2 --> P6 : permintaan unduh
+D2 --> P6 : identitas siswa
+D3 --> P6 : layanan sah dan void
+D4 --> P6 : rincian obat
+D5 --> P6 : rincian tindakan
+P6 --> E1 : pratinjau laporan
+P6 --> E2 : rekap, Excel, CSV
+
+note bottom
+  Nama obat, tindakan, dan kategori diambil dari
+  D6, D7, dan D8 pada Gambar 4.2a.
+end note
+
+P5 -[hidden]right- P6
+@enduml
+

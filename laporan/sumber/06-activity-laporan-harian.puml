@@ -1,0 +1,28 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 8
+skinparam ranksep 12
+
+|Petugas UKS|
+start
+:Buka menu Laporan (harian);
+|Sistem|
+:Tampilkan ringkasan layanan\nhari ini dan status laporan;
+|Petugas UKS|
+:Isi catatan (opsional);
+if (Ada layanan hari ini?) then (tidak)
+  :Centang konfirmasi nihil;
+else (ya)
+endif
+:Klik Submit laporan;
+|Sistem|
+:Buka transaksi, kunci baris,\ndan hitung ulang jumlah;
+if (Laporan sudah submitted?) then (ya)
+  :Tolak: laporan sudah disubmit;
+  stop
+else (tidak)
+endif
+:Simpan status submitted\ndan catat peristiwa;
+:Flash sukses dan redirect;
+stop
+@enduml

@@ -1,0 +1,23 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 8
+skinparam ranksep 14
+
+|Petugas UKS|
+start
+:Buka menu Catat Layanan;
+:Cari dan pilih siswa;
+|Sistem|
+if (Siswa ditemukan?) then (tidak)
+  |Petugas UKS|
+  :Isi tambah cepat\n(nama dan kelas);
+  |Sistem|
+  :Simpan siswa dengan\nterverifikasi = 0;
+else (ya)
+endif
+|Petugas UKS|
+:Isi form layanan:\ntanggal, suhu, kategori,\nstatus, tindakan, obat;
+:Klik Simpan;
+:Lanjut ke bagian 2;
+stop
+@enduml

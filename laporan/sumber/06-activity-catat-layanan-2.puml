@@ -1,0 +1,28 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 8
+skinparam ranksep 12
+
+|Sistem|
+start
+:Dari bagian 1;
+:Periksa token CSRF dan\nvalidasi server;
+if (Token dan data valid?) then (tidak)
+  :Tampilkan galat dan\nmuat ulang form;
+  stop
+else (ya)
+endif
+|Basis Data|
+:Simpan dalam satu transaksi:\nlayanan + relasi obat/tindakan;
+|Sistem|
+if (Commit berhasil?) then (tidak)
+  |Basis Data|
+  :Rollback transaksi;
+  |Sistem|
+  :Tampilkan galat;
+  stop
+else (ya)
+  :Flash sukses dan redirect\nke detail siswa;
+  stop
+endif
+@enduml

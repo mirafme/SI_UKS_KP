@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratinjau Aset Diagram — Laporan KP SI UKS</title>
+<style>
+  :root { --line:#d8d8d8; --muted:#6b7280; --ink:#111827; --soft:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#eef0f3; color:var(--ink); font:14px/1.5 Arial, Helvetica, sans-serif; }
+  header.top { background:#fff; border-bottom:1px solid var(--line); padding:28px 36px 22px; }
+  header.top h1 { margin:0 0 4px; font-size:24px; letter-spacing:-.3px; }
+  header.top p { margin:0; color:var(--muted); max-width:900px; }
+  .meta { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+  .chip { border:1px solid var(--line); background:var(--soft); padding:4px 9px; font-size:11.5px; color:#374151; }
+  nav.daftar { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.96); border-bottom:1px solid var(--line); padding:10px 36px; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; }
+  nav.daftar a { color:#1f2937; text-decoration:none; border-bottom:1px solid transparent; }
+  nav.daftar a:hover { border-color:#6b7280; }
+  main { padding:28px 36px 60px; max-width:1560px; margin:0 auto; }
+  section { margin-bottom:42px; }
+  section > h2 { font-size:17px; margin:0 0 3px; padding-bottom:9px; border-bottom:1px solid var(--line); }
+  section > p.ket { margin:0 0 16px; color:var(--muted); font-size:12.5px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+  .kartu { background:#fff; border:1px solid var(--line); display:flex; flex-direction:column; }
+  .kartu a.gambar { display:flex; align-items:center; justify-content:center; height:250px; padding:10px; background:
+     repeating-conic-gradient(#fafafa 0% 25%, #ffffff 0% 50%) 50% / 16px 16px; border-bottom:1px solid #ececec; }
+  .kartu.tangkapan a.gambar { height:300px; }
+  .kartu img { max-width:100%; max-height:100%; object-fit:contain; }
+  .kartu .teks { padding:9px 11px 10px; }
+  .kartu .no { font-size:10px; letter-spacing:.8px; text-transform:uppercase; color:#9ca3af; }
+  .kartu .judul { font-size:12.5px; font-weight:bold; margin-top:2px; }
+  .kartu .berkas { font-size:10.5px; color:var(--muted); margin-top:3px; word-break:break-all; }
+  .catatan { background:#fff; border:1px solid var(--line); padding:14px 18px; font-size:12.5px; color:#374151; }
+  .catatan b { color:#111827; }
+  @media (max-width:700px) { header.top, nav.daftar, main { padding-left:16px; padding-right:16px; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Pratinjau Aset Diagram — Laporan KP SI UKS</h1>
+  <p>Lembar kontak seluruh gambar yang dihasilkan untuk laporan Kerja Praktek kelompok 55. Klik gambar untuk membuka berkas ukuran penuh.</p>
+  <div class="meta">
+    <span class="chip">22 diagram PlantUML</span>
+    <span class="chip">6 rancangan antarmuka</span>
+    <span class="chip">10 tangkapan layar</span>
+    <span class="chip">Total 38 gambar</span>
+    <span class="chip">Latar putih &middot; garis hitam &middot; abu-abu muda</span>
+  </div>
+</header>
+
+<nav class="daftar">
+  <a href="#bab3">BAB III — Tahapan, DFD, ERD, State, Arsitektur</a>
+  <a href="#usecase">Use Case</a>
+  <a href="#activity">Activity</a>
+  <a href="#sequence">Sequence</a>
+  <a href="#class">Class</a>
+  <a href="#wireframe">Rancangan Antarmuka</a>
+  <a href="#layar">Tampilan Layar</a>
+</nav>
+
+<main>
+
+<section id="bab3">
+  <h2>BAB III — Pemodelan Sistem</h2>
+  <p class="ket">Alur proses, basis data, perubahan status, dan arsitektur logis. Nomor mengikuti <code>DAFTAR-GAMBAR.md</code>.</p>
+  <div class="grid">
+    <div class="kartu"><a class="gambar" href="png/01-flowchart-tahapan.png"><img src="png/01-flowchart-tahapan.png" alt="Flowchart tahapan"></a><div class="teks"><div class="no">Gambar 3.1</div><div class="judul">Tahapan Pelaksanaan Kerja Praktek</div><div class="berkas">png/01-flowchart-tahapan.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/02-dfd-konteks.png"><img src="png/02-dfd-konteks.png" alt="DFD konteks"></a><div class="teks"><div class="no">Gambar 3.2</div><div class="judul">Diagram Konteks SI UKS</div><div class="berkas">png/02-dfd-konteks.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/02-dfd-level-1a.png"><img src="png/02-dfd-level-1a.png" alt="DFD level 1a"></a><div class="teks"><div class="no">Gambar 3.3</div><div class="judul">DFD Level 1 — Pencatatan Layanan (P1–P4)</div><div class="berkas">png/02-dfd-level-1a.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/02-dfd-level-1b.png"><img src="png/02-dfd-level-1b.png" alt="DFD level 1b"></a><div class="teks"><div class="no">Gambar 3.4</div><div class="judul">DFD Level 1 — Presensi dan Laporan Harian (P5–P6)</div><div class="berkas">png/02-dfd-level-1b.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/02-dfd-level-1c.png"><img src="png/02-dfd-level-1c.png" alt="DFD level 1c"></a><div class="teks"><div class="no">Gambar 3.5</div><div class="judul">DFD Level 1 — Master Data dan Pelaporan (P7–P8)</div><div class="berkas">png/02-dfd-level-1c.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/03-erd.png"><img src="png/03-erd.png" alt="ERD"></a><div class="teks"><div class="no">Gambar 3.6</div><div class="judul">Entity Relationship Diagram Basis Data SI UKS</div><div class="berkas">png/03-erd.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/04-state-akun-sesi.png"><img src="png/04-state-akun-sesi.png" alt="State akun dan sesi"></a><div class="teks"><div class="no">Gambar 3.7</div><div class="judul">State Diagram Akun dan Sesi</div><div class="berkas">png/04-state-akun-sesi.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/04-state-layanan.png"><img src="png/04-state-layanan.png" alt="State layanan"></a><div class="teks"><div class="no">Gambar 3.8</div><div class="judul">State Diagram Layanan</div><div class="berkas">png/04-state-layanan.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/09-arsitektur-logis.png"><img src="png/09-arsitektur-logis.png" alt="Arsitektur logis"></a><div class="teks"><div class="no">Gambar 3.9</div><div class="judul">Arsitektur Logis SI UKS</div><div class="berkas">png/09-arsitektur-logis.png</div></div></div>
+  </div>
+</section>
+
+<section id="usecase">
+  <h2>BAB IV — Use Case</h2>
+  <p class="ket">Acuan skenario: <code>skenario-use-case.md</code> (UC01, UC06, UC08, UC09, UC10, UC13–UC15, UC16, UC20–UC22).</p>
+  <div class="grid">
+    <div class="kartu"><a class="gambar" href="png/05-use-case.png"><img src="png/05-use-case.png" alt="Use case diagram"></a><div class="teks"><div class="no">Gambar 4.1</div><div class="judul">Use Case Diagram SI UKS</div><div class="berkas">png/05-use-case.png</div></div></div>
+  </div>
+</section>
+
+<section id="activity">
+  <h2>BAB IV — Activity Diagram</h2>
+  <p class="ket">Alur login, pencatatan layanan (dua bagian), presensi kerja, dan laporan harian.</p>
+  <div class="grid">
+    <div class="kartu"><a class="gambar" href="png/06-activity-login.png"><img src="png/06-activity-login.png" alt="Activity login"></a><div class="teks"><div class="no">Gambar 4.2</div><div class="judul">Activity Diagram Masuk</div><div class="berkas">png/06-activity-login.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/06-activity-catat-layanan-1.png"><img src="png/06-activity-catat-layanan-1.png" alt="Activity catat layanan 1"></a><div class="teks"><div class="no">Gambar 4.3</div><div class="judul">Activity Diagram Catat Layanan — Bagian 1</div><div class="berkas">png/06-activity-catat-layanan-1.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/06-activity-catat-layanan-2.png"><img src="png/06-activity-catat-layanan-2.png" alt="Activity catat layanan 2"></a><div class="teks"><div class="no">Gambar 4.4</div><div class="judul">Activity Diagram Catat Layanan — Bagian 2</div><div class="berkas">png/06-activity-catat-layanan-2.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/06-activity-presensi.png"><img src="png/06-activity-presensi.png" alt="Activity presensi"></a><div class="teks"><div class="no">Gambar 4.5</div><div class="judul">Activity Diagram Presensi Kerja</div><div class="berkas">png/06-activity-presensi.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/06-activity-laporan-harian.png"><img src="png/06-activity-laporan-harian.png" alt="Activity laporan harian"></a><div class="teks"><div class="no">Gambar 4.6</div><div class="judul">Activity Diagram Laporan Harian</div><div class="berkas">png/06-activity-laporan-harian.png</div></div></div>
+  </div>
+</section>
+
+<section id="sequence">
+  <h2>BAB IV — Sequence Diagram</h2>
+  <p class="ket">Interaksi aktor, antarmuka, pengendali rute, kelas domain, dan basis data.</p>
+  <div class="grid">
+    <div class="kartu"><a class="gambar" href="png/07-sequence-login.png"><img src="png/07-sequence-login.png" alt="Sequence login"></a><div class="teks"><div class="no">Gambar 4.7</div><div class="judul">Sequence Diagram Masuk</div><div class="berkas">png/07-sequence-login.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/07-sequence-catat-layanan.png"><img src="png/07-sequence-catat-layanan.png" alt="Sequence catat layanan"></a><div class="teks"><div class="no">Gambar 4.8</div><div class="judul">Sequence Diagram Catat Layanan</div><div class="berkas">png/07-sequence-catat-layanan.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/07-sequence-presensi.png"><img src="png/07-sequence-presensi.png" alt="Sequence presensi"></a><div class="teks"><div class="no">Gambar 4.9</div><div class="judul">Sequence Diagram Presensi Kerja</div><div class="berkas">png/07-sequence-presensi.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/07-sequence-laporan-harian.png"><img src="png/07-sequence-laporan-harian.png" alt="Sequence laporan harian"></a><div class="teks"><div class="no">Gambar 4.10</div><div class="judul">Sequence Diagram Laporan Harian</div><div class="berkas">png/07-sequence-laporan-harian.png</div></div></div>
+  </div>
+</section>
+
+<section id="class">
+  <h2>BAB IV — Class Diagram</h2>
+  <p class="ket">Struktur logika aplikasi (dua bagian) dan model entitas basis data.</p>
+  <div class="grid">
+    <div class="kartu"><a class="gambar" href="png/08-class-logika-1.png"><img src="png/08-class-logika-1.png" alt="Class logika 1"></a><div class="teks"><div class="no">Gambar 4.11</div><div class="judul">Class Diagram Logika — Bagian 1</div><div class="berkas">png/08-class-logika-1.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/08-class-logika-2.png"><img src="png/08-class-logika-2.png" alt="Class logika 2"></a><div class="teks"><div class="no">Gambar 4.12</div><div class="judul">Class Diagram Logika — Bagian 2</div><div class="berkas">png/08-class-logika-2.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="png/08-class-entitas.png"><img src="png/08-class-entitas.png" alt="Class entitas"></a><div class="teks"><div class="no">Gambar 4.13</div><div class="judul">Class Diagram Entitas</div><div class="berkas">png/08-class-entitas.png</div></div></div>
+  </div>
+</section>
+
+<section id="wireframe">
+  <h2>BAB IV — Rancangan Antarmuka (Wireframe)</h2>
+  <p class="ket">Rancangan hitam-putih 1280 × 800 px, dirender 2x. Sumber HTML ada di <code>wireframe/</code>.</p>
+  <div class="grid">
+    <div class="kartu"><a class="gambar" href="wireframe/png/01-login.png"><img src="wireframe/png/01-login.png" alt="Wireframe login"></a><div class="teks"><div class="no">Gambar 4.14</div><div class="judul">Rancangan Antarmuka Halaman Masuk</div><div class="berkas">wireframe/png/01-login.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="wireframe/png/02-dashboard-petugas.png"><img src="wireframe/png/02-dashboard-petugas.png" alt="Wireframe dashboard"></a><div class="teks"><div class="no">Gambar 4.15</div><div class="judul">Rancangan Antarmuka Dashboard Petugas UKS</div><div class="berkas">wireframe/png/02-dashboard-petugas.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="wireframe/png/03-daftar-siswa.png"><img src="wireframe/png/03-daftar-siswa.png" alt="Wireframe daftar siswa"></a><div class="teks"><div class="no">Gambar 4.16</div><div class="judul">Rancangan Antarmuka Daftar Siswa</div><div class="berkas">wireframe/png/03-daftar-siswa.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="wireframe/png/04-form-layanan.png"><img src="wireframe/png/04-form-layanan.png" alt="Wireframe form layanan"></a><div class="teks"><div class="no">Gambar 4.17</div><div class="judul">Rancangan Antarmuka Formulir Catat Layanan</div><div class="berkas">wireframe/png/04-form-layanan.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="wireframe/png/05-detail-siswa.png"><img src="wireframe/png/05-detail-siswa.png" alt="Wireframe detail siswa"></a><div class="teks"><div class="no">Gambar 4.18</div><div class="judul">Rancangan Antarmuka Detail dan Riwayat Siswa</div><div class="berkas">wireframe/png/05-detail-siswa.png</div></div></div>
+    <div class="kartu"><a class="gambar" href="wireframe/png/06-laporan-analitik.png"><img src="wireframe/png/06-laporan-analitik.png" alt="Wireframe laporan dan analitik"></a><div class="teks"><div class="no">Gambar 4.19</div><div class="judul">Rancangan Antarmuka Laporan dan Analitik</div><div class="berkas">wireframe/png/06-laporan-analitik.png</div></div></div>
+  </div>
+</section>
+
+<section id="layar">
+  <h2>BAB IV — Tampilan Layar Aplikasi</h2>
+  <p class="ket">Tangkapan layar aplikasi nyata pada basis data uji <code>uks_uji_kp</code> dengan data demo. Nama siswa pada gambar demo sudah dianonimkan.</p>
+  <div class="grid">
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-01-login.png"><img src="screenshot/layar-01-login.png" alt="Layar login"></a><div class="teks"><div class="no">Gambar 4.20</div><div class="judul">Tampilan Layar Halaman Masuk</div><div class="berkas">screenshot/layar-01-login.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-02-dashboard-petugas.png"><img src="screenshot/layar-02-dashboard-petugas.png" alt="Layar dashboard"></a><div class="teks"><div class="no">Gambar 4.21</div><div class="judul">Tampilan Layar Dashboard Petugas UKS</div><div class="berkas">screenshot/layar-02-dashboard-petugas.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-03-daftar-siswa.png"><img src="screenshot/layar-03-daftar-siswa.png" alt="Layar daftar siswa"></a><div class="teks"><div class="no">Gambar 4.22</div><div class="judul">Tampilan Layar Daftar Siswa</div><div class="berkas">screenshot/layar-03-daftar-siswa.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-04-form-layanan.png"><img src="screenshot/layar-04-form-layanan.png" alt="Layar form layanan"></a><div class="teks"><div class="no">Gambar 4.23</div><div class="judul">Tampilan Layar Formulir Catat Layanan</div><div class="berkas">screenshot/layar-04-form-layanan.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-05-detail-siswa.png"><img src="screenshot/layar-05-detail-siswa.png" alt="Layar detail siswa"></a><div class="teks"><div class="no">Gambar 4.24</div><div class="judul">Tampilan Layar Detail dan Riwayat Siswa</div><div class="berkas">screenshot/layar-05-detail-siswa.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-06-presensi.png"><img src="screenshot/layar-06-presensi.png" alt="Layar presensi"></a><div class="teks"><div class="no">Gambar 4.25</div><div class="judul">Tampilan Layar Presensi Kerja</div><div class="berkas">screenshot/layar-06-presensi.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-07-laporan-harian.png"><img src="screenshot/layar-07-laporan-harian.png" alt="Layar laporan harian"></a><div class="teks"><div class="no">Gambar 4.26</div><div class="judul">Tampilan Layar Laporan Harian</div><div class="berkas">screenshot/layar-07-laporan-harian.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-08-analitik.png"><img src="screenshot/layar-08-analitik.png" alt="Layar analitik"></a><div class="teks"><div class="no">Gambar 4.27</div><div class="judul">Tampilan Layar Analitik</div><div class="berkas">screenshot/layar-08-analitik.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-09-verifikasi.png"><img src="screenshot/layar-09-verifikasi.png" alt="Layar verifikasi"></a><div class="teks"><div class="no">Gambar 4.28</div><div class="judul">Tampilan Layar Verifikasi Siswa</div><div class="berkas">screenshot/layar-09-verifikasi.png</div></div></div>
+    <div class="kartu tangkapan"><a class="gambar" href="screenshot/layar-10-master.png"><img src="screenshot/layar-10-master.png" alt="Layar master data"></a><div class="teks"><div class="no">Gambar 4.29</div><div class="judul">Tampilan Layar Master Data</div><div class="berkas">screenshot/layar-10-master.png</div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Catatan</h2>
+  <div class="catatan">
+    <p style="margin:0 0 8px"><b>Ukuran dan penempatan.</b> Rincian ukuran sisip, orientasi halaman, caption, dan letak setiap gambar ada di <code>DAFTAR-GAMBAR.md</code>. Diagram sebaiknya disisipkan sebagai SVG; wireframe dan tangkapan layar sebagai PNG.</p>
+    <p style="margin:0 0 8px"><b>Hak akses.</b> Petugas UKS tidak memiliki menu Verifikasi, Master Data, Kepatuhan Presensi, dan Kelola Akun; Kepala UKS tidak memiliki menu Presensi Kerja. Pembagian ini tampak pada wireframe dan tangkapan layar.</p>
+    <p style="margin:0"><b>Privasi.</b> Tangkapan layar diambil dari basis data uji <code>uks_uji_kp</code> yang dianonimkan sementara. Setelah pengambilan gambar, basis data dipulihkan ke data semula.</p>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

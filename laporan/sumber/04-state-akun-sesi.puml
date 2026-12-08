@@ -1,0 +1,35 @@
+﻿@startuml
+!include tema-akademik.puml
+hide empty description
+top to bottom direction
+
+[*] --> WajibGantiSandi : akun dibuat / sandi direset
+state "Wajib ganti sandi" as WajibGantiSandi
+state "Aktif" as Aktif
+state "Nonaktif" as Nonaktif
+state "Belum masuk" as BelumMasuk
+
+WajibGantiSandi --> Aktif : ganti sandi berhasil
+WajibGantiSandi --> BelumMasuk : keluar tanpa mengganti sandi
+
+BelumMasuk --> Aktif : login, sandi sudah diganti
+BelumMasuk --> WajibGantiSandi : login saat harus_ganti_sandi = 1
+
+Aktif --> BelumMasuk : logout / idle 30 menit
+Aktif --> WajibGantiSandi : Kepala UKS mereset sandi
+Aktif --> Nonaktif : Kepala UKS menonaktifkan
+
+Nonaktif --> Aktif : Kepala UKS mengaktifkan
+
+note right of WajibGantiSandi
+  Selama harus_ganti_sandi = 1, hanya /akun,
+  /akun/sandi, dan /logout yang dapat dibuka.
+end note
+
+note right of Nonaktif
+  Login ditolak. Sesi berjalan juga ditolak pada
+  permintaan berikutnya. Baris akun tetap ada.
+end note
+@enduml
+
+

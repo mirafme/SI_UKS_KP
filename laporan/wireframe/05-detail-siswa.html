@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Wireframe - Detail Siswa</title>
+<link rel="stylesheet" href="gaya-wireframe.css">
+</head>
+<body>
+<div class="screen">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">UKS</div>
+      <div>
+        <div class="brand-name">SI UKS</div>
+        <div class="brand-sub">Kafila IIS</div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Ringkasan</div>
+      <div class="nav-item"><span class="ico"></span>Dashboard</div>
+      <div class="nav-item"><span class="ico"></span>Analitik</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pelayanan</div>
+      <div class="nav-item"><span class="ico"></span>Catat Layanan</div>
+      <div class="nav-item active"><span class="ico"></span>Daftar Siswa</div>
+      <div class="nav-item"><span class="ico"></span>Verifikasi</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Presensi Kerja</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pengaturan</div>
+      <div class="nav-item"><span class="ico"></span>Master Data</div>
+      <div class="nav-item"><span class="ico"></span>Akun Saya</div>
+    </div>
+
+    <div class="nav-foot">Petugas UKS &middot; Keluar</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="search"><span class="ico"></span>Cari siswa / NISN</div>
+      <div style="font-size:10px;color:#aaa;border:1px solid #dcdcdc;padding:2px 5px">Ctrl+K</div>
+      <div class="spacer"></div>
+      <div class="btn primary small">+ Catat</div>
+      <div class="user-chip">
+        <div class="avatar">PU</div>
+        <div>
+          <div class="user-name">Petugas UKS</div>
+          <div class="user-role">Petugas</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="crumb" style="margin-bottom:6px">Daftar Siswa <b>/ Bagas Adi Kusuma</b></div>
+
+      <div class="page-head" style="margin-bottom:13px">
+        <div>
+          <h1 style="display:inline-block;margin-right:9px">Bagas Adi Kusuma</h1>
+          <span class="badge" style="vertical-align:4px">Terverifikasi</span>
+          <p>NISN 0099000003 &middot; Kelas 7A &middot; Siswa aktif</p>
+        </div>
+        <div class="spacer"></div>
+        <div class="btn-row">
+          <div class="btn">Perbaiki data</div>
+          <div class="btn primary">Catat Layanan</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start">
+        <div>
+          <div class="card" style="margin:0">
+            <div class="card-head"><h2>Profil</h2></div>
+            <div class="card-body" style="padding:14px 16px">
+              <div style="display:flex;align-items:center;gap:12px;padding-bottom:13px;border-bottom:1px solid #ececec">
+                <div class="avatar" style="width:46px;height:46px;font-size:14px">BA</div>
+                <div>
+                  <div style="font-size:12.5px;font-weight:bold">Bagas Adi Kusuma</div>
+                  <div style="font-size:10.5px;color:#888">Kelas 7A</div>
+                </div>
+              </div>
+
+              <div style="display:grid;gap:9px;margin-top:12px;font-size:11px">
+                <div style="display:flex"><span style="width:104px;color:#888">NISN</span><span style="font-family:monospace">0099000003</span></div>
+                <div style="display:flex"><span style="width:104px;color:#888">Kelas</span><span>7A</span></div>
+                <div style="display:flex"><span style="width:104px;color:#888">Status</span><span>Aktif</span></div>
+                <div style="display:flex"><span style="width:104px;color:#888">Ditambahkan</span><span>14 Jul 2026</span></div>
+                <div style="display:flex"><span style="width:104px;color:#888">Layanan terakhir</span><span>8 Des 2026</span></div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px;border-top:1px solid #ececec;padding-top:13px">
+                <div style="border:1px solid #dcdcdc;background:#fafafa;padding:9px 10px">
+                  <div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px">Total kunjungan</div>
+                  <div style="font-size:22px;font-weight:bold;margin-top:2px">10</div>
+                </div>
+                <div style="border:1px solid #dcdcdc;background:#fafafa;padding:9px 10px">
+                  <div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px">Kasus terbuka</div>
+                  <div style="font-size:22px;font-weight:bold;margin-top:2px">1</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="note" style="margin-top:12px;line-height:1.55">
+            Nama dan NISN siswa hanya dapat diubah melalui rekonsiliasi data. Setiap perubahan tercatat pada log audit.
+          </div>
+        </div>
+
+        <div class="card" style="margin:0">
+          <div class="card-head">
+            <h2>Riwayat layanan</h2>
+            <div class="spacer"></div>
+            <span class="badge">10 kunjungan</span>
+            <div class="btn small">Filter</div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:86px">Tanggal</th>
+                <th style="width:52px;text-align:right">Suhu</th>
+                <th>Keluhan</th>
+                <th style="width:104px">Obat</th>
+                <th style="width:92px">Tindakan</th>
+                <th style="width:88px">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>8 Des 2026</td><td style="text-align:right">38,2</td><td>Demam sejak pagi, badan panas</td><td>Paracetamol</td><td>Kompres</td><td><span class="badge dark">Di kamar</span></td></tr>
+              <tr><td>2 Des 2026</td><td style="text-align:right">37,1</td><td>Batuk kering sejak malam</td><td>Intunal F</td><td>&ndash;</td><td><span class="badge">Selesai</span></td></tr>
+              <tr><td>24 Nov 2026</td><td style="text-align:right">36,8</td><td>Terjatuh saat olahraga, lutut lecet</td><td>&ndash;</td><td>P3K luka</td><td><span class="badge">Selesai</span></td></tr>
+              <tr><td>17 Nov 2026</td><td style="text-align:right">37,5</td><td>Nyeri perut dan mual setelah makan</td><td>Antasida</td><td>Kompres</td><td><span class="badge">Selesai</span></td></tr>
+              <tr><td>9 Nov 2026</td><td style="text-align:right">36,9</td><td>Pusing setelah upacara bendera</td><td>&ndash;</td><td>Kompres</td><td><span class="badge">Selesai</span></td></tr>
+              <tr><td>3 Nov 2026</td><td style="text-align:right">37,0</td><td>Terkilir pergelangan kaki</td><td>&ndash;</td><td>Kompres</td><td><span class="badge">Selesai</span></td></tr>
+              <tr><td>27 Okt 2026</td><td style="text-align:right">36,7</td><td>Badan lemas dan tidak bersemangat</td><td>&ndash;</td><td>Istirahat</td><td><span class="badge">Selesai</span></td></tr>
+              <tr><td>19 Okt 2026</td><td style="text-align:right">37,6</td><td>Pilek dan bersin-bersin</td><td>Intunal F</td><td>&ndash;</td><td><span class="badge">Selesai</span></td></tr>
+            </tbody>
+          </table>
+          <div style="display:flex;align-items:center;padding:10px 14px;border-top:1px solid #ececec">
+            <span style="font-size:10.5px;color:#888">Menampilkan 8 dari 10 kunjungan</span>
+            <div style="flex:1"></div>
+            <div class="btn small">Muat lebih banyak</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;margin-bottom:0">
+        <div class="card-head">
+          <h2>Rekonsiliasi data siswa</h2>
+          <div class="spacer"></div>
+          <span style="font-size:10px;color:#999">Untuk menggabungkan data ganda atau memperbaiki NISN</span>
+        </div>
+        <div class="card-body" style="padding:12px 14px;display:flex;align-items:flex-end;gap:12px">
+          <div class="field" style="width:260px">
+            <label>NISN siswa lain</label>
+            <div class="input">Contoh: 0099000099</div>
+          </div>
+          <div class="btn" style="height:34px">Cari data</div>
+          <div style="margin-left:auto;font-size:10.5px;color:#888;max-width:330px;line-height:1.5">
+            Tindakan rekonsiliasi hanya dapat dilakukan oleh Kepala UKS dan tercatat pada log audit.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

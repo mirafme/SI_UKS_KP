@@ -1,0 +1,31 @@
+@startuml
+!include tema-akademik.puml
+autonumber
+skinparam SequenceMessageAlign left
+
+actor "Petugas UKS" as P
+participant "public/index.php" as I
+participant "Auth" as A
+participant "Database\n(MySQL)" as D
+
+P -> I : POST /login
+I -> A : attempt()
+A -> D : SELECT pengguna
+D --> A : baris pengguna
+A -> A : cek aktif dan sandi
+A --> I : true / false
+
+alt Kredensial salah
+  I --> P : form + galat
+else Kredensial cocok
+  I -> A : status()
+  A -> D : SELECT harus_ganti_sandi
+  D --> A : nilai
+  alt wajib ganti sandi
+    I --> P : /akun?wajib=1
+  else sandi sudah diganti
+    I --> P : /dashboard
+  end
+end
+
+@enduml

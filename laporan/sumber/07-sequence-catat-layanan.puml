@@ -1,0 +1,30 @@
+@startuml
+!include tema-akademik.puml
+autonumber
+skinparam SequenceMessageAlign left
+
+actor "Petugas UKS" as P
+participant "public/index.php" as I
+participant "Layanan" as L
+participant "Database\n(MySQL)" as D
+
+P -> I : POST /layanan/baru
+I -> I : cek sesi dan CSRF
+I -> L : validasi(data)
+L -> D : SELECT siswa dan master
+D --> L : data referensi
+L --> I : daftar galat
+
+alt Ada galat validasi
+  I --> P : form + pesan galat
+else Data valid
+  I -> L : simpan(data, id pengguna)
+  L -> D : BEGIN
+  L -> D : INSERT layanan
+  L -> D : INSERT relasi obat/tindakan
+  L -> D : COMMIT
+  L --> I : id layanan
+  I --> P : redirect detail siswa
+end
+
+@enduml

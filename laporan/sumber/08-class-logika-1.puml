@@ -1,0 +1,64 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 12
+skinparam ranksep 18
+left to right direction
+
+class "IndexPhp" as IndexPhp {
+  <<front controller>>
+  +rute()
+  +otorisasi()
+  +csrf()
+}
+
+class Database {
+  +pdo() PDO
+}
+
+class Auth {
+  +attempt(username, sandi) bool
+  +status() array
+  +check() bool
+  +isKepala() bool
+  +logout() void
+}
+
+class Akun {
+  +daftar() array
+  +tambah(...) int
+  +resetSandi(...) void
+  +setAktif(...) void
+}
+
+class Siswa {
+  +daftar(filter, halaman) array
+  +detail(id) array
+  +riwayat(id) array
+  +tambah(data) int
+  +perbarui(id, data) void
+  +verifikasi(id, nisn) void
+}
+
+class Master {
+  +daftar(jenis) array
+  +tambah(jenis, nama) int
+  +ubah(jenis, id, nama) void
+  +setAktif(jenis, id) void
+}
+
+IndexPhp ..> Auth
+IndexPhp ..> Akun
+IndexPhp ..> Siswa
+IndexPhp ..> Master
+
+Auth ..> Database
+Akun ..> Database
+Siswa ..> Database
+Master ..> Database
+
+note right of IndexPhp
+  public/index.php: rute, CSRF,
+  otorisasi, dan pola PRG.
+  Prosedural, bukan kelas.
+end note
+@enduml

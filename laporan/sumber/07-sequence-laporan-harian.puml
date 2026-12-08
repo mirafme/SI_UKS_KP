@@ -1,0 +1,30 @@
+@startuml
+!include tema-akademik.puml
+autonumber
+skinparam SequenceMessageAlign left
+
+actor "Petugas UKS" as P
+participant "public/index.php" as I
+participant "LaporanHarian" as LH
+participant "Database\n(MySQL)" as D
+
+P -> I : POST /laporan/submit
+I -> I : cek sesi dan CSRF
+I -> LH : submit()
+LH -> D : BEGIN + INSERT IGNORE
+LH -> D : SELECT ... FOR UPDATE
+D --> LH : baris laporan
+LH -> D : SELECT COUNT(layanan)
+D --> LH : jumlah layanan
+LH -> D : UPDATE status submitted
+LH -> D : INSERT peristiwa
+LH -> D : COMMIT
+LH --> I : berhasil
+I --> P : redirect /laporan
+
+alt Laporan sudah disubmit
+  LH --> I : InvalidArgumentException
+  I --> P : flash pesan galat
+end
+
+@enduml

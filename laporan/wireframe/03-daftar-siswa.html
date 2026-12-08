@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Wireframe - Daftar Siswa</title>
+<link rel="stylesheet" href="gaya-wireframe.css">
+</head>
+<body>
+<div class="screen">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">UKS</div>
+      <div>
+        <div class="brand-name">SI UKS</div>
+        <div class="brand-sub">Kafila IIS</div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Ringkasan</div>
+      <div class="nav-item"><span class="ico"></span>Dashboard</div>
+      <div class="nav-item"><span class="ico"></span>Analitik</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pelayanan</div>
+      <div class="nav-item"><span class="ico"></span>Catat Layanan</div>
+      <div class="nav-item active"><span class="ico"></span>Daftar Siswa</div>
+      <div class="nav-item"><span class="ico"></span>Verifikasi</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Presensi Kerja</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pengaturan</div>
+      <div class="nav-item"><span class="ico"></span>Master Data</div>
+      <div class="nav-item"><span class="ico"></span>Akun Saya</div>
+    </div>
+
+    <div class="nav-foot">Petugas UKS &middot; Keluar</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="search"><span class="ico"></span>Cari siswa / NISN</div>
+      <div style="font-size:10px;color:#aaa;border:1px solid #dcdcdc;padding:2px 5px">Ctrl+K</div>
+      <div class="spacer"></div>
+      <div class="btn primary small">+ Catat</div>
+      <div class="user-chip">
+        <div class="avatar">PU</div>
+        <div>
+          <div class="user-name">Petugas UKS</div>
+          <div class="user-role">Petugas</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <h1>Daftar Siswa</h1>
+          <p>Seluruh siswa terdaftar beserta riwayat layanan UKS.</p>
+        </div>
+        <div class="spacer"></div>
+        <div class="btn-row">
+          <div class="btn">Impor data</div>
+          <div class="btn primary">Tambah siswa</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-body" style="padding:11px 14px;display:flex;align-items:flex-end;gap:12px">
+          <div class="field" style="flex:1">
+            <label>Cari</label>
+            <div class="input">Nama atau NISN</div>
+          </div>
+          <div class="field" style="width:140px">
+            <label>Kelas</label>
+            <div class="input select">Semua kelas</div>
+          </div>
+          <div class="field" style="width:150px">
+            <label>Status siswa</label>
+            <div class="input select">Semua status</div>
+          </div>
+          <div class="btn" style="height:34px">Terapkan</div>
+          <div style="margin-left:auto;text-align:right">
+            <div style="font-size:9.5px;color:#888;letter-spacing:.5px;text-transform:uppercase">Progres verifikasi</div>
+            <div style="font-size:13px;font-weight:bold;margin-top:3px">248 / 257 <span style="font-weight:normal;color:#888">(96%)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th style="width:96px">NISN</th>
+              <th style="width:50px">Kelas</th>
+              <th style="width:64px;text-align:right">Layanan</th>
+              <th style="width:86px">Terakhir</th>
+              <th style="width:104px">Status</th>
+              <th style="width:74px;text-align:right">Tindakan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Bagas Adi Kusuma</td><td>0099000003</td><td>7A</td><td style="text-align:right">10</td><td>8 Des 2026</td><td><span class="badge">Terverifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Naufal Adi Firmansyah</td><td>0099000022</td><td>7A</td><td style="text-align:right">10</td><td>7 Des 2026</td><td><span class="badge">Terverifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Dimas Adi Kusuma</td><td>0099000043</td><td>7B</td><td style="text-align:right">10</td><td>7 Des 2026</td><td><span class="badge">Terverifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Kartika Adi Saputra</td><td>0099000018</td><td>7A</td><td style="text-align:right">9</td><td>4 Des 2026</td><td><span class="badge">Terverifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Intan Adi Ningsih</td><td>0099000048</td><td>7B</td><td style="text-align:right">9</td><td>4 Des 2026</td><td><span class="badge">Terverifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Ilham Adi Jatmiko</td><td>0099000015</td><td>7A</td><td style="text-align:right">8</td><td>30 Nov 2026</td><td><span class="badge">Terverifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Bella Adi Saputra</td><td>0099000042</td><td>7B</td><td style="text-align:right">8</td><td>30 Nov 2026</td><td><span class="badge">Terverifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Elsa Adi Santoso</td><td>0099000044</td><td>7B</td><td style="text-align:right">8</td><td>30 Nov 2026</td><td><span class="badge">Belum verifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+            <tr><td>Ahmad Adi Pratama</td><td>0099000001</td><td>7A</td><td style="text-align:right">7</td><td>7 Nov 2026</td><td><span class="badge">Belum verifikasi</span></td><td style="text-align:right"><span class="btn small">Riwayat</span></td></tr>
+          </tbody>
+        </table>
+        <div style="display:flex;align-items:center;padding:10px 14px;border-top:1px solid #ececec">
+          <span style="font-size:10.5px;color:#888">Menampilkan 1&ndash;9 dari 257 siswa</span>
+          <div class="spacer" style="flex:1"></div>
+          <div class="btn-row">
+            <div class="btn small">Sebelumnya</div>
+            <div style="font-size:10.5px;color:#777;padding:0 6px">Halaman 1 dari 29</div>
+            <div class="btn small">Berikutnya</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

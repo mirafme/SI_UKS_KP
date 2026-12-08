@@ -1,0 +1,158 @@
+﻿' =====================================================================
+' TEMA AKADEMIK - SI UKS KAFILA IIS
+' Gaya laporan KP: latar putih, garis dan teks hitam, isian abu sangat
+' muda (#F2F2F2) hanya pada header/kotak tertentu, font Arial, tanpa
+' gradasi, bayangan, atau efek 3D.
+'
+' Dipakai oleh semua berkas .puml:
+'     !include tema-akademik.puml
+' =====================================================================
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam dpi 300
+skinparam nodesep 22
+skinparam ranksep 28
+skinparam padding 2
+
+' --- Garis dan panah -------------------------------------------------
+skinparam ArrowColor #000000
+skinparam ArrowThickness 1
+skinparam ArrowFontName Arial
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #000000
+
+' --- Catatan (note) --------------------------------------------------
+skinparam noteBackgroundColor #FFFFFF
+skinparam noteBorderColor #000000
+skinparam noteBorderThickness 1
+skinparam noteFontName Arial
+skinparam noteFontSize 11
+skinparam noteFontColor #000000
+
+' --- Use case --------------------------------------------------------
+skinparam actorStyle stick
+skinparam ActorBackgroundColor #FFFFFF
+skinparam ActorBorderColor #000000
+skinparam ActorFontName Arial
+skinparam ActorFontSize 13
+skinparam ActorFontColor #000000
+skinparam UsecaseBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #000000
+skinparam UsecaseBorderThickness 1
+skinparam UsecaseFontName Arial
+skinparam UsecaseFontSize 12
+skinparam UsecaseFontColor #000000
+skinparam RectangleBackgroundColor #FFFFFF
+skinparam RectangleBorderColor #000000
+skinparam RectangleBorderThickness 1
+skinparam RectangleFontName Arial
+skinparam RectangleFontSize 13
+skinparam RectangleFontColor #000000
+skinparam PackageBackgroundColor #FFFFFF
+skinparam PackageBorderColor #000000
+skinparam PackageFontName Arial
+skinparam PackageFontSize 12
+
+' --- Activity --------------------------------------------------------
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #000000
+skinparam ActivityBorderThickness 1
+skinparam ActivityFontName Arial
+skinparam ActivityFontSize 12
+skinparam ActivityFontColor #000000
+skinparam ActivityDiamondBackgroundColor #F2F2F2
+skinparam ActivityDiamondBorderColor #000000
+skinparam ActivityDiamondFontName Arial
+skinparam ActivityDiamondFontSize 12
+skinparam ActivityStartColor #000000
+skinparam ActivityEndColor #000000
+skinparam ActivityBarColor #000000
+skinparam SwimlaneBackgroundColor #FFFFFF
+skinparam SwimlaneBorderColor #000000
+skinparam SwimlaneBorderThickness 1
+skinparam SwimlaneTitleBackgroundColor #F2F2F2
+skinparam SwimlaneTitleFontName Arial
+skinparam SwimlaneTitleFontSize 13
+skinparam SwimlaneTitleFontColor #000000
+skinparam ConditionEndStyle hline
+
+' --- Sequence --------------------------------------------------------
+skinparam SequenceBackgroundColor #FFFFFF
+skinparam SequenceBorderColor #000000
+skinparam SequenceFontName Arial
+skinparam SequenceFontSize 12
+skinparam SequenceFontColor #000000
+skinparam SequenceLifeLineBorderColor #000000
+skinparam SequenceLifeLineBackgroundColor #FFFFFF
+skinparam SequenceParticipantBackgroundColor #F2F2F2
+skinparam SequenceParticipantBorderColor #000000
+skinparam SequenceParticipantFontName Arial
+skinparam SequenceParticipantFontSize 12
+skinparam SequenceGroupBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #000000
+skinparam SequenceGroupBorderThickness 1
+skinparam SequenceGroupFontName Arial
+skinparam SequenceGroupFontSize 11
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceReferenceBackgroundColor #FFFFFF
+skinparam SequenceReferenceBorderColor #000000
+skinparam SequenceDividerBackgroundColor #F2F2F2
+skinparam SequenceDividerBorderColor #000000
+skinparam SequenceBoxBackgroundColor #FFFFFF
+skinparam SequenceBoxBorderColor #000000
+skinparam SequenceNoteBackgroundColor #FFFFFF
+skinparam SequenceNoteBorderColor #000000
+
+' --- Class -----------------------------------------------------------
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassBorderColor #000000
+skinparam ClassBorderThickness 1
+skinparam ClassFontName Arial
+skinparam ClassFontSize 12
+skinparam ClassFontColor #000000
+skinparam ClassHeaderBackgroundColor #F2F2F2
+skinparam ClassAttributeFontName Arial
+skinparam ClassAttributeFontSize 11
+skinparam ClassAttributeFontColor #000000
+skinparam ClassStereotypeFontSize 11
+
+' --- State -----------------------------------------------------------
+skinparam StateBackgroundColor #FFFFFF
+skinparam StateBorderColor #000000
+skinparam StateBorderThickness 1
+skinparam StateFontName Arial
+skinparam StateFontSize 12
+skinparam StateFontColor #000000
+skinparam StateStartColor #000000
+skinparam StateEndColor #000000
+skinparam StateAttributeFontSize 11
+
+' --- Component / deployment / arsitektur -----------------------------
+skinparam ComponentBackgroundColor #F2F2F2
+skinparam ComponentBorderColor #000000
+skinparam ComponentFontName Arial
+skinparam ComponentFontSize 12
+skinparam ComponentFontColor #000000
+skinparam DatabaseBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #000000
+skinparam NodeBackgroundColor #FFFFFF
+skinparam NodeBorderColor #000000
+skinparam NodeFontName Arial
+skinparam NodeFontSize 12
+skinparam CloudBackgroundColor #FFFFFF
+skinparam CloudBorderColor #000000
+
+' --- Entity (ERD) ----------------------------------------------------
+skinparam EntityBackgroundColor #FFFFFF
+skinparam EntityBorderColor #000000
+skinparam EntityFontName Arial
+skinparam EntityFontSize 12
+skinparam EntityFontColor #000000
+skinparam EntityHeaderBackgroundColor #F2F2F2
+skinparam EntityAttributeFontSize 11
+

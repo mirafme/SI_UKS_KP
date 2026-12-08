@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Wireframe - Catat Layanan</title>
+<link rel="stylesheet" href="gaya-wireframe.css">
+</head>
+<body>
+<div class="screen">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">UKS</div>
+      <div>
+        <div class="brand-name">SI UKS</div>
+        <div class="brand-sub">Kafila IIS</div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Ringkasan</div>
+      <div class="nav-item"><span class="ico"></span>Dashboard</div>
+      <div class="nav-item"><span class="ico"></span>Analitik</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pelayanan</div>
+      <div class="nav-item active"><span class="ico"></span>Catat Layanan</div>
+      <div class="nav-item"><span class="ico"></span>Daftar Siswa</div>
+      <div class="nav-item"><span class="ico"></span>Verifikasi</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Presensi Kerja</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pengaturan</div>
+      <div class="nav-item"><span class="ico"></span>Master Data</div>
+      <div class="nav-item"><span class="ico"></span>Akun Saya</div>
+    </div>
+
+    <div class="nav-foot">Petugas UKS &middot; Keluar</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="search"><span class="ico"></span>Cari siswa / NISN</div>
+      <div style="font-size:10px;color:#aaa;border:1px solid #dcdcdc;padding:2px 5px">Ctrl+K</div>
+      <div class="spacer"></div>
+      <div class="btn primary small">+ Catat</div>
+      <div class="user-chip">
+        <div class="avatar">PU</div>
+        <div>
+          <div class="user-name">Petugas UKS</div>
+          <div class="user-role">Petugas</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div style="max-width:900px;margin:0 auto">
+        <div class="crumb" style="margin-bottom:6px">Catat Layanan <b>/ Baru</b></div>
+
+        <div class="page-head" style="margin-bottom:12px">
+          <div>
+            <h1>Catat layanan</h1>
+            <p>Bagas Adi Kusuma &middot; 7A &middot; NISN 0099000003</p>
+          </div>
+          <div class="spacer"></div>
+          <div class="btn-row">
+            <div class="btn">Batal</div>
+            <div class="btn primary">Simpan layanan</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin:0">
+          <div class="card-head">
+            <h2>Kunjungan</h2>
+            <div class="spacer"></div>
+            <span class="badge dark">Baru</span>
+          </div>
+          <div class="card-body" style="padding:13px 16px">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+              <div class="field">
+                <label>Tanggal layanan</label>
+                <div class="input">8 Desember 2026</div>
+              </div>
+              <div class="field">
+                <label>Kelas saat ini</label>
+                <div class="input">7A</div>
+              </div>
+              <div class="field">
+                <label>Status layanan</label>
+                <div class="input select">Di UKS</div>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1.7fr 90px 1fr;gap:12px;margin-top:12px">
+              <div class="field">
+                <label>Keluhan</label>
+                <div class="input area">Demam sejak pagi, badan panas dan lemas</div>
+              </div>
+              <div class="field">
+                <label>Suhu (&deg;C)</label>
+                <div class="input">38,2</div>
+              </div>
+              <div class="field">
+                <label>Kategori keluhan</label>
+                <div class="input select">Demam</div>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;margin:14px 0 4px;border-top:1px solid #ececec;padding-top:12px">
+              <h3 style="font-size:12px">Tindakan &amp; obat</h3>
+              <span style="font-size:10px;color:#999">Opsional, dapat ditambah lebih dari satu</span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr 150px;gap:12px">
+              <div class="field">
+                <label>Tindakan</label>
+                <div class="input select">Kompres</div>
+              </div>
+              <div class="field">
+                <label>Obat</label>
+                <div class="input select">Paracetamol</div>
+              </div>
+              <div class="field">
+                <label>Dosis</label>
+                <div class="input">500 mg</div>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;margin:14px 0 4px;border-top:1px solid #ececec;padding-top:12px">
+              <h3 style="font-size:12px">Tindak lanjut</h3>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1.7fr 1fr;gap:12px">
+              <div class="field">
+                <label>Keterangan tindak lanjut</label>
+                <div class="input area">Diberi obat penurun panas dan kompres, istirahat di UKS.</div>
+              </div>
+              <div class="field">
+                <label>Hasil akhir</label>
+                <div class="input select">Tuntas</div>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;margin-top:13px;font-size:10.5px;color:#666">
+              <span style="width:12px;height:12px;border:1px solid #999;display:inline-block;background:#f4f4f4"></span>
+              Selesaikan layanan sekarang (mengisi hasil akhir dan jam selesai)
+            </div>
+          </div>
+        </div>
+
+        <div class="note" style="margin-top:12px">
+          Data siswa yang tampil hanya untuk keperluan pelayanan UKS. Perubahan data induk dilakukan melalui menu Daftar Siswa.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

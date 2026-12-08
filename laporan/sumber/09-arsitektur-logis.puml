@@ -1,0 +1,44 @@
+@startuml
+!include tema-akademik.puml
+skinparam componentStyle rectangle
+skinparam nodesep 18
+skinparam ranksep 26
+
+package "Klien" {
+  [Browser\nPetugas UKS / Kepala UKS] as KLIEN
+}
+
+package "Server Aplikasi (PHP)" {
+  package "Lapisan Antarmuka" {
+    [Router dan pengendali\npublic/index.php] as ROUTER
+    [Template tampilan\nHTML/CSS/JS] as VIEW
+  }
+  package "Lapisan Logika Aplikasi" {
+    [Auth, Akun, Siswa,\nLayanan, Master] as DOMAIN1
+    [Presensi, LaporanHarian,\nLaporan, Ekspor, Analitik] as DOMAIN2
+  }
+  package "Lapisan Data" {
+    [Database (PDO)] as PDO
+  }
+}
+
+database "MySQL\nbasis data uks_kp" as DB
+folder "Berkas unduhan\nXLS, CSV, ZIP" as FILE
+
+KLIEN --> ROUTER : HTTP request
+ROUTER --> DOMAIN1 : panggil
+ROUTER --> DOMAIN2 : panggil
+ROUTER --> VIEW : render
+VIEW --> KLIEN : HTML response
+DOMAIN1 --> PDO
+DOMAIN2 --> PDO
+PDO --> DB : SQL
+DOMAIN2 --> FILE : hasil ekspor
+FILE --> KLIEN : unduhan
+
+note bottom of ROUTER
+  Router memeriksa sesi, token CSRF,
+  dan hak akses per peran sebelum
+  memanggil kelas domain.
+end note
+@enduml

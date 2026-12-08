@@ -1,0 +1,151 @@
+/* =====================================================================
+   Gaya wireframe SI UKS - hitam putih / abu-abu, tanpa warna merek.
+   Dipakai oleh 01-login.html sampai 06-laporan-analitik.html.
+   ===================================================================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 1280px;
+  height: 800px;
+  overflow: hidden;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.screen { display: flex; width: 1280px; height: 800px; background: #fff; }
+
+/* ---------------- Sidebar ---------------- */
+.sidebar {
+  width: 240px;
+  flex: 0 0 240px;
+  border-right: 1px solid #d4d4d4;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; padding: 2px 4px 18px; border-bottom: 1px solid #e2e2e2; }
+.brand-mark { width: 38px; height: 38px; border: 1.5px solid #333; background: #ececec; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 15px; letter-spacing: .5px; }
+.brand-name { font-size: 15px; font-weight: bold; letter-spacing: .3px; }
+.brand-sub { font-size: 11px; color: #777; margin-top: 1px; }
+
+.nav-group { margin-top: 16px; }
+.nav-label { font-size: 9.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #8a8a8a; padding: 0 6px 6px; }
+.nav-item { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 9px; border: 1px solid transparent; border-radius: 3px; color: #333; font-size: 12.5px; }
+.nav-item + .nav-item { margin-top: 2px; }
+.nav-item.active { background: #e8e8e8; border-color: #cfcfcf; font-weight: bold; }
+.nav-item .ico { width: 14px; height: 14px; border: 1px solid #9a9a9a; background: #f4f4f4; flex: 0 0 14px; }
+.nav-item.active .ico { border-color: #555; background: #dcdcdc; }
+.nav-foot { margin-top: auto; border-top: 1px solid #e2e2e2; padding-top: 10px; font-size: 10.5px; color: #999; }
+
+/* ---------------- Main & topbar ---------------- */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar { height: 60px; flex: 0 0 60px; border-bottom: 1px solid #dcdcdc; display: flex; align-items: center; gap: 14px; padding: 0 22px; background: #fff; }
+.crumb { font-size: 11px; color: #8a8a8a; }
+.crumb b { color: #333; font-weight: normal; }
+.topbar .spacer { flex: 1; }
+.search { width: 210px; height: 32px; border: 1px solid #cfcfcf; background: #fafafa; display: flex; align-items: center; padding: 0 10px; gap: 8px; color: #9a9a9a; font-size: 11.5px; }
+.search .ico { width: 12px; height: 12px; border: 1px solid #aaa; border-radius: 50%; }
+.icon-btn { width: 32px; height: 32px; border: 1px solid #cfcfcf; background: #fff; display: flex; align-items: center; justify-content: center; }
+.icon-btn span { width: 13px; height: 13px; border: 1px solid #888; border-radius: 50%; }
+.user-chip { display: flex; align-items: center; gap: 9px; padding-left: 12px; border-left: 1px solid #e0e0e0; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #b9b9b9; background: #e9e9e9; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; color: #555; }
+.user-name { font-size: 11.5px; font-weight: bold; }
+.user-role { font-size: 9.5px; color: #888; }
+
+.content { flex: 1; min-height: 0; padding: 18px 22px 20px; overflow: hidden; }
+.page-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+.page-head h1 { font-size: 21px; letter-spacing: -.2px; }
+.page-head p { font-size: 11.5px; color: #777; margin-top: 2px; }
+.page-head .spacer { flex: 1; }
+
+/* ---------------- Generic blocks ---------------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 13px; border: 1px solid #b5b5b5; background: #fff; font-family: Arial, sans-serif; font-size: 11.5px; color: #222; white-space: nowrap; }
+.btn.primary { background: #3a3a3a; border-color: #3a3a3a; color: #fff; font-weight: bold; }
+.btn.small { height: 27px; padding: 0 9px; font-size: 10.5px; }
+.btn-row { display: flex; gap: 8px; align-items: center; }
+
+.card { border: 1px solid #d2d2d2; background: #fff; }
+.card + .card { margin-top: 14px; }
+.card-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e4e4e4; background: #fbfbfb; }
+.card-head h2, .card-head h3 { font-size: 12.5px; }
+.card-head .spacer { flex: 1; }
+.card-body { padding: 14px; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+.line { height: 8px; background: #e2e2e2; border-radius: 1px; }
+.line.dark { background: #cfcfcf; }
+.line.sm { height: 6px; }
+.ph { border: 1px dashed #bcbcbc; background: #f5f5f5; display: flex; align-items: center; justify-content: center; color: #9b9b9b; font-size: 10px; letter-spacing: .4px; }
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 10.5px; color: #555; font-weight: bold; }
+.input { height: 34px; border: 1px solid #c6c6c6; background: #fff; display: flex; align-items: center; padding: 0 10px; font-size: 11.5px; color: #9a9a9a; }
+.input.area { height: 64px; align-items: flex-start; padding-top: 8px; }
+.input.select::after { content: ""; margin-left: auto; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #777; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 9.5px; letter-spacing: .6px; text-transform: uppercase; color: #777; font-weight: bold; padding: 8px 10px; border-bottom: 1px solid #d8d8d8; background: #fafafa; }
+td { padding: 9px 10px; border-bottom: 1px solid #ececec; font-size: 11px; color: #333; vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+td .sk { display: inline-block; height: 7px; background: #e4e4e4; vertical-align: middle; }
+
+.badge { display: inline-block; padding: 2px 7px; border: 1px solid #cfcfcf; background: #f6f6f6; font-size: 9.5px; color: #555; }
+.badge.dark { background: #3a3a3a; border-color: #3a3a3a; color: #fff; }
+
+.kpi { border: 1px solid #d2d2d2; padding: 11px 12px; background: #fff; }
+.kpi .k-label { font-size: 9.5px; letter-spacing: .7px; text-transform: uppercase; color: #7d7d7d; }
+.kpi .k-value { font-size: 25px; font-weight: bold; letter-spacing: -.5px; margin-top: 4px; }
+.kpi .k-sub { font-size: 9.5px; color: #8c8c8c; margin-top: 3px; }
+
+.chart { height: 150px; border-left: 1px solid #d8d8d8; border-bottom: 1px solid #d8d8d8; display: flex; align-items: flex-end; gap: 9px; padding: 0 8px; background: repeating-linear-gradient(to top, transparent 0 29px, #efefef 29px 30px); }
+.chart .bar { flex: 1; background: #d3d3d3; border: 1px solid #bcbcbc; border-bottom: 0; }
+.chart .bar.tall { background: #bdbdbd; }
+
+.steps { display: flex; align-items: center; gap: 0; }
+.step { flex: 1; display: flex; align-items: center; gap: 8px; }
+.step .dot { width: 22px; height: 22px; border: 1px solid #b9b9b9; background: #f2f2f2; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #555; }
+.step.done .dot { background: #3a3a3a; border-color: #3a3a3a; color: #fff; }
+.step .s-label { font-size: 10.5px; font-weight: bold; }
+.step .s-sub { font-size: 9px; color: #8c8c8c; }
+.step .s-line { flex: 1; height: 1px; background: #d8d8d8; margin: 0 10px; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid #d8d8d8; margin-bottom: 12px; }
+.tab { padding: 7px 12px; font-size: 11px; color: #666; border: 1px solid transparent; border-bottom: 0; }
+.tab.active { background: #fff; border-color: #d8d8d8; color: #111; font-weight: bold; margin-bottom: -1px; }
+
+.note { border: 1px solid #dcdcdc; background: #fafafa; padding: 8px 11px; font-size: 10.5px; color: #666; }
+
+.list-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #ececec; }
+.list-row:last-child { border-bottom: 0; }
+.list-row .thumb { width: 26px; height: 26px; border: 1px solid #cfcfcf; background: #f0f0f0; }
+.list-row .grow { flex: 1; }
+
+.legend { display: flex; gap: 14px; align-items: center; font-size: 9.5px; color: #777; }
+.legend i { display: inline-block; width: 9px; height: 9px; background: #ccc; border: 1px solid #b0b0b0; margin-right: 4px; vertical-align: -1px; }
+
+/* ---------------- Login ---------------- */
+.login { display: flex; }
+.login-brand { width: 44%; background: #ededed; border-right: 1px solid #d4d4d4; padding: 44px 46px; display: flex; flex-direction: column; }
+.login-brand .brand-mark { width: 54px; height: 54px; font-size: 19px; }
+.login-brand h1 { font-size: 33px; line-height: 1.14; letter-spacing: -.8px; margin-top: 28px; max-width: 340px; }
+.login-brand p { font-size: 13px; color: #666; margin-top: 13px; max-width: 330px; line-height: 1.55; }
+.login-brand .shot { margin-top: auto; height: 210px; border: 1px dashed #b8b8b8; background: #f7f7f7; display: flex; align-items: center; justify-content: center; color: #9b9b9b; font-size: 11px; letter-spacing: .5px; }
+.login-brand .foot { font-size: 10px; color: #8a8a8a; margin-top: 16px; }
+.login-panel { flex: 1; display: flex; align-items: center; justify-content: center; background: #fff; }
+.login-form { width: 360px; }
+.login-form .eyebrow { font-size: 9.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #8c8c8c; }
+.login-form h2 { font-size: 25px; margin-top: 6px; letter-spacing: -.4px; }
+.login-form .sub { font-size: 11.5px; color: #777; margin-top: 5px; margin-bottom: 25px; }
+.login-form .field + .field { margin-top: 15px; }
+.login-form .btn { width: 100%; height: 38px; margin-top: 22px; }
+.login-form .meta { display: flex; justify-content: space-between; margin-top: 14px; font-size: 10.5px; color: #777; }
+.login-form .divider { height: 1px; background: #e4e4e4; margin: 24px 0 14px; }
+.login-form .small { font-size: 9.5px; color: #9a9a9a; line-height: 1.5; }

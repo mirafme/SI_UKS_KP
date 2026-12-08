@@ -1,0 +1,25 @@
+@startuml
+!include tema-akademik.puml
+hide empty description
+
+[*] --> Dicatat : simpan layanan baru
+
+Dicatat --> Diperbaiki : edit oleh pembuat\npada hari yang sama
+Dicatat --> Diperbaiki : edit oleh Kepala UKS
+Diperbaiki --> Diperbaiki : edit ulang
+
+Dicatat --> Dibatalkan : void + alasan\noleh Kepala UKS
+Diperbaiki --> Dibatalkan : void + alasan\noleh Kepala UKS
+
+Dibatalkan --> [*]
+
+note right of Dicatat
+  Field status berisi di_uks, di_kamar, atau dirujuk.
+  Nilainya boleh diubah lewat edit, tanpa state baru.
+end note
+
+note right of Dibatalkan
+  Baris tidak dihapus. void = 1, alasan_void, void_oleh,
+  dan void_pada tetap tersimpan sebagai jejak audit.
+end note
+@enduml

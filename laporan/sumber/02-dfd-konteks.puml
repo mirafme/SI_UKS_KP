@@ -1,0 +1,16 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 30
+skinparam ranksep 45
+
+rectangle "Petugas UKS" as E1
+rectangle "Kepala UKS" as E2
+usecase "0\nSI UKS\nKafila IIS" as P0
+
+E1 --> P0 : login, data siswa,\ncatatan layanan,\nparameter laporan,\npresensi datang/pulang
+P0 --> E1 : sesi, daftar dan riwayat siswa,\nkonfirmasi simpan, rekap,\nstatus laporan harian
+
+E2 --> P0 : data akun, verifikasi siswa,\nvoid dan alasan, data master,\nshift dan buka kunci
+P0 --> E2 : kelola akun, antrean verifikasi,\nrekap, berkas Excel/CSV,\ndaftar kepatuhan dan jejak
+
+@enduml

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Wireframe - Dashboard Petugas</title>
+<link rel="stylesheet" href="gaya-wireframe.css">
+</head>
+<body>
+<div class="screen">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">UKS</div>
+      <div>
+        <div class="brand-name">SI UKS</div>
+        <div class="brand-sub">Kafila IIS</div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Ringkasan</div>
+      <div class="nav-item active"><span class="ico"></span>Dashboard</div>
+      <div class="nav-item"><span class="ico"></span>Analitik</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pelayanan</div>
+      <div class="nav-item"><span class="ico"></span>Catat Layanan</div>
+      <div class="nav-item"><span class="ico"></span>Daftar Siswa</div>
+      <div class="nav-item"><span class="ico"></span>Verifikasi</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Presensi Kerja</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pengaturan</div>
+      <div class="nav-item"><span class="ico"></span>Master Data</div>
+      <div class="nav-item"><span class="ico"></span>Akun Saya</div>
+    </div>
+
+    <div class="nav-foot">Petugas UKS &middot; Keluar</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="search"><span class="ico"></span>Cari siswa / NISN</div>
+      <div style="font-size:10px;color:#aaa;border:1px solid #dcdcdc;padding:2px 5px">Ctrl+K</div>
+      <div class="spacer"></div>
+      <div class="btn primary small">+ Catat</div>
+      <div class="user-chip">
+        <div class="avatar">PU</div>
+        <div>
+          <div class="user-name">Petugas UKS</div>
+          <div class="user-role">Petugas</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Ringkasan aktivitas UKS &mdash; Selasa, 8 Desember 2026</p>
+        </div>
+        <div class="spacer"></div>
+        <div class="btn-row">
+          <div class="btn">Lihat analitik</div>
+          <div class="btn primary">Catat Layanan Baru</div>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="kpi">
+          <div class="k-label">Kunjungan hari ini</div>
+          <div class="k-value">7</div>
+          <div class="k-sub">Rata-rata 14 hari: 1,9/hari</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Di kamar UKS</div>
+          <div class="k-value">1</div>
+          <div class="k-sub">Siswa masih diistirahatkan</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Kasus belum ditutup</div>
+          <div class="k-value">4</div>
+          <div class="k-sub">Perlu tindak lanjut</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Siswa terlayani</div>
+          <div class="k-value">6</div>
+          <div class="k-sub">Dari 7 kunjungan</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.65fr 1fr;gap:14px;margin-top:14px">
+        <div class="card" style="margin:0">
+          <div class="card-head">
+            <h2>Kunjungan 14 Hari Terakhir</h2>
+            <div class="spacer"></div>
+            <span class="badge">Data per 8 Des 2026</span>
+          </div>
+          <div class="card-body" style="padding:14px 16px 10px">
+            <div class="chart">
+              <div class="bar" style="height:26%"></div>
+              <div class="bar" style="height:38%"></div>
+              <div class="bar" style="height:22%"></div>
+              <div class="bar" style="height:48%"></div>
+              <div class="bar" style="height:32%"></div>
+              <div class="bar" style="height:56%"></div>
+              <div class="bar" style="height:42%"></div>
+              <div class="bar" style="height:64%"></div>
+              <div class="bar" style="height:36%"></div>
+              <div class="bar" style="height:52%"></div>
+              <div class="bar tall" style="height:88%"></div>
+              <div class="bar" style="height:46%"></div>
+              <div class="bar" style="height:60%"></div>
+              <div class="bar tall" style="height:78%"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:#9a9a9a;margin-top:5px">
+              <span>25 Nov</span><span>29 Nov</span><span>3 Des</span><span>8 Des</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin:0">
+          <div class="card-head"><h2>Keluhan Terbanyak</h2></div>
+          <div class="card-body" style="padding:10px 14px">
+            <div class="list-row">
+              <div class="grow">
+                <div style="font-size:11px;margin-bottom:4px">Demam</div>
+                <div class="line dark" style="width:100%"></div>
+              </div>
+              <div style="font-size:11px;font-weight:bold;width:26px;text-align:right">153</div>
+            </div>
+            <div class="list-row">
+              <div class="grow">
+                <div style="font-size:11px;margin-bottom:4px">Batuk / pilek</div>
+                <div class="line dark" style="width:96%"></div>
+              </div>
+              <div style="font-size:11px;font-weight:bold;width:26px;text-align:right">148</div>
+            </div>
+            <div class="list-row">
+              <div class="grow">
+                <div style="font-size:11px;margin-bottom:4px">Luka / lecet</div>
+                <div class="line" style="width:82%"></div>
+              </div>
+              <div style="font-size:11px;font-weight:bold;width:26px;text-align:right">125</div>
+            </div>
+            <div class="list-row">
+              <div class="grow">
+                <div style="font-size:11px;margin-bottom:4px">Nyeri perut / mual</div>
+                <div class="line" style="width:80%"></div>
+              </div>
+              <div style="font-size:11px;font-weight:bold;width:26px;text-align:right">123</div>
+            </div>
+            <div class="list-row">
+              <div class="grow">
+                <div style="font-size:11px;margin-bottom:4px">Sakit kepala</div>
+                <div class="line" style="width:59%"></div>
+              </div>
+              <div style="font-size:11px;font-weight:bold;width:26px;text-align:right">90</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;margin-bottom:0">
+        <div class="card-head">
+          <h2>Layanan Terbaru</h2>
+          <div class="spacer"></div>
+          <span style="font-size:10px;color:#888">Riwayat layanan siswa terbaru</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:86px">Tanggal</th>
+              <th>Nama Siswa</th>
+              <th style="width:54px">Kelas</th>
+              <th style="width:58px;text-align:right">Suhu</th>
+              <th>Keluhan</th>
+              <th>Obat</th>
+              <th style="width:74px">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>8 Des 2026</td><td>Bagas Adi Kusuma</td><td>7A</td><td style="text-align:right">38,2</td><td>Demam sejak pagi</td><td>Paracetamol</td><td><span class="badge">Selesai</span></td></tr>
+            <tr><td>8 Des 2026</td><td>Aisyah Adi Saputra</td><td>7A</td><td style="text-align:right">37,1</td><td>Batuk kering sejak malam</td><td>Intunal F</td><td><span class="badge">Selesai</span></td></tr>
+            <tr><td>8 Des 2026</td><td>Ahmad Adi Pratama</td><td>7A</td><td style="text-align:right">36,8</td><td>Terjatuh saat olahraga</td><td>&ndash;</td><td><span class="badge">Selesai</span></td></tr>
+            <tr><td>8 Des 2026</td><td>Bunga Adi Santoso</td><td>7A</td><td style="text-align:right">37,5</td><td>Nyeri perut dan mual</td><td>Antasida</td><td><span class="badge dark">Di kamar</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

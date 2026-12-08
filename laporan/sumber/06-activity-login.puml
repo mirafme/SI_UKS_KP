@@ -1,0 +1,28 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 8
+skinparam ranksep 14
+
+|Petugas UKS|
+start
+:Buka halaman masuk;
+|Sistem|
+:Tampilkan formulir masuk;
+|Petugas UKS|
+:Isi dan kirim kredensial;
+|Sistem|
+:Verifikasi kredensial;
+if (Kredensial valid?) then (tidak)
+  :Tampilkan pesan galat;
+  stop
+else (ya)
+  :Buat sesi;
+  if (Wajib ganti sandi?) then (ya)
+    :Alihkan ke ganti sandi;
+    stop
+  else (tidak)
+    :Alihkan ke dashboard;
+    stop
+  endif
+endif
+@enduml

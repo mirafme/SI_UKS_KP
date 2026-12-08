@@ -2,6 +2,11 @@
 /node_modules/
 /vendor/
 
+# === Berkas biner alat bantu yang diunduh terpisah ===
+# JAR PlantUML berukuran besar; jangan dilacak git. Ambil lewat
+# laporan/tool/unduh-plantuml.ps1 (versi dipin + SHA-256 diverifikasi).
+/laporan/tool/plantuml.jar
+
 # === Berkas sementara pengujian lokal ===
 # Halaman temp yang dibuat saat memeriksa hasil kompilasi Tailwind di browser.
 /public/_cek_*.html

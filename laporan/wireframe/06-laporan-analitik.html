@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Wireframe - Laporan dan Analitik</title>
+<link rel="stylesheet" href="gaya-wireframe.css">
+</head>
+<body>
+<div class="screen">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">UKS</div>
+      <div>
+        <div class="brand-name">SI UKS</div>
+        <div class="brand-sub">Kafila IIS</div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Ringkasan</div>
+      <div class="nav-item"><span class="ico"></span>Dashboard</div>
+      <div class="nav-item"><span class="ico"></span>Analitik</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pelayanan</div>
+      <div class="nav-item"><span class="ico"></span>Catat Layanan</div>
+      <div class="nav-item"><span class="ico"></span>Daftar Siswa</div>
+      <div class="nav-item"><span class="ico"></span>Verifikasi</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Laporan</div>
+      <div class="nav-item active"><span class="ico"></span>Laporan</div>
+      <div class="nav-item"><span class="ico"></span>Presensi Kerja</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pengaturan</div>
+      <div class="nav-item"><span class="ico"></span>Master Data</div>
+      <div class="nav-item"><span class="ico"></span>Akun Saya</div>
+    </div>
+
+    <div class="nav-foot">Petugas UKS &middot; Keluar</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="search"><span class="ico"></span>Cari siswa / NISN</div>
+      <div style="font-size:10px;color:#aaa;border:1px solid #dcdcdc;padding:2px 5px">Ctrl+K</div>
+      <div class="spacer"></div>
+      <div class="btn primary small">+ Catat</div>
+      <div class="user-chip">
+        <div class="avatar">PU</div>
+        <div>
+          <div class="user-name">Petugas UKS</div>
+          <div class="user-role">Petugas</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="page-head" style="margin-bottom:10px">
+        <div>
+          <h1>Laporan</h1>
+          <p>Rekap layanan UKS per periode &mdash; Selasa, 8 Desember 2026</p>
+        </div>
+        <div class="spacer"></div>
+        <div class="btn-row">
+          <div class="btn">Cetak</div>
+          <div class="btn primary">Unduh PDF</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active">Harian</div>
+        <div class="tab">Bulanan</div>
+        <div class="tab">Tahunan</div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:10px;color:#888;padding-right:2px">
+          Periode: <span class="badge" style="background:#fff">8 Desember 2026</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.55fr 1fr;gap:14px;align-items:start">
+        <div class="card" style="margin:0">
+          <div class="card-head">
+            <h2>Laporan Kerja Harian</h2>
+            <div class="spacer"></div>
+            <span class="badge">Draf</span>
+          </div>
+          <div class="card-body" style="padding:12px 14px">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+              <div style="border:1px solid #e0e0e0;padding:8px 10px;background:#fafafa">
+                <div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.5px">Kunjungan</div>
+                <div style="font-size:18px;font-weight:bold;margin-top:2px">7</div>
+              </div>
+              <div style="border:1px solid #e0e0e0;padding:8px 10px;background:#fafafa">
+                <div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.5px">Status</div>
+                <div style="font-size:13px;font-weight:bold;margin-top:4px">Draf</div>
+              </div>
+              <div style="border:1px solid #e0e0e0;padding:8px 10px;background:#fafafa">
+                <div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.5px">Presensi pulang</div>
+                <div style="font-size:13px;font-weight:bold;margin-top:4px">Terkunci</div>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:11px">
+              <label>Catatan laporan (opsional)</label>
+              <div class="input" style="height:40px;align-items:flex-start;padding-top:7px;color:#aaa">Tambahkan catatan bila perlu</div>
+            </div>
+
+            <table style="margin-top:10px">
+              <thead>
+                <tr>
+                  <th style="width:118px">Siswa</th>
+                  <th style="width:42px">Kelas</th>
+                  <th>Keluhan</th>
+                  <th style="width:44px;text-align:right">Suhu</th>
+                  <th style="width:110px">Tindak lanjut</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Bagas Adi Kusuma</td><td>7A</td><td>Demam sejak pagi</td><td style="text-align:right">38,2</td><td>Obat &amp; kompres</td></tr>
+                <tr><td>Aisyah Adi Saputra</td><td>7A</td><td>Batuk kering sejak malam</td><td style="text-align:right">37,1</td><td>Obat batuk</td></tr>
+                <tr><td>Ahmad Adi Pratama</td><td>7A</td><td>Terjatuh saat olahraga</td><td style="text-align:right">36,8</td><td>P3K luka</td></tr>
+                <tr><td>Bunga Adi Santoso</td><td>7A</td><td>Nyeri perut dan mual</td><td style="text-align:right">37,5</td><td>Istirahat di kamar</td></tr>
+                <tr><td>Cahya Adi Wibowo</td><td>7A</td><td>Pusing setelah upacara</td><td style="text-align:right">36,9</td><td>Kompres dingin</td></tr>
+                <tr><td>Citra Adi Firmansyah</td><td>7A</td><td>Terkilir pergelangan kaki</td><td style="text-align:right">37,0</td><td>Kompres &amp; balut</td></tr>
+                <tr><td>Damar Adi Santoso</td><td>7B</td><td>Badan lemas sejak pagi</td><td style="text-align:right">36,5</td><td>Air gula &amp; observasi</td></tr>
+              </tbody>
+            </table>
+
+            <div style="display:flex;align-items:center;gap:8px;margin-top:11px;border-top:1px solid #ececec;padding-top:11px">
+              <span style="font-size:10px;color:#8a8a8a">Submit mengunci presensi pulang hari ini.</span>
+              <div style="flex:1"></div>
+              <div class="btn small">Simpan draf</div>
+              <div class="btn primary small">Submit laporan</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin:0">
+            <div class="card-head">
+              <h2>Kategori keluhan</h2>
+              <div class="spacer"></div>
+              <span style="font-size:9.5px;color:#888">Hari ini</span>
+            </div>
+            <div class="card-body" style="padding:10px 14px 12px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:10.5px;margin-bottom:7px">
+                <span style="width:96px">Demam</span>
+                <div class="line dark" style="flex:1;height:9px"></div>
+                <span style="width:16px;text-align:right;font-weight:bold">2</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:10.5px;margin-bottom:7px">
+                <span style="width:96px">Batuk / pilek</span>
+                <div class="line dark" style="flex:1;height:9px"></div>
+                <span style="width:16px;text-align:right;font-weight:bold">1</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:10.5px;margin-bottom:7px">
+                <span style="width:96px">Luka / lecet</span>
+                <div class="line" style="flex:1;height:9px"></div>
+                <span style="width:16px;text-align:right;font-weight:bold">1</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:10.5px;margin-bottom:7px">
+                <span style="width:96px">Nyeri perut</span>
+                <div class="line" style="flex:1;height:9px"></div>
+                <span style="width:16px;text-align:right;font-weight:bold">1</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:10.5px">
+                <span style="width:96px">Lain-lain</span>
+                <div class="line" style="flex:1;height:9px;width:30%"></div>
+                <span style="width:16px;text-align:right;font-weight:bold">2</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Rekap per bulan</h2>
+              <div class="spacer"></div>
+              <span style="font-size:9.5px;color:#888">2026</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:72px">Bulan</th>
+                  <th style="text-align:right">Kunjungan</th>
+                  <th style="text-align:right">Di UKS</th>
+                  <th style="text-align:right">Dirujuk</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Desember</td><td style="text-align:right">19</td><td style="text-align:right">17</td><td style="text-align:right">1</td></tr>
+                <tr><td>November</td><td style="text-align:right">56</td><td style="text-align:right">51</td><td style="text-align:right">3</td></tr>
+                <tr><td>Oktober</td><td style="text-align:right">49</td><td style="text-align:right">45</td><td style="text-align:right">2</td></tr>
+                <tr><td>September</td><td style="text-align:right">61</td><td style="text-align:right">58</td><td style="text-align:right">1</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

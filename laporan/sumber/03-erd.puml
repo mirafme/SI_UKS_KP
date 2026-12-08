@@ -1,0 +1,172 @@
+@startuml
+!include tema-akademik.puml
+skinparam linetype ortho
+skinparam nodesep 18
+skinparam ranksep 26
+
+entity "PENGGUNA" as pengguna {
+  * id : INT <<PK>>
+  --
+  nama : VARCHAR(100)
+  username : VARCHAR(50) <<UK>>
+  role : ENUM
+  aktif : TINYINT
+  harus_ganti_sandi : TINYINT
+  shift_mulai : TIME
+  shift_selesai : TIME
+}
+
+entity "SISWA" as siswa {
+  * id : INT <<PK>>
+  --
+  nisn : VARCHAR(20) <<UK>>
+  nama : VARCHAR(100)
+  kelas : VARCHAR(20)
+  status : ENUM
+  terverifikasi : TINYINT
+}
+
+entity "LAYANAN" as layanan {
+  * id : INT <<PK>>
+  --
+  siswa_id : INT <<FK>>
+  tanggal_layanan : DATE
+  kelas_saat_itu : VARCHAR(20)
+  kategori_keluhan_id : INT <<FK>>
+  suhu : DECIMAL(3,1)
+  status : ENUM
+  hasil_akhir : ENUM
+  dicatat_oleh : INT <<FK>>
+  diubah_oleh : INT <<FK>>
+  void : TINYINT
+  void_oleh : INT <<FK>>
+}
+
+entity "OBAT" as obat {
+  * id : INT <<PK>>
+  --
+  nama : VARCHAR(100) <<UK>>
+  dosis : VARCHAR(50)
+  aktif : TINYINT
+}
+
+entity "TINDAKAN" as tindakan {
+  * id : INT <<PK>>
+  --
+  nama : VARCHAR(100) <<UK>>
+  aktif : TINYINT
+  wajib_obat : TINYINT
+}
+
+entity "KATEGORI_KELUHAN" as kategori {
+  * id : INT <<PK>>
+  --
+  nama : VARCHAR(100) <<UK>>
+  kelompok : VARCHAR(50)
+  waspada_menular : TINYINT
+  aktif : TINYINT
+}
+
+entity "GEJALA" as gejala {
+  * id : INT <<PK>>
+  --
+  nama : VARCHAR(100) <<UK>>
+  aktif : TINYINT
+}
+
+entity "LAYANAN_OBAT" as layanan_obat {
+  * layanan_id : INT <<PK, FK>>
+  * obat_id : INT <<PK, FK>>
+  --
+  dosis : VARCHAR(50)
+}
+
+entity "LAYANAN_TINDAKAN" as layanan_tindakan {
+  * layanan_id : INT <<PK, FK>>
+  * tindakan_id : INT <<PK, FK>>
+}
+
+entity "LAYANAN_GEJALA" as layanan_gejala {
+  * layanan_id : INT <<PK, FK>>
+  * gejala_id : INT <<PK, FK>>
+}
+
+entity "LAYANAN_PERISTIWA" as layanan_peristiwa {
+  * id : BIGINT <<PK>>
+  --
+  layanan_id : INT <<FK>>
+  jenis : ENUM
+  dari_status : ENUM
+  ke_status : ENUM
+  dicatat_oleh : INT <<FK>>
+  terjadi_pada : DATETIME
+}
+
+entity "PRESENSI_KERJA" as presensi {
+  * id : INT <<PK>>
+  --
+  pengguna_id : INT <<FK>>
+  tanggal : DATE
+  status_hari : ENUM
+  jam_datang : DATETIME
+  jam_pulang : DATETIME
+  terlambat : TINYINT
+  pulang_awal : TINYINT
+  kunci_digunakan_pada : DATETIME
+}
+
+entity "LAPORAN_HARIAN" as laporan_harian {
+  * id : INT <<PK>>
+  --
+  pengguna_id : INT <<FK>>
+  tanggal : DATE
+  status : ENUM
+  nihil : TINYINT
+  jumlah_layanan : INT
+  submitted_at : DATETIME
+  dibuka_kembali_oleh : INT <<FK>>
+}
+
+entity "PRESENSI_KERJA_PERISTIWA" as presensi_peristiwa {
+  * id : BIGINT <<PK>>
+  --
+  presensi_id : INT <<FK>>
+  jenis : ENUM
+  oleh : INT <<FK>>
+  alasan : VARCHAR(255)
+  terjadi_pada : DATETIME
+}
+
+entity "LAPORAN_HARIAN_PERISTIWA" as laporan_peristiwa {
+  * id : BIGINT <<PK>>
+  --
+  laporan_id : INT <<FK>>
+  jenis : ENUM
+  oleh : INT <<FK>>
+  alasan : VARCHAR(255)
+  terjadi_pada : DATETIME
+}
+
+pengguna ||--o{ layanan : dicatat_oleh
+pengguna |o--o{ layanan : diubah_oleh
+pengguna |o--o{ layanan : void_oleh
+siswa ||--o{ layanan : memiliki
+kategori |o--o{ layanan : mengelompokkan
+
+layanan ||--o{ layanan_obat : memberi
+obat ||--o{ layanan_obat : diberikan
+layanan ||--o{ layanan_tindakan : mencakup
+tindakan ||--o{ layanan_tindakan : dipakai
+layanan ||--o{ layanan_gejala : memiliki
+gejala ||--o{ layanan_gejala : dipakai
+layanan ||--o{ layanan_peristiwa : mencatat
+pengguna ||--o{ layanan_peristiwa : menulis
+
+pengguna ||--o{ presensi : presensi harian
+pengguna ||--o{ laporan_harian : menyusun
+presensi ||--o{ presensi_peristiwa : mencatat
+laporan_harian ||--o{ laporan_peristiwa : mencatat
+pengguna ||--o{ presensi_peristiwa : menulis
+pengguna ||--o{ laporan_peristiwa : menulis
+
+@enduml

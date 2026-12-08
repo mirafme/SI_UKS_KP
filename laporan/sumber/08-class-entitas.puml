@@ -1,0 +1,126 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 16
+skinparam ranksep 24
+left to right direction
+
+class "Pengguna" as pengguna {
+  <<entity>>
+  +int id
+  +string nama
+  +string username
+  +string role
+  +bool aktif
+  +bool harus_ganti_sandi
+}
+
+class "SiswaData" as siswa {
+  <<entity>>
+  +int id
+  +string nisn
+  +string nama
+  +string kelas
+  +string status
+  +bool terverifikasi
+}
+
+class "LayananData" as layanan {
+  <<entity>>
+  +int id
+  +int siswa_id
+  +date tanggal_layanan
+  +string kelas_saat_itu
+  +decimal suhu
+  +string status
+  +bool void
+}
+
+class "ObatData" as obat {
+  <<entity>>
+  +int id
+  +string nama
+  +string dosis
+  +bool aktif
+}
+
+class "TindakanData" as tindakan {
+  <<entity>>
+  +int id
+  +string nama
+  +bool aktif
+}
+
+class "KategoriKeluhanData" as kategori {
+  <<entity>>
+  +int id
+  +string nama
+  +string kelompok
+  +bool aktif
+}
+
+class "LayananObat" as layanan_obat {
+  <<entity>>
+  +int layanan_id
+  +int obat_id
+  +string dosis
+}
+
+class "LayananTindakan" as layanan_tindakan {
+  <<entity>>
+  +int layanan_id
+  +int tindakan_id
+}
+
+class "PresensiData" as presensi {
+  <<entity>>
+  +int id
+  +int pengguna_id
+  +date tanggal
+  +string status_hari
+  +datetime jam_datang
+  +datetime jam_pulang
+}
+
+class "LaporanHarianData" as laporan_harian {
+  <<entity>>
+  +int id
+  +int pengguna_id
+  +date tanggal
+  +string status
+  +int jumlah_layanan
+}
+
+class "PresensiPeristiwa" as presensi_peristiwa {
+  <<entity>>
+  +bigint id
+  +int presensi_id
+  +string jenis
+  +int oleh
+}
+
+class "LaporanPeristiwa" as laporan_peristiwa {
+  <<entity>>
+  +bigint id
+  +int laporan_id
+  +string jenis
+  +int oleh
+}
+
+pengguna "1" --> "0..*" layanan : dicatat_oleh
+pengguna "1" --> "0..*" presensi : presensi harian
+pengguna "1" --> "0..*" laporan_harian : menyusun
+siswa "1" --> "0..*" layanan : memiliki
+kategori "0..1" --> "0..*" layanan : mengelompokkan
+layanan "1" --> "0..*" layanan_obat : memberi
+obat "1" --> "0..*" layanan_obat : diberikan
+layanan "1" --> "0..*" layanan_tindakan : mencakup
+tindakan "1" --> "0..*" layanan_tindakan : dipakai
+presensi "1" --> "0..*" presensi_peristiwa : mencatat
+laporan_harian "1" --> "0..*" laporan_peristiwa : mencatat
+
+note bottom of layanan
+  Baris tabel dikembalikan sebagai array,
+  bukan objek ORM.
+end note
+
+@enduml

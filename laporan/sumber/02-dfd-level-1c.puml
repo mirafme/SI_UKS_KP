@@ -1,0 +1,35 @@
+﻿@startuml
+!include tema-akademik.puml
+skinparam nodesep 10
+skinparam ranksep 16
+left to right direction
+
+rectangle "Petugas UKS" as E1
+rectangle "Kepala UKS" as E2
+
+usecase "7.0\nPresensi Kerja\ndan Laporan Harian" as P7
+usecase "8.0\nKepatuhan\nPresensi" as P8
+
+database "D1 pengguna" as D1
+database "D3 layanan" as D3
+database "D9 presensi_kerja" as D9
+database "D10 laporan_harian" as D10
+database "D11 presensi_peristiwa" as D11
+database "D12 laporan_peristiwa" as D12
+
+E1 --> P7 : datang, submit, pulang
+D3 --> P7 : ringkasan layanan
+P7 <--> D9 : baca / tulis presensi
+P7 <--> D10 : baca / tulis laporan
+P7 --> D11 : jejak presensi
+P7 --> D12 : jejak laporan
+P7 --> E1 : status tiga langkah
+
+E2 --> P8 : shift, buka kunci
+P8 <--> D1 : shift pegawai
+P8 <--> D9 : baca / tulis presensi
+P8 <--> D10 : baca / tulis laporan
+P8 --> D11 : jejak dan alasan
+P8 --> D12 : jejak dan alasan
+P8 --> E2 : daftar kepatuhan
+@enduml

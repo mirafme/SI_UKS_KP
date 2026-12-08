@@ -1,0 +1,70 @@
+@startuml
+!include tema-akademik.puml
+skinparam nodesep 12
+skinparam ranksep 18
+left to right direction
+
+class Database {
+  +pdo() PDO
+}
+
+class Layanan {
+  +validasi(data) array
+  +simpan(data, oleh) int
+  +perbarui(id, data, oleh) void
+  +batalkan(id, oleh, alasan) void
+}
+
+class LaporanHarian {
+  +ringkasan(id, tanggal) array
+  +submit(id, tanggal, nihil, catatan) void
+  +bukaKembali(id, kepala, alasan) void
+  +setelahLayananBaru(...) void
+}
+
+class Laporan {
+  +periode(awal, akhir) array
+  +ringkasPeriode(...) array
+  +rekapKategori(...) array
+  +rekapBulanan(...) array
+}
+
+class Presensi {
+  +statusHari(id, tanggal) array
+  +datang(id, tanggal) void
+  +pulang(id, tanggal, alasan) void
+  +bukaKunci(id, kepala, alasan) void
+  +daftarKepatuhan(tanggal) array
+}
+
+class Ekspor {
+  +excelPeriode(data, periode) string
+  +zipAnalitik(data, periode) string
+  +csvPembatalan(data) string
+  +kirim(nama, isi, tipe) never
+}
+
+class Analitik {
+  +all(jenis, nilai, filter) array
+  +filterOptions() array
+}
+
+class Dashboard {
+  +all() array
+}
+
+Layanan ..> LaporanHarian : hook draf
+Layanan ..> Database
+LaporanHarian ..> Database
+Laporan ..> Database
+Presensi ..> Database
+Ekspor ..> Laporan
+Analitik ..> Database
+Dashboard ..> Database
+
+note bottom of Layanan
+  Semua kelas layanan dipanggil dari
+  public/index.php setelah sesi, CSRF,
+  dan hak akses diperiksa.
+end note
+@enduml

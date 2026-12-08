@@ -1,0 +1,27 @@
+@startuml
+!include tema-akademik.puml
+autonumber
+skinparam SequenceMessageAlign left
+
+actor "Petugas UKS" as P
+participant "public/index.php" as I
+participant "Presensi" as PR
+participant "Database\n(MySQL)" as D
+
+P -> I : POST /presensi/datang atau /pulang
+I -> I : cek sesi dan CSRF
+I -> PR : datang() / pulang()
+PR -> D : BEGIN + SELECT presensi
+D --> PR : baris presensi
+PR -> D : UPDATE jam + penanda
+PR -> D : INSERT peristiwa
+PR -> D : COMMIT
+PR --> I : berhasil
+I --> P : redirect /presensi
+
+alt Aturan presensi dilanggar
+  PR --> I : InvalidArgumentException
+  I --> P : flash pesan galat
+end
+
+@enduml
